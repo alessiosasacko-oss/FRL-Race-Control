@@ -16,6 +16,9 @@ import CountryFlag from "@/components/ui/CountryFlag";
 import { roleLabels } from "@/domain";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getProfileData } from "@/lib/profile/queries";
+import { getDriverById } from "@/lib/master-data/queries";
+import DriverImageUploader from "@/components/drivers/DriverImageUploader";
+import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 
 const statConfig = [
   { key: "races", label: "Rennen", icon: Flag },
@@ -29,15 +32,22 @@ const statConfig = [
 export default async function ProfilePage() {
   const user = await requireAuthenticatedUser();
   const data = await getProfileData(user.id);
+  const driverDetail = data.driver ? await getDriverById(data.driver.id) : null;
+  const avatarUrl = driverDetail?.imageUrl ?? data.user.avatarUrl;
+  const career = driverDetail?.careerStats;
+  // The profile shows the career numbers the driver maintains (automatic + own corrections).
+  const statistics = career
+    ? { races: career.raceStarts, wins: career.wins, podiums: career.podiums, poles: career.poles, fastestLaps: career.fastestLaps, championships: data.statistics.championships }
+    : data.statistics;
 
   return (
     <AppLayout>
       <div className="space-y-6">
         <section className="relative overflow-hidden rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-600/20 via-[var(--color-card)] to-[var(--color-card)] p-6 sm:p-8">
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
-            {data.user.avatarUrl ? (
+            {avatarUrl ? (
               <Image
-                src={data.user.avatarUrl}
+                src={avatarUrl}
                 alt=""
                 width={112}
                 height={112}
@@ -105,7 +115,7 @@ export default async function ProfilePage() {
                 <article key={stat.key} className="master-card">
                   <Icon className="text-blue-400" size={22} />
                   <p className="mt-4 text-3xl font-bold text-white">
-                    {data.statistics[stat.key]}
+                    {statistics[stat.key]}
                   </p>
                   <p className="mt-1 text-sm text-slate-400">
                     {stat.label}
@@ -115,6 +125,24 @@ export default async function ProfilePage() {
             })}
           </div>
         </section>
+
+        {driverDetail ? (
+          <section aria-labelledby="profile-edit-title" className="surface-panel p-4 sm:p-6">
+            <p className="eyebrow">Mein Fahrerprofil</p>
+            <h2 id="profile-edit-title" className="mt-1 text-xl font-black uppercase text-white">Profilbild &amp; Statistik</h2>
+            <p className="mt-2 max-w-3xl text-sm text-slate-400">
+              Dein Profilbild erscheint überall in der App. Die Statistik kannst du ergänzen, z. B. mit Rennen aus früheren Saisons.
+            </p>
+            <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+              <DriverImageUploader driverId={driverDetail.id} driverName={driverDetail.name} initialImageUrl={driverDetail.imageUrl} />
+              <DriverCareerStatsEditor driverId={driverDetail.id} stats={driverDetail.careerStats} admin={false} />
+            </div>
+          </section>
+        ) : (
+          <section className="surface-panel p-4 text-sm text-slate-400 sm:p-6">
+            Sobald du auf Discord eine Liga-Rolle (z. B. F2) hast, wird dein Fahrerprofil automatisch angelegt – dann kannst du hier dein Profilbild und deine Statistik bearbeiten.
+          </section>
+        )}
       </div>
     </AppLayout>
   );

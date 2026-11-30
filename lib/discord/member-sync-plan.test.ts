@@ -39,11 +39,17 @@ test("switching team or league follows the roles", () => {
   assert.deepEqual(moved.lineup[0], { kind: "assign", userId: 1, driverId: 100, leagueId: F2, organizationId: MCLAREN, reason: "Liga- und Team-Rolle" });
 });
 
-test("ambiguous roles and missing driver profiles are reported, not guessed", () => {
-  const result = plan([member("1", ["role-f3", "role-f2"]), member("2", ["role-ferrari", "role-mclaren", "role-f3"]), member("3", ["role-f3"]), member("4", ["role-ferrari"])],
-    [user(1, null), user(2, null), user(3, null, false), user(4, null)]);
+test("ambiguous roles are reported, not guessed", () => {
+  const result = plan([member("1", ["role-f3", "role-f2"]), member("2", ["role-ferrari", "role-mclaren", "role-f3"]), member("4", ["role-ferrari"])],
+    [user(1, null), user(2, null), user(4, null)]);
   assert.equal(result.lineup.length, 0);
-  assert.equal(result.issues.length, 4);
+  assert.equal(result.issues.length, 3);
+});
+
+test("a member with a league role and no driver profile gets a new, correctly placed driver", () => {
+  const result = plan([member("3", ["role-f3", "role-ferrari"], "Neuer Fahrer⁹⁹")], [user(3, null, false)]);
+  assert.deepEqual(result.lineup, [{ kind: "create", userId: 3, name: "Neuer Fahrer", leagueId: F3, organizationId: FERRARI, reason: "neues Fahrerprofil aus Discord-Rollen" }]);
+  assert.equal(plan([member("5", [])], [user(5, null, false)]).lineup.length, 0, "no league role: no driver profile (spectators, staff)");
 });
 
 test("names follow the server nickname and drop decorations", () => {

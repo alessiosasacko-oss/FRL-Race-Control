@@ -8,6 +8,7 @@
  *   role removes the placement. Teams without a Discord role are never touched.
  * - Several league or team roles at once are ambiguous: nothing changes, an issue is reported.
  * - Names follow the Discord server nickname (then global name, then username).
+ * - Members with a league role but no driver profile get one created automatically.
  */
 
 export type DiscordMember = {
@@ -34,7 +35,9 @@ export type SyncUser = {
 
 export type LineupChange =
   | { kind: "assign"; userId: number; driverId: number; leagueId: number; organizationId: number | null; reason: string }
-  | { kind: "remove"; userId: number; driverId: number; reason: string };
+  | { kind: "remove"; userId: number; driverId: number; reason: string }
+  /** Logged in with Discord and has a league role, but no driver profile yet: create one. */
+  | { kind: "create"; userId: number; name: string; leagueId: number; organizationId: number | null; reason: string };
 
 export type NameChange = { userId: number; driverId: number | null; displayName: string; driverName: string | null; avatarUrl: string | null };
 
@@ -109,7 +112,8 @@ export function planMemberSync(input: {
     }
 
     if (!user.driver) {
-      plan.issues.push({ discordName: label, message: "hat Liga-Rolle, aber noch kein Fahrerprofil in der App (einmal in der Benutzerverwaltung anlegen)" });
+      const name = (member ? memberDisplayName(member) : "") || cleanDiscordName(user.displayName) || user.displayName;
+      plan.lineup.push({ kind: "create", userId: user.userId, name, leagueId: league, organizationId: team, reason: "neues Fahrerprofil aus Discord-Rollen" });
       continue;
     }
 

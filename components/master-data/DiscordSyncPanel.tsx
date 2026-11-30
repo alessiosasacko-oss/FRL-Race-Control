@@ -58,7 +58,7 @@ export default function DiscordSyncPanel({
           <p className="eyebrow">Automatisch</p>
           <h2 id="discord-sync-title" className="mt-1 text-xl font-black uppercase text-white">Discord-Abgleich</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-            Wer auf Discord eine <strong className="text-slate-200">Liga-Rolle</strong> (z. B. F3) und eine <strong className="text-slate-200">Team-Rolle</strong> (z. B. Ferrari) hat, wird automatisch diesem Team in dieser Liga zugeordnet. Wird die Rolle entfernt, wird auch die Zuordnung entfernt. Namen und Profilbilder kommen ebenfalls aus Discord (Server-Spitzname). Der Abgleich läuft automatisch alle paar Minuten, während die App genutzt wird.
+            Wer auf Discord eine <strong className="text-slate-200">Liga-Rolle</strong> (z. B. F3) und eine <strong className="text-slate-200">Team-Rolle</strong> (z. B. Ferrari) hat, wird automatisch diesem Team in dieser Liga zugeordnet. Wird die Rolle entfernt, wird auch die Zuordnung entfernt. Namen und Profilbilder kommen ebenfalls aus Discord (Server-Spitzname). Wer sich mit Discord einloggt und eine Liga-Rolle hat, bekommt sofort automatisch ein Fahrerprofil. Der Abgleich läuft außerdem alle paar Minuten, während die App genutzt wird.
           </p>
         </div>
         <form action={sync}>
@@ -74,7 +74,7 @@ export default function DiscordSyncPanel({
           <p className="text-slate-300">
             Letzter Abgleich{when ? ` ${when}` : ""}:{" "}
             {summary.error ? <span className="font-bold text-red-300">fehlgeschlagen</span>
-              : <span className="font-bold text-white">{summary.assigned} zugeordnet · {summary.removed} entfernt · {summary.renamed} Namen</span>}
+              : <span className="font-bold text-white">{summary.created ? `${summary.created} neue Fahrer · ` : ""}{summary.assigned} zugeordnet · {summary.removed} entfernt · {summary.renamed} Namen</span>}
             <span className="text-slate-500"> · {summary.members} Discord-Mitglieder, {summary.linkedUsers} mit App-Konto</span>
           </p>
           {summary.issues.length ? (

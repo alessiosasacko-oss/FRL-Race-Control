@@ -15,12 +15,14 @@ export const MEMBER_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 
 export type MemberSyncSummary = {
   at: string;
-  trigger: "auto" | "manual" | "cron";
+  trigger: "auto" | "manual" | "cron" | "login";
   members: number;
   linkedUsers: number;
   assigned: number;
   removed: number;
   renamed: number;
+  /** New driver profiles created from Discord roles. */
+  created?: number;
   issues: SyncIssue[];
   error?: string;
 };
@@ -92,6 +94,53 @@ export async function fetchGuildMembers(): Promise<Map<string, DiscordMember>> {
   return members;
 }
 
+/** One member (login sync). null = not on the server. */
+async function fetchGuildMember(discordId: string): Promise<DiscordMember | null> {
+  const token = process.env.DISCORD_BOT_TOKEN?.trim();
+  const guildId = await configuredGuildId();
+  if (!token || !guildId) throw new Error("DISCORD_NOT_CONFIGURED");
+  const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members/${discordId}`, {
+    headers: { Authorization: `Bot ${token}` }, cache: "no-store", signal: AbortSignal.timeout(8_000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`DISCORD_HTTP_${response.status}`);
+  const raw = await response.json() as RawMember;
+  return {
+    discordId,
+    roles: Array.isArray(raw.roles) ? raw.roles.filter((role): role is string => typeof role === "string") : [],
+    nickname: raw.nick ?? null, globalName: raw.user?.global_name ?? null, username: raw.user?.username ?? "",
+    avatarUrl: avatarUrl(guildId, raw),
+  };
+}
+
+/** Lowest free car number of a league (2–99, then above), so new drivers never collide. */
+async function freeNumber(leagueId: number): Promise<number> {
+  const taken = new Set((await getPrismaClient().driver.findMany({ where: { leagueId }, select: { number: true } })).map((driver) => driver.number));
+  for (let number = 2; number < 1000; number++) if (!taken.has(number)) return number;
+  return 1000 + Math.floor(Math.random() * 8000);
+}
+
+async function createDriver(change: Extract<LineupChange, { kind: "create" }>): Promise<number> {
+  const prisma = getPrismaClient();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const driver = await prisma.driver.create({
+        data: { userId: change.userId, name: change.name.slice(0, 160), number: await freeNumber(change.leagueId), countryCode: "DE", flag: "DE", leagueId: change.leagueId, active: true },
+        select: { id: true },
+      });
+      await writeSystemAudit(prisma, { action: "DISCORD_SYNC_DRIVER_CREATED", entityType: "Driver", entityId: driver.id, metadata: { userId: change.userId, leagueId: change.leagueId } });
+      return driver.id;
+    } catch (error: unknown) {
+      const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+      if (code !== "P2002") throw error;
+      // Number taken in the meantime, or the user got a driver profile concurrently.
+      const existing = await prisma.driver.findUnique({ where: { userId: change.userId }, select: { id: true } });
+      if (existing) return existing.id;
+    }
+  }
+  throw new Error("DRIVER_CREATE_FAILED");
+}
+
 async function currentSeason() {
   return getPrismaClient().season.findFirst({
     where: { active: true, archivedAt: null },
@@ -100,7 +149,7 @@ async function currentSeason() {
   });
 }
 
-async function applyLineup(change: LineupChange, seasonId: number): Promise<string | null> {
+async function applyLineup(change: Exclude<LineupChange, { kind: "create" }>, seasonId: number): Promise<string | null> {
   const prisma = getPrismaClient();
   try {
     await prisma.$transaction(async (transaction) => {
@@ -153,25 +202,32 @@ async function applyLineup(change: LineupChange, seasonId: number): Promise<stri
 }
 
 /** Full Discord → app sync: leagues, teams, names and avatars. */
-export async function runMemberSync(trigger: MemberSyncSummary["trigger"]): Promise<MemberSyncSummary> {
+export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "login", onlyUserId?: number): Promise<MemberSyncSummary> {
   const prisma = getPrismaClient();
   const summary: MemberSyncSummary = { at: new Date().toISOString(), trigger, members: 0, linkedUsers: 0, assigned: 0, removed: 0, renamed: 0, issues: [] };
   try {
-    const [season, leagues, organizations, users, members] = await Promise.all([
+    const [season, leagues, organizations, users, allMembers] = await Promise.all([
       currentSeason(),
       prisma.league.findMany({ where: { discordRoleId: { not: null } }, select: { id: true, discordRoleId: true } }),
       prisma.teamOrganization.findMany({ where: { discordRoleId: { not: null }, active: true, archivedAt: null }, select: { id: true, discordRoleId: true } }),
       prisma.user.findMany({
-        where: { active: true, discordId: { not: null } },
+        where: { active: true, discordId: { not: null }, ...(onlyUserId ? { id: onlyUserId } : {}) },
         select: {
           id: true, discordId: true, displayName: true, discordAvatarUrl: true, avatarUrl: true,
           driver: { select: { id: true, name: true, number: true, seasonAssignments: { select: { seasonId: true, leagueId: true, organizationId: true, active: true } } } },
         },
       }),
-      fetchGuildMembers(),
+      onlyUserId ? Promise.resolve(null) : fetchGuildMembers(),
     ]);
+    let members = allMembers;
+    if (onlyUserId) {
+      const discordId = users[0]?.discordId;
+      const member = discordId ? await fetchGuildMember(discordId) : null;
+      members = new Map(member ? [[member.discordId, member]] : []);
+    }
+    if (!members) throw new Error("DISCORD_NO_MEMBERS");
     summary.members = members.size;
-    if (members.size === 0) throw new Error("DISCORD_NO_MEMBERS");
+    if (members.size === 0 && !onlyUserId) throw new Error("DISCORD_NO_MEMBERS");
     const linked: SyncUser[] = users.map((user) => ({
       userId: user.id, discordId: user.discordId!, displayName: user.displayName, avatarUrl: user.discordAvatarUrl,
       driver: user.driver ? {
@@ -217,7 +273,19 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"]): Prom
     if (season) {
       for (const change of plan.lineup) {
         if (change.kind === "remove" && !trustworthy) continue;
-        const problem = await applyLineup(change, season.id);
+        let target: Exclude<LineupChange, { kind: "create" }>;
+        if (change.kind === "create") {
+          try {
+            const driverId = await createDriver(change);
+            summary.created = (summary.created ?? 0) + 1;
+            target = { kind: "assign", userId: change.userId, driverId, leagueId: change.leagueId, organizationId: change.organizationId, reason: change.reason };
+          } catch (error: unknown) {
+            logger.error("Discord driver creation failed", error, { userId: change.userId });
+            summary.issues.push({ discordName: change.name, message: "Fahrerprofil konnte nicht angelegt werden" });
+            continue;
+          }
+        } else target = change;
+        const problem = await applyLineup(target, season.id);
         const user = users.find((candidate) => candidate.id === change.userId);
         if (problem) summary.issues.push({ discordName: user?.displayName ?? `#${change.userId}`, message: problem });
         else if (change.kind === "remove") summary.removed += 1;
@@ -228,7 +296,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"]): Prom
     }
     if (!trustworthy) summary.issues.push({ discordName: "Discord", message: "Mitgliederliste unvollständig – Entfernen wurde zur Sicherheit übersprungen" });
 
-    if (summary.assigned || summary.removed || summary.renamed) {
+    if (summary.assigned || summary.removed || summary.renamed || summary.created) {
       for (const path of ["/admin/teams", "/admin/users", "/teams", "/drivers", "/championship"]) revalidatePath(path);
       await touchAppDataRevisionSafely(prisma, ["teams", "drivers", "users"]);
     }
@@ -237,6 +305,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"]): Prom
     logger.warn("Discord member sync failed", { reason: summary.error });
   }
   summary.issues = summary.issues.slice(0, 40);
+  if (onlyUserId) return summary;
   await prisma.discordMemberSync.upsert({
     where: { id: 1 },
     create: { id: 1, startedAt: new Date(summary.at), finishedAt: new Date(), summary: summary as unknown as Prisma.InputJsonValue },
@@ -273,4 +342,14 @@ export async function maybeRunMemberSync(): Promise<void> {
 export async function getMemberSyncState() {
   const state = await getPrismaClient().discordMemberSync.findUnique({ where: { id: 1 }, select: { finishedAt: true, summary: true } });
   return state ? { finishedAt: state.finishedAt?.toISOString() ?? null, summary: (state.summary ?? null) as MemberSyncSummary | null } : null;
+}
+
+/** Right after a Discord login: create/place this user's driver profile from their roles. */
+export async function syncMemberOnLogin(userId: number): Promise<void> {
+  if (!process.env.DISCORD_BOT_TOKEN?.trim()) return;
+  try {
+    await runMemberSync("login", userId);
+  } catch (error: unknown) {
+    logger.warn("Login Discord sync failed", { userId, reason: error instanceof Error ? error.message : "unknown" });
+  }
 }
