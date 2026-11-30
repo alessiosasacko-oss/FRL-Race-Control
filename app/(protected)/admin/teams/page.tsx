@@ -5,9 +5,13 @@ import TeamLifecycleActions from "@/components/master-data/TeamLifecycleActions"
 import TeamOrganizationForm from "@/components/master-data/TeamOrganizationForm";
 import TeamLogoUploader from "@/components/master-data/TeamLogoUploader";
 import TeamDriverRenders from "@/components/master-data/TeamDriverRenders";
+import DiscordSyncPanel from "@/components/master-data/DiscordSyncPanel";
+import { getMemberSyncState } from "@/lib/discord/member-sync";
+import { getDiscordGuildRoles } from "@/lib/teams/discord-roles";
+import { getPrismaClient } from "@/lib/db/prisma";
 import TeamLogo from "@/components/teams/TeamLogo";
 import CountryFlag from "@/components/ui/CountryFlag";
-import { Permission } from "@/lib/auth/permissions";
+import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import {
   getMasterDataOptions,
@@ -20,7 +24,8 @@ type TeamAdminPageProps = {
 };
 
 export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps) {
-  await requirePermission(Permission.ManageMasterData);
+  const user = await requirePermission(Permission.ManageMasterData);
+  const canSyncDiscord = hasPermission(user.roles, Permission.ManageAdministration);
   const raw = await searchParams;
   const first = (value: string | string[] | undefined) =>
     Array.isArray(value) ? value[0] : value;
@@ -30,9 +35,25 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
       ? requestedView
       : "active";
   const notice = first(raw.notice);
-  const [teams, options] = await Promise.all([
+  const [teams, options, discord] = await Promise.all([
     getTeamOrganizationItems(view),
     getMasterDataOptions(),
+    canSyncDiscord
+      ? Promise.all([
+          getDiscordGuildRoles(),
+          getMemberSyncState(),
+          getPrismaClient().league.findMany({
+            where: { code: { in: ["F1", "F2", "F3", "F4", "F5", "F6"] } },
+            orderBy: { displayOrder: "asc" },
+            select: { id: true, code: true, name: true, discordRoleId: true },
+          }),
+          getPrismaClient().teamOrganization.findMany({
+            where: { active: true, archivedAt: null },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, discordRoleId: true },
+          }),
+        ])
+      : Promise.resolve(null),
   ]);
 
   return (
@@ -55,6 +76,15 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
                 ? "Team wurde wiederhergestellt."
                 : "Team wurde endgültig gelöscht."}
           </div>
+        ) : null}
+
+        {discord ? (
+          <DiscordSyncPanel
+            roles={discord[0]}
+            lastRun={discord[1]}
+            leagues={discord[2].map((league) => ({ id: league.id, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId }))}
+            teams={discord[3].map((team) => ({ id: team.id, label: team.name, discordRoleId: team.discordRoleId }))}
+          />
         ) : null}
 
         <section className="master-card">

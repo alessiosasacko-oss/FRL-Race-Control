@@ -1,0 +1,276 @@
+import "server-only";
+
+import { revalidatePath } from "next/cache";
+import { DriverLineupStatus } from "@/domain/enums";
+import { Prisma } from "@/generated/prisma/client";
+import { writeSystemAudit } from "@/lib/audit/system";
+import { getPrismaClient } from "@/lib/db/prisma";
+import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
+import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
+import { logger } from "@/lib/observability/logger";
+import { planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
+
+/** Automatic runs happen at most this often (page visits and the daily cron trigger them). */
+export const MEMBER_SYNC_INTERVAL_MS = 10 * 60 * 1000;
+
+export type MemberSyncSummary = {
+  at: string;
+  trigger: "auto" | "manual" | "cron";
+  members: number;
+  linkedUsers: number;
+  assigned: number;
+  removed: number;
+  renamed: number;
+  issues: SyncIssue[];
+  error?: string;
+};
+
+type RawMember = {
+  user?: { id?: string; username?: string; global_name?: string | null; avatar?: string | null; bot?: boolean };
+  nick?: string | null;
+  avatar?: string | null;
+  roles?: unknown;
+};
+
+async function configuredGuildId(): Promise<string | null> {
+  const fromEnvironment = process.env.DISCORD_GUILD_ID?.trim();
+  if (fromEnvironment) return fromEnvironment;
+  const settings = await getPrismaClient().discordGuildSettings.findFirst({
+    where: { enabled: true }, orderBy: { id: "asc" }, select: { guildId: true },
+  });
+  return settings?.guildId ?? null;
+}
+
+function avatarUrl(guildId: string, raw: RawMember): string | null {
+  const id = raw.user?.id;
+  if (!id) return null;
+  if (raw.avatar) return `https://cdn.discordapp.com/guilds/${guildId}/users/${id}/avatars/${raw.avatar}.png?size=256`;
+  if (raw.user?.avatar) return `https://cdn.discordapp.com/avatars/${id}/${raw.user.avatar}.png?size=256`;
+  return null;
+}
+
+/**
+ * Every member of the server via REST (1000 per page). Needs the bot's
+ * "Server Members Intent" in the Discord developer portal.
+ */
+export async function fetchGuildMembers(): Promise<Map<string, DiscordMember>> {
+  const token = process.env.DISCORD_BOT_TOKEN?.trim();
+  const guildId = await configuredGuildId();
+  if (!token || !guildId) throw new Error("DISCORD_NOT_CONFIGURED");
+  const members = new Map<string, DiscordMember>();
+  let after = "0";
+  for (let page = 0; page < 50; page++) {
+    const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members?limit=1000&after=${after}`, {
+      headers: { Authorization: `Bot ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 403) throw new Error("DISCORD_MEMBERS_INTENT_MISSING");
+    if (response.status === 429) {
+      const retry = Number((await response.json().catch(() => null) as { retry_after?: number } | null)?.retry_after ?? 1);
+      await new Promise((resolve) => setTimeout(resolve, Math.min(5, retry) * 1000));
+      page--;
+      continue;
+    }
+    if (!response.ok) throw new Error(`DISCORD_HTTP_${response.status}`);
+    const batch = await response.json() as RawMember[];
+    for (const raw of batch) {
+      const id = raw.user?.id;
+      if (!id || raw.user?.bot) continue;
+      members.set(id, {
+        discordId: id,
+        roles: Array.isArray(raw.roles) ? raw.roles.filter((role): role is string => typeof role === "string") : [],
+        nickname: raw.nick ?? null,
+        globalName: raw.user?.global_name ?? null,
+        username: raw.user?.username ?? "",
+        avatarUrl: avatarUrl(guildId, raw),
+      });
+    }
+    if (batch.length < 1000) return members;
+    after = batch[batch.length - 1].user?.id ?? after;
+  }
+  return members;
+}
+
+async function currentSeason() {
+  return getPrismaClient().season.findFirst({
+    where: { active: true, archivedAt: null },
+    orderBy: [{ isCurrent: "desc" }, { startsOn: "desc" }],
+    select: { id: true },
+  });
+}
+
+async function applyLineup(change: LineupChange, seasonId: number): Promise<string | null> {
+  const prisma = getPrismaClient();
+  try {
+    await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.driverSeasonAssignment.findUnique({
+        where: { driverId_seasonId: { driverId: change.driverId, seasonId } },
+        select: { leagueId: true, organizationId: true, lineupStatus: true, active: true, graphicSlot: true },
+      });
+      if (change.kind === "remove") {
+        if (existing) {
+          await transaction.driverSeasonAssignment.update({
+            where: { driverId_seasonId: { driverId: change.driverId, seasonId } },
+            data: { active: false, organizationId: null, graphicSlot: null },
+          });
+        }
+        await transaction.driver.update({ where: { id: change.driverId }, data: { teamId: null } });
+      } else {
+        const sameSeat = existing?.active && existing.leagueId === change.leagueId && existing.organizationId === change.organizationId;
+        let lineupStatus = existing?.lineupStatus ?? DriverLineupStatus.Primary;
+        if (!sameSeat && change.organizationId !== null) {
+          const primaries = await transaction.driverSeasonAssignment.count({
+            where: { seasonId, leagueId: change.leagueId, organizationId: change.organizationId, lineupStatus: DriverLineupStatus.Primary, active: true, driverId: { not: change.driverId } },
+          });
+          lineupStatus = primaries < 2 ? DriverLineupStatus.Primary : DriverLineupStatus.Substitute;
+        }
+        const slot = change.organizationId !== null
+          ? await ensureInternalTeamSlot(transaction, { organizationId: change.organizationId, seasonId, leagueId: change.leagueId })
+          : null;
+        await transaction.driver.update({ where: { id: change.driverId }, data: { leagueId: change.leagueId, teamId: slot?.id ?? null } });
+        const keepSlot = existing?.organizationId === change.organizationId && existing?.leagueId === change.leagueId;
+        await transaction.driverSeasonAssignment.upsert({
+          where: { driverId_seasonId: { driverId: change.driverId, seasonId } },
+          create: { driverId: change.driverId, seasonId, leagueId: change.leagueId, organizationId: change.organizationId, lineupStatus, active: true },
+          update: { leagueId: change.leagueId, organizationId: change.organizationId, lineupStatus, active: true, ...(keepSlot ? {} : { graphicSlot: null }) },
+        });
+      }
+      await writeSystemAudit(transaction, {
+        action: change.kind === "remove" ? "DISCORD_SYNC_LINEUP_REMOVED" : "DISCORD_SYNC_LINEUP_ASSIGNED",
+        entityType: "Driver", entityId: change.driverId,
+        metadata: { seasonId, reason: change.reason, ...(change.kind === "assign" ? { leagueId: change.leagueId, organizationId: change.organizationId } : {}) },
+      });
+    });
+    return null;
+  } catch (error: unknown) {
+    if (typeof error === "object" && error !== null && "code" in error && String(error.code) === "P2002") {
+      return "Startnummer ist in der neuen Liga schon vergeben – bitte in der Benutzerverwaltung ändern";
+    }
+    logger.error("Discord lineup sync failed", error, { driverId: change.driverId });
+    return "Zuordnung konnte nicht gespeichert werden";
+  }
+}
+
+/** Full Discord → app sync: leagues, teams, names and avatars. */
+export async function runMemberSync(trigger: MemberSyncSummary["trigger"]): Promise<MemberSyncSummary> {
+  const prisma = getPrismaClient();
+  const summary: MemberSyncSummary = { at: new Date().toISOString(), trigger, members: 0, linkedUsers: 0, assigned: 0, removed: 0, renamed: 0, issues: [] };
+  try {
+    const [season, leagues, organizations, users, members] = await Promise.all([
+      currentSeason(),
+      prisma.league.findMany({ where: { discordRoleId: { not: null } }, select: { id: true, discordRoleId: true } }),
+      prisma.teamOrganization.findMany({ where: { discordRoleId: { not: null }, active: true, archivedAt: null }, select: { id: true, discordRoleId: true } }),
+      prisma.user.findMany({
+        where: { active: true, discordId: { not: null } },
+        select: {
+          id: true, discordId: true, displayName: true, discordAvatarUrl: true, avatarUrl: true,
+          driver: { select: { id: true, name: true, number: true, seasonAssignments: { select: { seasonId: true, leagueId: true, organizationId: true, active: true } } } },
+        },
+      }),
+      fetchGuildMembers(),
+    ]);
+    summary.members = members.size;
+    if (members.size === 0) throw new Error("DISCORD_NO_MEMBERS");
+    const linked: SyncUser[] = users.map((user) => ({
+      userId: user.id, discordId: user.discordId!, displayName: user.displayName, avatarUrl: user.discordAvatarUrl,
+      driver: user.driver ? {
+        id: user.driver.id, name: user.driver.name, number: user.driver.number,
+        assignment: season ? user.driver.seasonAssignments.find((assignment) => assignment.seasonId === season.id) ?? null : null,
+      } : null,
+    }));
+    summary.linkedUsers = linked.filter((user) => members.has(user.discordId)).length;
+    // Safety net: if most linked users are missing, the member list is incomplete – never remove then.
+    const trustworthy = linked.length < 5 || summary.linkedUsers >= linked.length * 0.5;
+    const plan = planMemberSync({
+      members,
+      users: linked,
+      leagueRoles: new Map(leagues.map((league) => [league.discordRoleId!, league.id])),
+      teamRoles: new Map(organizations.map((organization) => [organization.discordRoleId!, organization.id])),
+      syncNames: true,
+    });
+    summary.issues.push(...plan.issues);
+
+    for (const change of plan.names) {
+      const user = users.find((candidate) => candidate.id === change.userId);
+      const member = members.get(user?.discordId ?? "");
+      if (!user || !member) continue;
+      const followsDiscordAvatar = !user.avatarUrl || user.avatarUrl.startsWith("https://cdn.discordapp.com/");
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: change.userId },
+          data: {
+            displayName: change.displayName,
+            discordUsername: member.username.slice(0, 64),
+            discordGlobalName: member.globalName?.slice(0, 160) ?? null,
+            discordGuildNickname: member.nickname?.slice(0, 160) ?? null,
+            discordAvatarUrl: change.avatarUrl,
+            ...(followsDiscordAvatar ? { avatarUrl: change.avatarUrl } : {}),
+            discordSyncedAt: new Date(),
+          },
+        }),
+        ...(change.driverId && change.driverName ? [prisma.driver.update({ where: { id: change.driverId }, data: { name: change.driverName } })] : []),
+      ]);
+      summary.renamed += 1;
+    }
+
+    if (season) {
+      for (const change of plan.lineup) {
+        if (change.kind === "remove" && !trustworthy) continue;
+        const problem = await applyLineup(change, season.id);
+        const user = users.find((candidate) => candidate.id === change.userId);
+        if (problem) summary.issues.push({ discordName: user?.displayName ?? `#${change.userId}`, message: problem });
+        else if (change.kind === "remove") summary.removed += 1;
+        else summary.assigned += 1;
+      }
+    } else if (plan.lineup.length) {
+      summary.issues.push({ discordName: "Saison", message: "Keine aktive Saison – Team-Zuordnungen wurden nicht geändert" });
+    }
+    if (!trustworthy) summary.issues.push({ discordName: "Discord", message: "Mitgliederliste unvollständig – Entfernen wurde zur Sicherheit übersprungen" });
+
+    if (summary.assigned || summary.removed || summary.renamed) {
+      for (const path of ["/admin/teams", "/admin/users", "/teams", "/drivers", "/championship"]) revalidatePath(path);
+      await touchAppDataRevisionSafely(prisma, ["teams", "drivers", "users"]);
+    }
+  } catch (error: unknown) {
+    summary.error = error instanceof Error ? error.message : "UNKNOWN";
+    logger.warn("Discord member sync failed", { reason: summary.error });
+  }
+  summary.issues = summary.issues.slice(0, 40);
+  await prisma.discordMemberSync.upsert({
+    where: { id: 1 },
+    create: { id: 1, startedAt: new Date(summary.at), finishedAt: new Date(), summary: summary as unknown as Prisma.InputJsonValue },
+    update: { finishedAt: new Date(), summary: summary as unknown as Prisma.InputJsonValue },
+  });
+  return summary;
+}
+
+/**
+ * Runs the sync when the last run is older than the interval. Safe to call on
+ * every page view: an atomic claim makes sure only one request syncs at a time.
+ */
+export async function maybeRunMemberSync(): Promise<void> {
+  if (!process.env.DISCORD_BOT_TOKEN?.trim()) return;
+  const prisma = getPrismaClient();
+  try {
+    const now = new Date();
+    const claimed = await prisma.discordMemberSync.updateMany({
+      where: { id: 1, OR: [{ startedAt: null }, { startedAt: { lt: new Date(now.getTime() - MEMBER_SYNC_INTERVAL_MS) } }] },
+      data: { startedAt: now },
+    });
+    if (claimed.count === 0) {
+      const exists = await prisma.discordMemberSync.findUnique({ where: { id: 1 }, select: { id: true } });
+      if (exists) return;
+      await prisma.discordMemberSync.create({ data: { id: 1, startedAt: now } });
+    }
+    await runMemberSync("auto");
+  } catch (error: unknown) {
+    // A concurrent first run may win the create: that is fine.
+    logger.warn("Automatic Discord member sync skipped", { reason: error instanceof Error ? error.message : "unknown" });
+  }
+}
+
+export async function getMemberSyncState() {
+  const state = await getPrismaClient().discordMemberSync.findUnique({ where: { id: 1 }, select: { finishedAt: true, summary: true } });
+  return state ? { finishedAt: state.finishedAt?.toISOString() ?? null, summary: (state.summary ?? null) as MemberSyncSummary | null } : null;
+}

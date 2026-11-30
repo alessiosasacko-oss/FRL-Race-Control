@@ -654,7 +654,7 @@ model TeamOrganization {
   logoUrl           String?                  @db.Text
   driverOneGraphicImageUrl String?            @db.Text
   driverTwoGraphicImageUrl String?            @db.Text
-  /// Discord role whose members may open the team area (in addition to app team members).
+  /// Discord team role: opens the team area and places members in this team automatically.
   discordRoleId     String?                  @db.VarChar(32)
   active            Boolean                  @default(true)
   archivedAt        DateTime?
@@ -704,6 +704,8 @@ model League {
   defaultAttendanceDeadlineMinutes Int?
   displayOrder                     Int                       @default(0)
   color                            String?                   @db.Char(7)
+  /// Discord role of this league (e.g. "F3"): members are placed in this league automatically.
+  discordRoleId                    String?                   @db.VarChar(32)
   currentSeason                    Season?                   @relation("CurrentSeason", fields: [currentSeasonId], references: [id], onDelete: SetNull)
   seasons                          Season[]                  @relation("LeagueSeasons")
   calendarSeasons                  Season[]                  @relation("SeasonParticipation")
@@ -2261,4 +2263,13 @@ model TeamSetup {
   @@index([trackId])
   @@index([createdById])
   @@index([updatedById])
+}
+
+/// State of the automatic Discord member sync (roles → league/team, names). Single row (id 1).
+model DiscordMemberSync {
+  id         Int       @id @default(1)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  summary    Json?
+  updatedAt  DateTime  @updatedAt
 }
