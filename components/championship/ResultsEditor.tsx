@@ -1331,12 +1331,37 @@ function DriverPicker({
           <span className="min-w-0">
             <span className="block truncate font-medium text-white">#{driver.number} {driver.name}</span>
             <span className="block truncate text-xs text-slate-400">
-              {driver.discordName || "Kein Discord-Name"}{driver.replacement ? " · Ersatzfahrer" : ""}
+              {driver.discordName || "Kein Discord-Name"}{driver.replacement ? " · Ersatzfahrer" : ""}{!driver.replacement && driver.teamId === null ? " · kein Team – bitte wählen" : ""}
             </span>
           </span>
         </>,
       }))}
     />
+  );
+}
+
+/** Shown instead of the team label when the driver has no team in this season yet. */
+function MissingTeamSelect({
+  row,
+  teams,
+  onUpdate,
+}: {
+  row: RowState;
+  teams: ResultAdminData["teams"];
+  onUpdate: (patch: Partial<RowState>) => void;
+}) {
+  return (
+    <select
+      value={row.representedTeamId}
+      onChange={(event) => onUpdate({ representedTeamId: event.target.value })}
+      aria-label="Team für diesen Fahrer wählen"
+      className="form-control min-h-11 min-w-36 border-amber-500/60 text-amber-100"
+    >
+      <option value="">Team wählen…</option>
+      {teams.map((item) => (
+        <option key={item.id} value={item.id}>{item.shortName} · {item.name}</option>
+      ))}
+    </select>
   );
 }
 
@@ -1518,7 +1543,7 @@ function DesktopRowComponent({
           </span>
         ) : null}
       </td>
-      <td className="px-3 py-3"><span className="flex min-w-0 items-center gap-2 text-slate-300">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "Automatisch"}</span></span></td>
+      <td className="px-3 py-3">{!team && row.driverId ? <MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /> : <span className="flex min-w-0 items-center gap-2 text-slate-300">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "Automatisch"}</span></span>}</td>
       <td className="px-3 py-3">
         <select
           data-result-cell
@@ -1793,7 +1818,7 @@ function MobileRowComponent(props: SharedRowProps) {
         <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-900/60 p-3 text-sm">
           <div>
             <p className="text-xs text-slate-500">Team</p>
-            <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-white">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "–"}</span></p>
+            {!team && row.driverId ? <div className="mt-1"><MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /></div> : <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-white">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "–"}</span></p>}
           </div>
           <div>
             <p className="text-xs text-slate-500">Endposition</p>

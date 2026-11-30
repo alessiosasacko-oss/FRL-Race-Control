@@ -731,6 +731,10 @@ export async function getResultAdminData(
         team: {
           select: { id: true, name: true, seasonId: true },
         },
+        seasonAssignments: {
+          where: { seasonId: selected.race.season.id, active: true },
+          select: { leagueId: true, organizationId: true },
+        },
       },
     }),
     prisma.team.findMany({
@@ -749,6 +753,7 @@ export async function getResultAdminData(
         shortName: true,
         color: true,
         logoUrl: true,
+        organizationId: true,
         organization: { select: { logoUrl: true } },
       },
     }),
@@ -764,34 +769,57 @@ export async function getResultAdminData(
             result.publicationStatus as ResultPublicationStatus,
         })),
     })) ?? [];
-  const drivers = driverCandidates.filter(
-    (driver) =>
-      existingDriverIds.has(driver.id) ||
-      (driver.active &&
-        driver.leagueId === selected.race.season.league.id &&
-        driver.team?.seasonId === selected.race.season.id),
-  );
+  const raceLeagueId = selected.race.season.league.id;
+  const raceSeasonId = selected.race.season.id;
+  // Team of the driver in THIS season: the direct team if it belongs to the season,
+  // otherwise the league team of the organization from the season assignment.
+  const seasonTeamId = (driver: (typeof driverCandidates)[number]): number | null => {
+    if (driver.team && driver.team.seasonId === raceSeasonId) return driver.team.id;
+    const organizationId = driver.seasonAssignments.find(
+      (assignment) => assignment.leagueId === raceLeagueId,
+    )?.organizationId;
+    return organizationId
+      ? teams.find((team) => team.organizationId === organizationId)?.id ?? null
+      : null;
+  };
+  // Every active driver of the league can be entered – also when the season
+  // lineup is not maintained yet (then the team is chosen in the row).
+  const drivers = driverCandidates
+    .filter(
+      (driver) =>
+        existingDriverIds.has(driver.id) ||
+        (driver.active && driver.leagueId === raceLeagueId),
+    )
+    .map((driver) => ({ driver, teamId: seasonTeamId(driver) }))
+    .sort(
+      (left, right) =>
+        Number(left.teamId === null) - Number(right.teamId === null) ||
+        left.driver.name.localeCompare(right.driver.name, "de"),
+    );
 
   return {
     races,
     selected,
     weekendLeagueResults,
-    drivers: drivers.map((driver) => ({
+    drivers: drivers.map(({ driver, teamId }) => ({
       id: driver.id,
       name: driver.name,
       number: driver.number,
       flag: driver.flag,
       discordName: driver.user?.displayName ?? null,
-      teamId: driver.team?.id ?? null,
-      teamName: driver.team?.name ?? null,
+      teamId,
+      teamName: teams.find((team) => team.id === teamId)?.name ?? null,
       registered: true,
       registrationOrder: null,
       replacement: false,
       expectedDriverId: null,
     })),
-    teams: teams.map(({ organization, ...team }) => ({
-      ...team,
-      logoUrl: organization?.logoUrl ?? team.logoUrl,
+    teams: teams.map((team) => ({
+      id: team.id,
+      name: team.name,
+      shortName: team.shortName,
+      color: team.color,
+      logoUrl: team.organization?.logoUrl ?? team.logoUrl,
     })),
     scoring: scoringConfiguration
       ? {
