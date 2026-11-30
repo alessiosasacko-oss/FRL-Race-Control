@@ -147,7 +147,7 @@ function TeamCard({
                   {team.archivedAt ? "Archiviert" : "Aktiv"}
                 </span>
               </div>
-              <p className="mt-2 flex items-center gap-2 text-sm text-slate-400"><ShieldCheck size={16} />Teamchef: <strong className="text-slate-200">{team.principal?.displayName ?? "Nicht zugewiesen"}</strong></p>
+              <p className="mt-2 flex items-center gap-2 text-sm text-slate-400"><ShieldCheck size={16} />Teamchef: <strong className="text-slate-200">{team.principal?.displayName ?? "Nicht zugewiesen"}</strong>{team.coPrincipal ? <> · Co-Teamchef: <strong className="text-slate-200">{team.coPrincipal.displayName}</strong></> : null}</p>
               <p className="mt-1 text-xs text-slate-500">{team.currentSeasonName ?? "Keine aktive Saison"}</p>
             </div>
           </div>

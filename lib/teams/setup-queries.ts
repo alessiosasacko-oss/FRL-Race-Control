@@ -46,6 +46,7 @@ const loadMembershipBase = cache(async (userId: number, isAdmin: boolean): Promi
         },
       },
       organizationSeasons: { select: { organizationId: true } },
+      coPrincipalSeasons: { select: { organizationId: true } },
       principalTeams: { select: { organizationId: true } },
     },
   });
@@ -60,6 +61,7 @@ const loadMembershipBase = cache(async (userId: number, isAdmin: boolean): Promi
   }
   const principalOrganizationIds = new Set<number>([
     ...(user?.organizationSeasons ?? []).map(({ organizationId }) => organizationId),
+    ...(user?.coPrincipalSeasons ?? []).map(({ organizationId }) => organizationId),
     ...(user?.principalTeams ?? []).flatMap(({ organizationId }) =>
       organizationId ? [organizationId] : [],
     ),

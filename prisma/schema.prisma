@@ -15,6 +15,9 @@ enum Role {
   STEWARD
   TEAM_PRINCIPAL
   DRIVER
+  CO_OWNER
+  TABLE_EDITOR
+  CO_TEAM_PRINCIPAL
 }
 
 enum DriverLineupStatus {
@@ -412,6 +415,7 @@ model User {
   createdTeamSetups        TeamSetup[]                @relation("TeamSetupCreator")
   updatedTeamSetups        TeamSetup[]                @relation("TeamSetupUpdater")
   organizationSeasons      TeamOrganizationSeason[]   @relation("OrganizationSeasonPrincipal")
+  coPrincipalSeasons       TeamOrganizationSeason[]   @relation("OrganizationSeasonCoPrincipal")
   attendanceChanges        RaceAttendance[]           @relation("AttendanceSubmitter")
   attendanceAuditEntries   AttendanceAudit[]          @relation("AttendanceAuditActor")
   championshipAdjustments  ChampionshipAdjustment[]
@@ -680,15 +684,19 @@ model TeamOrganizationSeason {
   organizationId  Int
   seasonId        Int
   principalUserId Int?
+  /// Co-Teamchef: same rights for this team as the team principal.
+  coPrincipalUserId Int?
   organization    TeamOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   season          Season           @relation(fields: [seasonId], references: [id], onDelete: Restrict)
   principal       User?            @relation("OrganizationSeasonPrincipal", fields: [principalUserId], references: [id], onDelete: SetNull)
+  coPrincipal     User?            @relation("OrganizationSeasonCoPrincipal", fields: [coPrincipalUserId], references: [id], onDelete: SetNull)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
   @@unique([organizationId, seasonId])
   @@index([seasonId, principalUserId])
   @@index([principalUserId])
+  @@index([coPrincipalUserId])
 }
 
 model League {

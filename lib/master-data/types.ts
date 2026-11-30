@@ -94,6 +94,10 @@ export type TeamOrganizationItem = TeamOrganizationOption & {
     id: number;
     displayName: string;
   } | null;
+  coPrincipal: {
+    id: number;
+    displayName: string;
+  } | null;
   seasons: Array<{
     seasonId: number;
     seasonName: string;

@@ -225,6 +225,7 @@ export async function getAuthorizedTeamFinanceData(user: AuthenticatedUser, requ
       ...(canManageAll ? {} : {
         OR: [
           { seasons: { some: { principalUserId: user.id } } },
+          { seasons: { some: { coPrincipalUserId: user.id } } },
           { teams: { some: { principalUserId: user.id } } },
         ],
       }),

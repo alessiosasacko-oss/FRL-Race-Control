@@ -275,7 +275,7 @@ export async function getDriverDeletionSnapshot(
     database.raceResultSession.count({ where: { publishedByUserId: userId } }),
     database.resultPenaltyApplication.count({ where: { createdByUserId: userId } }),
     database.team.count({ where: { principalUserId: userId } }),
-    database.teamOrganizationSeason.count({ where: { principalUserId: userId } }),
+    database.teamOrganizationSeason.count({ where: { OR: [{ principalUserId: userId }, { coPrincipalUserId: userId }] } }),
     database.announcement.count({ where: { createdByUserId: userId } }),
     database.automationJobRun.count({ where: { retryActorId: userId } }),
     database.designTheme.count({ where: { createdById: userId } }),

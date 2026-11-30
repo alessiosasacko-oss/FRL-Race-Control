@@ -105,6 +105,7 @@ export async function updateUserRolesAction(
         },
         principalTeams: { take: 1, select: { id: true } },
         organizationSeasons: { take: 1, select: { id: true } },
+        coPrincipalSeasons: { take: 1, select: { id: true } },
       },
     }),
     prisma.user.count({ where: { active: true, roles: { has: Role.SuperAdmin } } }),
@@ -215,9 +216,10 @@ export async function updateUserRolesAction(
     added.includes(Role.Driver) && !target.driver
       ? "Fahrerrolle gespeichert. Für die Liga- und Teamzuordnung muss noch ein Fahrerprofil eingerichtet werden."
       : null,
-    added.includes(Role.TeamPrincipal) &&
+    (added.includes(Role.TeamPrincipal) || added.includes(Role.CoTeamPrincipal)) &&
     target.principalTeams.length === 0 &&
-    target.organizationSeasons.length === 0
+    target.organizationSeasons.length === 0 &&
+    target.coPrincipalSeasons.length === 0
       ? "Teamchefrolle gespeichert. Teambezogene Rechte werden erst nach einer Teamzuordnung aktiv."
       : null,
     revalidationFailed
@@ -750,7 +752,7 @@ export async function deleteUserAndDriverAction(
 ): Promise<UserAdminActionState> {
   const actor = await requirePermission(Permission.ManageUsers);
   if (!actor.roles.includes(Role.SuperAdmin)) {
-    return { status: "error", message: "Nur Super-Administratoren dürfen Benutzerkonten endgültig löschen." };
+    return { status: "error", message: "Nur Race-Control Staff darf Benutzerkonten endgültig löschen." };
   }
   if (actor.id === userId) {
     return { status: "error", message: "Du kannst dein aktuell angemeldetes Benutzerkonto nicht selbst löschen." };
@@ -828,7 +830,7 @@ export async function deleteUserAndDriverAction(
       return { status: "error", message: "Der eingegebene Name stimmt nicht mit der serverseitigen Bestätigung überein." };
     }
     if (error instanceof Error && error.message === "LAST_SUPER_ADMIN") {
-      return { status: "error", message: "Der letzte aktive Super-Administrator kann nicht gelöscht werden." };
+      return { status: "error", message: "Der letzte aktive Race-Control Staff kann nicht gelöscht werden." };
     }
     if (error instanceof Error && error.message.startsWith("USER_HAS_HISTORY:")) {
       return { status: "error", message: `Dieses Konto besitzt historische Abhängigkeiten und kann nicht gelöscht werden: ${error.message.slice("USER_HAS_HISTORY:".length).split("|").filter(Boolean).join(", ")}.` };
@@ -922,7 +924,7 @@ export async function anonymizeDriverByIdAction(
 ): Promise<UserAdminActionState> {
   const actor = await requirePermission(Permission.ManageUsers);
   if (!actor.roles.includes(Role.SuperAdmin)) {
-    return { status: "error", message: "Nur Super-Administratoren dürfen Fahrerdaten anonymisieren." };
+    return { status: "error", message: "Nur Race-Control Staff darf Fahrerdaten anonymisieren." };
   }
   const parsed = driverAnonymizeSchema.safeParse({
     confirmationName: formData.get("confirmationName"),
@@ -958,7 +960,7 @@ export async function anonymizeDriverAction(
 ): Promise<UserAdminActionState> {
   const actor = await requirePermission(Permission.ManageUsers);
   if (!actor.roles.includes(Role.SuperAdmin)) {
-    return { status: "error", message: "Nur Super-Administratoren dürfen Fahrerdaten anonymisieren." };
+    return { status: "error", message: "Nur Race-Control Staff darf Fahrerdaten anonymisieren." };
   }
   if (actor.id === userId) {
     return { status: "error", message: "Du kannst dein aktuell angemeldetes Profil nicht selbst anonymisieren." };

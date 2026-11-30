@@ -27,7 +27,10 @@ const activeDiscordChannelPurposes = [
 const activeDiscordRoles = [
   Role.Driver,
   Role.TeamPrincipal,
+  Role.CoTeamPrincipal,
+  Role.TableEditor,
   Role.Admin,
+  Role.CoOwner,
   Role.SuperAdmin,
 ] as const;
 

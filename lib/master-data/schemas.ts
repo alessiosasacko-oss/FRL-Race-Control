@@ -207,6 +207,11 @@ export const teamOrganizationSchema = z
     ),
     active: checkbox,
     principalUserId: optionalId,
+    coPrincipalUserId: optionalId,
+  })
+  .refine((value) => !value.coPrincipalUserId || value.coPrincipalUserId !== value.principalUserId, {
+    path: ["coPrincipalUserId"],
+    message: "Teamchef und Co-Teamchef müssen verschiedene Personen sein.",
   });
 
 const firstValue = (value: unknown) =>

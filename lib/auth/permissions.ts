@@ -19,22 +19,42 @@ export enum Permission {
 
 const allPermissions = Object.values(Permission);
 
+const ownerPermissions: readonly Permission[] = [
+  Permission.ViewRaceControl,
+  Permission.ManageUsers,
+  Permission.ManageAdministration,
+  Permission.ViewMasterData,
+  Permission.ManageMasterData,
+  Permission.ViewChampionship,
+  Permission.ManageResults,
+  Permission.ManageScoring,
+  Permission.ManageChampionshipAdjustments,
+  Permission.ManageAutomation,
+  Permission.ManageBranding,
+  Permission.ViewFinance,
+  Permission.ManageFinance,
+];
+
+const teamPrincipalPermissions: readonly Permission[] = [
+  Permission.ViewRaceControl,
+  Permission.ManageTeam,
+  Permission.ViewMasterData,
+  Permission.ViewChampionship,
+  Permission.ViewFinance,
+];
+
 export const rolePermissions: Record<Role, readonly Permission[]> = {
+  /** "Race-Control Staff": everything, like the former super administrator. */
   [Role.SuperAdmin]: allPermissions,
-  [Role.Admin]: [
+  /** "Inhaber" and "Co-Inhaber" have exactly the same rights. */
+  [Role.Admin]: ownerPermissions,
+  [Role.CoOwner]: ownerPermissions,
+  /** "Tabellen": enter and publish results, set penalties, render and post graphics. */
+  [Role.TableEditor]: [
     Permission.ViewRaceControl,
-    Permission.ManageUsers,
-    Permission.ManageAdministration,
     Permission.ViewMasterData,
-    Permission.ManageMasterData,
     Permission.ViewChampionship,
     Permission.ManageResults,
-    Permission.ManageScoring,
-    Permission.ManageChampionshipAdjustments,
-    Permission.ManageAutomation,
-    Permission.ManageBranding,
-    Permission.ViewFinance,
-    Permission.ManageFinance,
   ],
   [Role.FiaPresident]: [
     Permission.ViewRaceControl,
@@ -46,13 +66,9 @@ export const rolePermissions: Record<Role, readonly Permission[]> = {
     Permission.ViewMasterData,
     Permission.ViewChampionship,
   ],
-  [Role.TeamPrincipal]: [
-    Permission.ViewRaceControl,
-    Permission.ManageTeam,
-    Permission.ViewMasterData,
-    Permission.ViewChampionship,
-    Permission.ViewFinance,
-  ],
+  [Role.TeamPrincipal]: teamPrincipalPermissions,
+  /** "Co-Teamchef": same rights as the team principal. */
+  [Role.CoTeamPrincipal]: teamPrincipalPermissions,
   [Role.Driver]: [
     Permission.ViewRaceControl,
     Permission.ViewMasterData,

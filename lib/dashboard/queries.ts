@@ -68,6 +68,7 @@ export async function getDashboardData(
         financeAccount: { isNot: null },
         OR: [
           { seasons: { some: { principalUserId: userId } } },
+          { seasons: { some: { coPrincipalUserId: userId } } },
           { teams: { some: { principalUserId: userId } } },
         ],
       },

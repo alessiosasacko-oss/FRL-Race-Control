@@ -20,7 +20,7 @@ type UsersPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const assignableRoles = [Role.Driver, Role.TeamPrincipal, Role.Admin, Role.SuperAdmin] as const;
+const assignableRoles = [Role.Driver, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.TableEditor, Role.Admin, Role.CoOwner, Role.SuperAdmin] as const;
 
 export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
   await requirePermission(Permission.ManageUsers);
