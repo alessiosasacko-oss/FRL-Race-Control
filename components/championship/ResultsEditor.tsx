@@ -395,7 +395,8 @@ export default function ResultsEditor({
   const publicationKey = `result:${data.selected?.race.id ?? 0}:${data.selected?.race.season.league.id ?? 0}:${session}:${existingSession?.updatedAt ?? "new"}:${publicationId}`;
   const [allowArchived, setAllowArchived] = useState(false);
   const [confirmLockedEdit, setConfirmLockedEdit] = useState(false);
-  const draggedRowKey = useRef<string | null>(null);
+  const rowDragRef = useRef<{ source: string; target: string } | null>(null);
+  const [rowDrag, setRowDrag] = useState<{ source: string; target: string } | null>(null);
   const [removedRow, setRemovedRow] = useState<{
     row: RowState;
     index: number;
@@ -652,25 +653,35 @@ export default function ResultsEditor({
     });
   }, []);
 
-  const dropRow = useCallback((targetKey: string): void => {
-    const sourceKey = draggedRowKey.current;
-    if (!sourceKey || sourceKey === targetKey) return;
+  const setRowDragState = useCallback((next: { source: string; target: string } | null) => {
+    rowDragRef.current = next;
+    setRowDrag(next);
+  }, []);
+
+  const startDraggingRow = useCallback((rowKey: string) => {
+    setRowDragState({ source: rowKey, target: rowKey });
+  }, [setRowDragState]);
+
+  const hoverDraggingRow = useCallback((targetKey: string) => {
+    const current = rowDragRef.current;
+    if (current && current.target !== targetKey) setRowDragState({ ...current, target: targetKey });
+  }, [setRowDragState]);
+
+  const finishDraggingRow = useCallback((commit: boolean) => {
+    const current = rowDragRef.current;
+    setRowDragState(null);
+    if (!commit || !current || current.source === current.target) return;
     setDirty(true);
-    setRows((current) => {
-      const draggedIndex = current.findIndex((row) => row.key === sourceKey);
-      const targetIndex = current.findIndex((row) => row.key === targetKey);
-      if (draggedIndex < 0 || targetIndex < 0) return current;
-      const next = [...current];
+    setRows((rowsNow) => {
+      const draggedIndex = rowsNow.findIndex((row) => row.key === current.source);
+      const targetIndex = rowsNow.findIndex((row) => row.key === current.target);
+      if (draggedIndex < 0 || targetIndex < 0) return rowsNow;
+      const next = [...rowsNow];
       const [dragged] = next.splice(draggedIndex, 1);
       next.splice(targetIndex, 0, dragged);
       return next;
     });
-    draggedRowKey.current = null;
-  }, []);
-
-  const startDraggingRow = useCallback((rowKey: string) => {
-    draggedRowKey.current = rowKey;
-  }, []);
+  }, [setRowDragState]);
 
   function addRow(): void {
     setDirty(true);
@@ -1027,8 +1038,11 @@ export default function ResultsEditor({
                   onSelectDriver={selectDriver}
                   onMove={moveRow}
                   onRemove={removeRow}
+                  dragSource={rowDrag?.source === row.key}
+                  dropTarget={rowDrag !== null && rowDrag.target === row.key && rowDrag.source !== row.key}
                   onDragStart={startDraggingRow}
-                  onDrop={dropRow}
+                  onDragHover={hoverDraggingRow}
+                  onDragEnd={finishDraggingRow}
                 />
               ))}
             </tbody>
@@ -1331,12 +1345,37 @@ function DriverPicker({
           <span className="min-w-0">
             <span className="block truncate font-medium text-white">#{driver.number} {driver.name}</span>
             <span className="block truncate text-xs text-slate-400">
-              {driver.discordName || "Kein Discord-Name"}{driver.replacement ? " · Ersatzfahrer" : ""}
+              {driver.discordName || "Kein Discord-Name"}{driver.replacement ? " · Ersatzfahrer" : ""}{!driver.replacement && driver.teamId === null ? " · kein Team – bitte wählen" : ""}
             </span>
           </span>
         </>,
       }))}
     />
+  );
+}
+
+/** Shown instead of the team label when the driver has no team in this season yet. */
+function MissingTeamSelect({
+  row,
+  teams,
+  onUpdate,
+}: {
+  row: RowState;
+  teams: ResultAdminData["teams"];
+  onUpdate: (patch: Partial<RowState>) => void;
+}) {
+  return (
+    <select
+      value={row.representedTeamId}
+      onChange={(event) => onUpdate({ representedTeamId: event.target.value })}
+      aria-label="Team für diesen Fahrer wählen"
+      className="form-control min-h-11 min-w-36 border-amber-500/60 text-amber-100"
+    >
+      <option value="">Team wählen…</option>
+      {teams.map((item) => (
+        <option key={item.id} value={item.id}>{item.shortName} · {item.name}</option>
+      ))}
+    </select>
   );
 }
 
@@ -1445,6 +1484,74 @@ function PenaltyEditor({
   );
 }
 
+function scrollContainerOf(element: HTMLElement | null): HTMLElement | null {
+  for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
+}
+
+/** Grip that moves exactly one row (pointer drag; arrow keys as fallback). */
+function RowDragHandle({
+  rowKey,
+  position,
+  onDragStart,
+  onDragHover,
+  onDragEnd,
+  onMove,
+}: {
+  rowKey: string;
+  position: number;
+  onDragStart: (rowKey: string) => void;
+  onDragHover: (rowKey: string) => void;
+  onDragEnd: (commit: boolean) => void;
+  onMove: (rowKey: string, direction: -1 | 1) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Position ${position} verschieben (ziehen oder Pfeiltasten)`}
+      className="flex size-8 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-slate-500 transition hover:bg-white/5 hover:text-white active:cursor-grabbing"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        window.getSelection()?.removeAllRanges();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        onDragStart(rowKey);
+      }}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        const target = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>("[data-row-key]");
+        if (target?.dataset.rowKey) onDragHover(target.dataset.rowKey);
+        const edge = 72;
+        const step = event.clientY < edge ? -18 : event.clientY > window.innerHeight - edge ? 18 : 0;
+        if (step) {
+          const container = scrollContainerOf(event.currentTarget);
+          if (container) container.scrollBy(0, step);
+          else window.scrollBy(0, step);
+        }
+      }}
+      onPointerUp={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        event.currentTarget.releasePointerCapture(event.pointerId);
+        onDragEnd(true);
+      }}
+      onPointerCancel={() => onDragEnd(false)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault();
+          onMove(rowKey, event.key === "ArrowUp" ? -1 : 1);
+        }
+      }}
+    >
+      <GripVertical size={16} />
+    </button>
+  );
+}
+
 function DesktopRowComponent({
   row,
   index,
@@ -1461,11 +1568,17 @@ function DesktopRowComponent({
   onSelectDriver,
   onMove,
   onRemove,
+  dragSource,
+  dropTarget,
   onDragStart,
-  onDrop,
+  onDragHover,
+  onDragEnd,
 }: SharedRowProps & {
+  dragSource: boolean;
+  dropTarget: boolean;
   onDragStart: (rowKey: string) => void;
-  onDrop: (rowKey: string) => void;
+  onDragHover: (rowKey: string) => void;
+  onDragEnd: (commit: boolean) => void;
 }) {
   const update = useCallback((patch: Partial<RowState>) => onUpdate(row.key, patch), [onUpdate, row.key]);
   const select = useCallback((driverId: number) => onSelectDriver(row.key, driverId), [onSelectDriver, row.key]);
@@ -1478,11 +1591,8 @@ function DesktopRowComponent({
   );
   return (
     <tr
-      draggable
-      onDragStart={() => onDragStart(row.key)}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={() => onDrop(row.key)}
-      className={`border-t align-top hover:bg-slate-900/50 ${
+      data-row-key={row.key}
+      className={`border-t align-top hover:bg-slate-900/50 ${dragSource ? "opacity-40" : ""} ${dropTarget ? "[&>td]:bg-blue-500/15! [&>td]:shadow-[inset_0_2px_0_var(--color-primary)]" : ""} ${
         row.status === ResultStatus.Dsq
           ? "border-red-500/30 bg-red-500/5"
           : row.status === ResultStatus.Dnf
@@ -1494,9 +1604,13 @@ function DesktopRowComponent({
     >
       <td className="sticky left-0 z-10 bg-slate-950 px-3 py-3">
         <div className="flex items-center gap-2">
-          <GripVertical
-            size={16}
-            className="cursor-grab text-slate-600"
+          <RowDragHandle
+            rowKey={row.key}
+            position={index + 1}
+            onDragStart={onDragStart}
+            onDragHover={onDragHover}
+            onDragEnd={onDragEnd}
+            onMove={onMove}
           />
           <span className="font-mono font-bold text-blue-300">
             {index + 1}
@@ -1518,7 +1632,7 @@ function DesktopRowComponent({
           </span>
         ) : null}
       </td>
-      <td className="px-3 py-3"><span className="flex min-w-0 items-center gap-2 text-slate-300">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "Automatisch"}</span></span></td>
+      <td className="px-3 py-3">{!team && row.driverId ? <MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /> : <span className="flex min-w-0 items-center gap-2 text-slate-300">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "Automatisch"}</span></span>}</td>
       <td className="px-3 py-3">
         <select
           data-result-cell
@@ -1793,7 +1907,7 @@ function MobileRowComponent(props: SharedRowProps) {
         <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-900/60 p-3 text-sm">
           <div>
             <p className="text-xs text-slate-500">Team</p>
-            <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-white">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "–"}</span></p>
+            {!team && row.driverId ? <div className="mt-1"><MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /></div> : <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-white">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "–"}</span></p>}
           </div>
           <div>
             <p className="text-xs text-slate-500">Endposition</p>

@@ -52,11 +52,11 @@ test("driver cannot invoke the role action without ManageUsers", () => {
 });
 
 test("normal admin cannot modify a super admin account", () => {
-  assert.match(validateRoleChange({ ...roleContext, actorRoles: [Role.Admin], currentRoles: [Role.SuperAdmin], nextRoles: [Role.Admin] }) ?? "", /Super-Admin/);
+  assert.match(validateRoleChange({ ...roleContext, actorRoles: [Role.Admin], currentRoles: [Role.SuperAdmin], nextRoles: [Role.Admin] }) ?? "", /Race-Control-Staff/);
 });
 
 test("last active super admin cannot be removed", () => {
-  assert.match(validateRoleChange({ ...roleContext, actorRoles: [Role.SuperAdmin], currentRoles: [Role.SuperAdmin], nextRoles: [Role.Admin], activeSuperAdminCount: 1 }) ?? "", /letzte.*Super-Administrator/i);
+  assert.match(validateRoleChange({ ...roleContext, actorRoles: [Role.SuperAdmin], currentRoles: [Role.SuperAdmin], nextRoles: [Role.Admin], activeSuperAdminCount: 1 }) ?? "", /letzte.*Race-Control Staff/i);
 });
 
 test("team and league are separate assignment dimensions", () => {

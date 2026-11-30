@@ -759,6 +759,7 @@ export async function getTeamOrganizationItems(
           seasonId: true,
           season: { select: { name: true } },
           principal: { select: { id: true, displayName: true } },
+          coPrincipal: { select: { id: true, displayName: true } },
         },
       },
       driverAssignments: {
@@ -815,6 +816,7 @@ export async function getTeamOrganizationItems(
       currentSeasonId: currentSeason?.id ?? null,
       currentSeasonName: currentSeason?.name ?? null,
       principal: currentSeasonAssignment?.principal ?? null,
+      coPrincipal: currentSeasonAssignment?.coPrincipal ?? null,
       driverOneGraphicImageUrl: organization.driverOneGraphicImageUrl,
       driverTwoGraphicImageUrl: organization.driverTwoGraphicImageUrl,
       seasons: organization.seasons.map((season) => ({

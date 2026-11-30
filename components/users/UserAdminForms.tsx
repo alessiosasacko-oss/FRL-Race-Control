@@ -16,7 +16,10 @@ import { activeUserRoleRequirementMessage } from "@/lib/users/policy";
 const editableRoles = [
   Role.Driver,
   Role.TeamPrincipal,
+  Role.CoTeamPrincipal,
+  Role.TableEditor,
   Role.Admin,
+  Role.CoOwner,
   Role.SuperAdmin,
 ] as const;
 

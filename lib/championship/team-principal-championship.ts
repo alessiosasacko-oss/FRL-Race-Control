@@ -396,15 +396,15 @@ export async function synchronizeGlobalTeamPrincipalChampionship(
             ),
           ],
         },
-        principalUserId: { not: null },
+        OR: [{ principalUserId: { not: null } }, { coPrincipalUserId: { not: null } }],
       },
-      select: { principalUserId: true },
+      select: { principalUserId: true, coPrincipalUserId: true },
     });
   await createNotifications(
     database,
-    principalAssignments.flatMap(({ principalUserId }) =>
-      principalUserId === null ? [] : [principalUserId],
-    ),
+    [...new Set(principalAssignments.flatMap(({ principalUserId, coPrincipalUserId }) =>
+      [principalUserId, coPrincipalUserId].filter((id): id is number => id !== null),
+    ))],
     {
       type: NotificationType.ChampionshipUpdated,
       priority: NotificationPriority.Normal,

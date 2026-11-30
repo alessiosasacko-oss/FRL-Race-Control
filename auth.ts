@@ -18,7 +18,7 @@ const discordProfileSchema = z.object({
 export const { auth, handlers, signIn, signOut } = NextAuth({
   adapter: canonicalPrismaAdapter(),
   logger: authLogger,
-  providers: [Discord({ issuer: "https://discord.com" })],
+  providers: [Discord],
   session: {
     strategy: "database",
     maxAge: 30 * 24 * 60 * 60,
@@ -27,6 +27,24 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   pages: {
     signIn: "/login",
     error: "/login",
+  },
+  events: {
+    // After every Discord login: create/place the driver profile from the Discord roles.
+    async signIn({ user, account }) {
+      if (account?.provider !== "discord") return;
+      const userId = Number(user.id);
+      if (!Number.isInteger(userId)) return;
+      const run = async () => {
+        const { syncMemberOnLogin } = await import("@/lib/discord/member-sync");
+        await syncMemberOnLogin(userId);
+      };
+      try {
+        const { after } = await import("next/server");
+        after(run);
+      } catch {
+        await run();
+      }
+    },
   },
   callbacks: {
     async signIn({ user, account, profile }) {

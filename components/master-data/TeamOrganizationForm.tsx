@@ -97,6 +97,22 @@ export default function TeamOrganizationForm({
             ))}
           </select>
         </label>
+        <label className="master-label sm:col-span-2">
+          Co-Teamchef {currentSeasonName ? `· ${currentSeasonName}` : "· aktuelle Saison"}
+          <select
+            name="coPrincipalUserId"
+            defaultValue={organization?.coPrincipal?.id ?? ""}
+            className="form-control mt-2"
+          >
+            <option value="">Nicht zugewiesen</option>
+            {options.users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.displayName}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-slate-500">Hat dieselben Rechte für dieses Team wie der Teamchef.</span>
+        </label>
       </div>
       {organization ? (
         <>

@@ -15,6 +15,9 @@ enum Role {
   STEWARD
   TEAM_PRINCIPAL
   DRIVER
+  CO_OWNER
+  TABLE_EDITOR
+  CO_TEAM_PRINCIPAL
 }
 
 enum DriverLineupStatus {
@@ -412,6 +415,7 @@ model User {
   createdTeamSetups        TeamSetup[]                @relation("TeamSetupCreator")
   updatedTeamSetups        TeamSetup[]                @relation("TeamSetupUpdater")
   organizationSeasons      TeamOrganizationSeason[]   @relation("OrganizationSeasonPrincipal")
+  coPrincipalSeasons       TeamOrganizationSeason[]   @relation("OrganizationSeasonCoPrincipal")
   attendanceChanges        RaceAttendance[]           @relation("AttendanceSubmitter")
   attendanceAuditEntries   AttendanceAudit[]          @relation("AttendanceAuditActor")
   championshipAdjustments  ChampionshipAdjustment[]
@@ -654,7 +658,7 @@ model TeamOrganization {
   logoUrl           String?                  @db.Text
   driverOneGraphicImageUrl String?            @db.Text
   driverTwoGraphicImageUrl String?            @db.Text
-  /// Discord role whose members may open the team area (in addition to app team members).
+  /// Discord team role: opens the team area and places members in this team automatically.
   discordRoleId     String?                  @db.VarChar(32)
   active            Boolean                  @default(true)
   archivedAt        DateTime?
@@ -680,15 +684,19 @@ model TeamOrganizationSeason {
   organizationId  Int
   seasonId        Int
   principalUserId Int?
+  /// Co-Teamchef: same rights for this team as the team principal.
+  coPrincipalUserId Int?
   organization    TeamOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   season          Season           @relation(fields: [seasonId], references: [id], onDelete: Restrict)
   principal       User?            @relation("OrganizationSeasonPrincipal", fields: [principalUserId], references: [id], onDelete: SetNull)
+  coPrincipal     User?            @relation("OrganizationSeasonCoPrincipal", fields: [coPrincipalUserId], references: [id], onDelete: SetNull)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
   @@unique([organizationId, seasonId])
   @@index([seasonId, principalUserId])
   @@index([principalUserId])
+  @@index([coPrincipalUserId])
 }
 
 model League {
@@ -704,6 +712,8 @@ model League {
   defaultAttendanceDeadlineMinutes Int?
   displayOrder                     Int                       @default(0)
   color                            String?                   @db.Char(7)
+  /// Discord role of this league (e.g. "F3"): members are placed in this league automatically.
+  discordRoleId                    String?                   @db.VarChar(32)
   currentSeason                    Season?                   @relation("CurrentSeason", fields: [currentSeasonId], references: [id], onDelete: SetNull)
   seasons                          Season[]                  @relation("LeagueSeasons")
   calendarSeasons                  Season[]                  @relation("SeasonParticipation")
@@ -2261,4 +2271,13 @@ model TeamSetup {
   @@index([trackId])
   @@index([createdById])
   @@index([updatedById])
+}
+
+/// State of the automatic Discord member sync (roles → league/team, names). Single row (id 1).
+model DiscordMemberSync {
+  id         Int       @id @default(1)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  summary    Json?
+  updatedAt  DateTime  @updatedAt
 }

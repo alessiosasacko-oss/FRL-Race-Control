@@ -2,19 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { leagueAccentColor, leagueShortLabel } from "./league-colors";
 
-test("league switcher colors are stable per series", () => {
-  assert.equal(leagueAccentColor({ code: "F1" }), "#E10600");
-  assert.equal(leagueAccentColor({ code: "FRL-F3" }), "#00A19B");
-  assert.equal(leagueAccentColor({ code: "f6" }), "#EC4899");
+test("FRL series colors are fixed per league", () => {
+  assert.equal(leagueAccentColor({ code: "F1" }), "#00DDFF");
+  assert.equal(leagueAccentColor({ code: "FRL-F2" }), "#FF9C00");
+  assert.equal(leagueAccentColor({ code: "FRL-F3" }), "#0FFF00");
+  assert.equal(leagueAccentColor({ code: "F4" }), "#FFCC00");
+  assert.equal(leagueAccentColor({ code: "F5" }), "#FF2222");
+  assert.equal(leagueAccentColor({ code: "f6" }), "#FF00FF");
 });
 
-test("a stored league color always wins", () => {
-  assert.equal(leagueAccentColor({ code: "F1", color: "#123456" }), "#123456");
-  assert.equal(leagueAccentColor({ code: "F1", color: "red" }), "#E10600");
+test("series colors win over a stored color; other leagues use the stored color", () => {
+  assert.equal(leagueAccentColor({ code: "F1", color: "#123456" }), "#00DDFF");
+  assert.equal(leagueAccentColor({ code: "GT3", color: "#123456" }), "#123456");
+  assert.equal(leagueAccentColor({ code: "GT3", color: "red" }), "#00DDFF");
 });
 
 test("unknown codes fall back by position", () => {
-  assert.equal(leagueAccentColor({ code: "GT3" }, 1), "#1E88E5");
+  assert.equal(leagueAccentColor({ code: "GT3" }, 1), "#FF9C00");
 });
 
 test("short labels keep the series", () => {

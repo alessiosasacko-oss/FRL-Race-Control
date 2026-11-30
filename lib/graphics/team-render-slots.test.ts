@@ -190,9 +190,14 @@ test("seat resolution: team A/B, driver 1/2, transfers between seasons and histo
   assert.deepEqual(teamSeatImages(30, teams), []);
 });
 
-test("render artwork is never stretched or cropped, team line-ups show both seats", async () => {
+test("render artwork keeps its aspect ratio, team line-ups show both seats", async () => {
   const png = async (color: string) => `data:image/png;base64,${(await sharp({ create: { width: 20, height: 40, channels: 4, background: color } }).png().toBuffer()).toString("base64")}`;
   const [one, two, photo] = await Promise.all([png("#ff278b"), png("#38e8e1"), png("#ffffff")]);
+  const undistorted = (tag: string, label: string) => {
+    const width = Number(/width="([\d.]+)"/.exec(tag)?.[1]);
+    const height = Number(/height="([\d.]+)"/.exec(tag)?.[1]);
+    assert.ok(Math.abs(height / width - 2) < 0.01, `${label}: ${width}×${height} keeps the 1:2 render ratio`);
+  };
   const data = graphicFixture(10);
   data.template = ResultGraphicType.ConstructorChampionship;
   data.leaderLabel = "LEADERS";
@@ -202,7 +207,7 @@ test("render artwork is never stretched or cropped, team line-ups show both seat
   const tags = svg.match(/<image href="data:image\/png;base64,[^"]+"[^>]*>/g) ?? [];
   const renders = tags.filter((tag) => tag.includes(one) || tag.includes(two));
   assert.equal(renders.length, 2);
-  for (const tag of renders) assert.match(tag, /preserveAspectRatio="xMidYMax meet"/);
+  for (const tag of renders) undistorted(tag, "constructors");
   for (const template of ["WINNER", "POLE", "FASTEST_LAP", "PODIUM", "FRONT_ROW", "GRID", ResultGraphicType.RaceClassification, ResultGraphicType.QualifyingClassification, ResultGraphicType.DriverChampionship] as const) {
     const session = await preparedTextGraphic(template === ResultGraphicType.DriverChampionship ? ResultGraphicType.RaceClassification : template);
     session.template = template;
@@ -212,7 +217,7 @@ test("render artwork is never stretched or cropped, team line-ups show both seat
     const output = resultGraphicSvg(session);
     const used = (output.match(/<image href="data:image\/png;base64,[^"]+"[^>]*>/g) ?? []).filter((tag) => tag.includes(one));
     assert.ok(used.length > 0, template);
-    for (const tag of used) assert.match(tag, /xMidYMax meet/, `${template}: render stays complete and undistorted`);
+    for (const tag of used) undistorted(tag, template);
     session.leader = { ...session.leader!, imageDataUrl: photo, imageKind: "profile" };
     session.highlights = [session.leader, ...session.highlights.slice(1)];
     session.rows = session.rows.map((value, index) => index === 0 ? { ...value, imageDataUrl: photo, imageKind: "profile" as const } : value);

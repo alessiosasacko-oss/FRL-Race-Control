@@ -7,6 +7,9 @@ export enum Role {
   Steward = "STEWARD",
   TeamPrincipal = "TEAM_PRINCIPAL",
   Driver = "DRIVER",
+  CoOwner = "CO_OWNER",
+  TableEditor = "TABLE_EDITOR",
+  CoTeamPrincipal = "CO_TEAM_PRINCIPAL",
 }
 
 export enum DriverLineupStatus {

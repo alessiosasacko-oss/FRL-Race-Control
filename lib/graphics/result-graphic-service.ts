@@ -13,10 +13,13 @@ import {
   ResultSession,
 } from "@/domain";
 import { getChampionshipPageData, getRaceResults } from "@/lib/championship/queries";
+import { leagueAccentColor } from "@/lib/championship/league-colors";
+import {
+  computeStandingStats, driverStatValues, emptyStats, positionChanges, standingStatColumns,
+  teamStatColumns, teamStatValues, type StatResult, type StatSession,
+} from "./standings-stats";
 
 import { getPrismaClient } from "@/lib/db/prisma";
-import { enqueueResultGraphicDiscord } from "@/lib/discord/result-graphics";
-import { logger } from "@/lib/observability/logger";
 import {
   renderResultGraphicPng,
   resultGraphicDimensions,
@@ -55,7 +58,7 @@ export async function enqueuePublishedResultGraphics(
   return ids;
 }
 
-async function frlLogoDataUrl() {
+export async function frlLogoDataUrl() {
   try {
     const bytes = await readFile(path.join(process.cwd(), "public", "images", "frl-logo.png"));
     return `data:image/png;base64,${bytes.toString("base64")}`;
@@ -108,6 +111,22 @@ export async function getResultGraphicRenderData(input: {
       representedOrganizationId: row.representedTeam.organizationId,
       graphicSlot: row.graphicSlot, graphicOrganizationId: row.graphicOrganizationId,
     }, seasonSeats)]));
+    // Teams without a configured seat assignment: the better-placed driver of a team
+    // gets team picture 1, the other one picture 2, so the graphic still shows the
+    // team's artwork (seat assignment in Admin → Teams makes this exact).
+    const orderedRows = [...results].sort((left, right) => prepared.rows.findIndex((row) => row.driverId === left.driverId) - prepared.rows.findIndex((row) => row.driverId === right.driverId));
+    const usedSlots = new Map<number, Set<number>>();
+    for (const seat of seatByDriver.values()) if (seat) usedSlots.set(seat.organizationId, (usedSlots.get(seat.organizationId) ?? new Set()).add(seat.slot));
+    for (const row of orderedRows) {
+      const organizationId = row.representedTeam.organizationId;
+      if (seatByDriver.get(row.driverId) || organizationId === null) continue;
+      const used = usedSlots.get(organizationId) ?? new Set<number>();
+      const slot = !used.has(1) ? 1 : !used.has(2) ? 2 : null;
+      if (slot === null) continue;
+      used.add(slot);
+      usedSlots.set(organizationId, used);
+      seatByDriver.set(row.driverId, { organizationId, slot });
+    }
     const renderByDriver = new Map(results.map((row) => [row.driverId, row.driver.resultGraphicImageUrl]));
     const organizationIds = [...new Set([...seatByDriver.values()].flatMap((seat) => seat ? [seat.organizationId] : []))];
     const organizations = organizationIds.length ? await prisma.teamOrganization.findMany({
@@ -122,7 +141,7 @@ export async function getResultGraphicRenderData(input: {
     return composeSessionGraphic(raceResults, targetSession, input.type, prepared, hydrated, frlLogo);
   }
 
-  const [championship, seasonSeats] = await Promise.all([
+  const [championship, seasonSeats, statRows] = await Promise.all([
     getChampionshipPageData({ q: "", leagueId: input.leagueId, seasonId, table: "drivers" }),
     // Season-specific line-ups: the team a driver raced for in THIS season, not Driver.teamId.
     prisma.driverSeasonAssignment.findMany({
@@ -130,32 +149,74 @@ export async function getResultGraphicRenderData(input: {
       orderBy: [{ graphicSlot: { sort: "asc", nulls: "last" } }, { driverId: "asc" }],
       select: {
         driverId: true, organizationId: true, graphicSlot: true,
-        driver: { select: { imageUrl: true, resultGraphicImageUrl: true } },
+        driver: { select: { name: true, imageUrl: true, resultGraphicImageUrl: true } },
         organization: { select: { id: true, name: true, color: true, logoUrl: true, driverOneGraphicImageUrl: true, driverTwoGraphicImageUrl: true } },
+      },
+    }),
+    // Every published session of this league and season, for the statistic columns.
+    prisma.raceResult.findMany({
+      where: { resultSession: { leagueId: input.leagueId, publicationStatus: "PUBLISHED", race: { seasonId } } },
+      select: {
+        driverId: true, position: true, finalPosition: true, status: true, fastestLap: true, polePosition: true,
+        racePoints: true, bonusPoints: true, licensePoints: true,
+        representedTeam: { select: { name: true, organization: { select: { name: true } } } },
+        resultSession: { select: { session: true, race: { select: { id: true, round: true } } } },
       },
     }),
   ]);
   const organizations = [...new Map(seasonSeats.flatMap((seat) => seat.organization ? [[seat.organization.id, seat.organization] as const] : [])).values()];
   const driverGraphic = input.type === ResultGraphicType.DriverChampionship;
-  const secondary = (standing: { wins: number; podiums: number }) => `${standing.wins} S · ${standing.podiums} P`;
-  type StandingRow = { position: number; name: string; teamName: string; teamColor: string; teamLogoUrl: string | null; primary: string; secondary: string };
+  const statSource = (key: (row: (typeof statRows)[number]) => string): StatResult[] => statRows.map((row) => ({
+    raceId: row.resultSession.race.id, round: row.resultSession.race.round,
+    session: row.resultSession.session as StatSession, key: key(row),
+    position: row.finalPosition ?? row.position, status: row.status,
+    fastestLap: row.fastestLap, polePosition: row.polePosition,
+    points: row.racePoints + row.bonusPoints, licensePoints: row.licensePoints,
+  }));
+  const formatPoints = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ",");
+  type StandingRow = { position: number; name: string; teamName: string; teamColor: string; teamLogoUrl: string | null; primary: string; secondary: string; interval: string; gap: string; stats: string[]; change: number };
   type ArtworkSource = { number: number; badge?: string; imageUrl: string | null; renderImageUrl: string | null; teamRenderImageUrl: string | null; secondaryImageUrl: string | null };
   let leaderSource: (StandingRow & ArtworkSource) | null = null;
+  let leaderDetail = "";
+  let lineupNames: string[] | undefined;
   let rows: StandingRow[];
+  const spacing = (points: number[], index: number) => ({
+    interval: index === 0 ? "" : `+${formatPoints(points[index - 1] - points[index])}`,
+    gap: index === 0 ? "" : `+${formatPoints(points[0] - points[index])}`,
+  });
   if (driverGraphic) {
-    rows = championship.drivers.map((standing) => {
+    const source = statSource((row) => String(row.driverId));
+    const stats = computeStandingStats(source);
+    const order = championship.drivers.map((standing) => String(standing.driver.id));
+    const changes = positionChanges(source, order);
+    const points = championship.drivers.map((standing) => standing.points);
+    rows = championship.drivers.map((standing, index) => {
       const team = seasonSeats.find((seat) => seat.driverId === standing.driver.id)?.organization ?? standing.driver.team;
-      return { position: standing.position, name: standing.driver.name, teamName: team?.name ?? "Ohne Team", teamColor: team?.color ?? "#168BFF", teamLogoUrl: team?.logoUrl ?? null, primary: `${standing.points} PTS`, secondary: secondary(standing) };
+      const key = String(standing.driver.id);
+      return { position: standing.position, name: standing.driver.name, teamName: team?.name ?? "Ohne Team", teamColor: team?.color ?? "#9AA0B4", teamLogoUrl: team?.logoUrl ?? null,
+        primary: formatPoints(standing.points), secondary: `${standing.wins} S · ${standing.podiums} P`, ...spacing(points, index),
+        stats: driverStatValues(stats.get(key) ?? emptyStats()), change: changes.get(key) ?? 0 };
     });
     const first = championship.drivers[0];
     if (first) {
       const seat = seasonSeats.find((candidate) => candidate.driverId === first.driver.id);
+      const teamSeat = seasonDriverSeat(first.driver.id, seasonSeats)
+        ?? (seat?.organizationId ? { organizationId: seat.organizationId, slot: 1 as const } : null);
       leaderSource = { ...rows[0], number: first.driver.number,
         imageUrl: first.driver.imageUrl, renderImageUrl: seat?.driver.resultGraphicImageUrl ?? null,
-        teamRenderImageUrl: teamSeatImage(seasonDriverSeat(first.driver.id, seasonSeats), organizations), secondaryImageUrl: null };
+        teamRenderImageUrl: teamSeatImage(teamSeat, organizations), secondaryImageUrl: null };
+      leaderDetail = `${formatPoints(first.points)} PUNKTE  ·  ${first.wins} ${first.wins === 1 ? "SIEG" : "SIEGE"}`;
     }
   } else {
-    rows = championship.teams.map((standing) => ({ position: standing.position, name: standing.team.name, teamName: standing.team.shortName, teamColor: standing.team.color, teamLogoUrl: standing.team.logoUrl, primary: `${standing.points} PTS`, secondary: secondary(standing) }));
+    const teamKey = (row: (typeof statRows)[number]) => row.representedTeam.organization?.name ?? row.representedTeam.name;
+    const source = statSource(teamKey);
+    const stats = computeStandingStats(source);
+    const order = championship.teams.map((standing) => standing.team.name);
+    const changes = positionChanges(source, order);
+    const points = championship.teams.map((standing) => standing.points);
+    rows = championship.teams.map((standing, index) => ({ position: standing.position, name: standing.team.name, teamName: standing.team.shortName, teamColor: standing.team.color, teamLogoUrl: standing.team.logoUrl,
+      primary: formatPoints(standing.points), secondary: `${standing.wins} S · ${standing.podiums} P`, ...spacing(points, index),
+      stats: teamStatValues(stats.get(standing.team.name) ?? emptyStats()), change: changes.get(standing.team.name) ?? 0 }));
     const first = championship.teams[0];
     if (first) {
       // Standings expose the organization (or, for legacy teams without one, the season
@@ -164,10 +225,12 @@ export async function getResultGraphicRenderData(input: {
       const [seatOne, seatTwo] = teamSeatImages(organization?.id, organizations);
       // Fallback without team artwork: the team's own season drivers (render, then profile photo).
       const lineup = organization ? seasonSeats.filter((seat) => seat.organizationId === organization.id) : [];
-      leaderSource = { ...rows[0], number: 0, badge: first.team.shortName,
+      leaderSource = { ...rows[0], number: 0, badge: "",
         teamRenderImageUrl: seatOne ?? null, secondaryImageUrl: seatTwo ?? null,
         renderImageUrl: lineup.find((seat) => seat.driver.resultGraphicImageUrl)?.driver.resultGraphicImageUrl ?? null,
         imageUrl: lineup.find((seat) => seat.driver.imageUrl)?.driver.imageUrl ?? null };
+      lineupNames = seatOne && seatTwo ? lineup.slice(0, 2).map((seat) => seat.driver.name) : undefined;
+      leaderDetail = `${formatPoints(first.points)} PUNKTE  ·  ${first.wins} ${first.wins === 1 ? "SIEG" : "SIEGE"}`;
     }
   }
   // Only the leader portrait shows artwork; the table rows only need their team logos.
@@ -180,17 +243,21 @@ export async function getResultGraphicRenderData(input: {
   const hydratedLeader = leaderSource ? hydratedAll[rows.length] : null;
   return {
     template: input.type,
+    accentColor: leagueAccentColor(raceResults.race.season.league),
     columnLabels: ["POINTS", "WINS / PODIUMS"],
-    title: driverGraphic ? "DRIVERS’ CHAMPIONSHIP" : "TCWM / TEAM-WM",
+    statColumns: driverGraphic ? standingStatColumns : teamStatColumns,
+    title: driverGraphic ? "DRIVERS' CHAMPIONSHIP" : "CONSTRUCTORS' CHAMPIONSHIP",
     subtitle: "",
     leagueCode: raceResults.race.season.league.code,
     seasonName: raceResults.race.season.name,
-    raceName: "AKTUELLER SAISONSTAND",
+    raceName: raceResults.race.name,
+    round: raceResults.race.round,
+    circuit: raceResults.race.circuit,
     draft: input.draft,
     frlLogoDataUrl: frlLogo,
     leaderLabel: driverGraphic ? "LEADER" : "LEADERS",
-    leader: hydratedLeader ? { name: hydratedLeader.name, number: hydratedLeader.number, badge: hydratedLeader.badge, teamName: hydratedLeader.teamName, teamColor: hydratedLeader.teamColor, teamLogoDataUrl: hydratedLeader.teamLogoDataUrl, imageDataUrl: hydratedLeader.imageDataUrl, secondaryImageDataUrl: hydratedLeader.secondaryImageDataUrl, imageKind: hydratedLeader.imageKind, primary: hydratedLeader.primary } : null,
-    rows: hydratedRows.map((row) => ({ position: row.position, name: row.name, teamName: row.teamName, teamColor: row.teamColor, teamLogoDataUrl: row.teamLogoDataUrl, primary: row.primary, secondary: row.secondary })),
+    leader: hydratedLeader ? { name: hydratedLeader.name, number: hydratedLeader.number, badge: hydratedLeader.badge, teamName: hydratedLeader.teamName, teamColor: hydratedLeader.teamColor, teamLogoDataUrl: hydratedLeader.teamLogoDataUrl, imageDataUrl: hydratedLeader.imageDataUrl, secondaryImageDataUrl: hydratedLeader.secondaryImageDataUrl, imageKind: hydratedLeader.imageKind, primary: hydratedLeader.primary, detail: leaderDetail, lineupNames } : null,
+    rows: hydratedRows.map((row) => ({ position: row.position, name: row.name, teamName: row.teamName, teamColor: row.teamColor, teamLogoDataUrl: row.teamLogoDataUrl, primary: row.primary, secondary: row.secondary, interval: row.interval, gap: row.gap, stats: row.stats, change: row.change })),
   };
 }
 
@@ -210,9 +277,7 @@ export async function processResultGraphic(graphicId: number) {
     await prisma.systemAuditLog.create({
       data: { action: "RESULT_GRAPHIC_RENDERED", entityType: "ResultGraphic", entityId: completed.id, metadata: { type: completed.type, leagueId: completed.leagueId, raceId: completed.raceId, version: completed.version, renderingVersion: completed.renderingVersion } },
     });
-    await enqueueResultGraphicDiscord(prisma, completed).catch((error: unknown) => {
-      logger.error("Result graphic Discord delivery could not be queued", error, { graphicId: completed.id });
-    });
+    // Discord posting is manual: Ergebnis → "Medien & Discord" sends a complete league package.
     return completed;
   } catch (error: unknown) {
     await prisma.resultGraphic.update({ where: { id: graphic.id }, data: { renderStatus: GraphicRenderStatus.FAILED, errorMessage: error instanceof Error ? error.name.slice(0, 1000) : "UnknownError" } });

@@ -54,7 +54,7 @@ function GraphicStudio({ raceId, leagueId, resultSessionId, session }: Props) {
         <p role="status" aria-live="polite" className="text-xs text-slate-400">{pending ? "Portraits werden geladen und das PNG wird erstellt." : preview ? `${preview.width} × ${preview.height} px · PNG · ${graphicTemplates[preview.type].label}` : "Die Grafik verwendet ausschließlich veröffentlichte Daten und versendet keine Nachricht."}</p>
       </div>
       {message ? <p role="alert" className="border-t border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">{message}</p> : null}
-      {preview ? <div className="border-t border-slate-800 bg-black p-2 sm:p-4"><Image src={preview.url} alt={`FRL ${graphicTemplates[preview.type].label}`} width={preview.width} height={preview.height} unoptimized className="h-auto w-full object-contain" /></div> : <div aria-hidden="true" className="grid min-h-40 place-items-center border-t border-slate-800 bg-[radial-gradient(ellipse_at_top,rgba(236,72,153,.12),transparent_70%)] text-slate-500"><ImageIcon size={34} /></div>}
+      {preview ? <div className="border-t border-slate-800 bg-black p-2 sm:p-4"><Image src={preview.url} alt={`FRL ${graphicTemplates[preview.type].label}`} width={preview.width} height={preview.height} unoptimized className="mx-auto h-auto max-h-[80vh] w-auto max-w-full object-contain" /></div> : <div aria-hidden="true" className="grid min-h-40 place-items-center border-t border-slate-800 bg-[radial-gradient(ellipse_at_top,rgba(236,72,153,.12),transparent_70%)] text-slate-500"><ImageIcon size={34} /></div>}
     </section>
   );
 }

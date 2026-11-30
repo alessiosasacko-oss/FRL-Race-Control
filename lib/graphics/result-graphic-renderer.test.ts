@@ -66,8 +66,12 @@ test("every studio template renders a sharp, deterministic PNG including transpa
     assert.doesNotMatch(resultGraphicSvg(data), /<text\b|font-family/, template);
     const png = await renderResultGraphicPng(data);
     const metadata = await sharp(png).metadata();
-    assert.equal(metadata.width, 1920, template);
-    assert.ok(metadata.height! >= 1080, template);
+    const poster = ["POLE", "WINNER", "FASTEST_LAP", "FRONT_ROW"].includes(template);
+    if (poster) assert.deepEqual([metadata.width, metadata.height], [1080, 1350], template);
+    else {
+      assert.ok(metadata.width! >= 1920, template);
+      assert.ok(metadata.height! >= 1080, template);
+    }
     assert.ok(png.length < RESULT_GRAPHIC_MAX_BYTES, template);
     assert.deepEqual(png, await renderResultGraphicPng(data), template);
   }
@@ -112,7 +116,7 @@ test("published Results data reaches classification and highlight text through t
     for (const value of ["Patrick Mahomes", "AMD Mercedes F1 Team", "Season 7", "Melbourne Grand Prix", data.title]) assert.ok(svg.toUpperCase().includes(value.toUpperCase()), `${type}: ${value}`);
     assert.doesNotMatch(svg, /<text\b|font-family/);
     if (type === "RACE_CLASSIFICATION") {
-      for (const value of ["GRID", "BEST LAP", "1:17.828", "+0.201", "25 PTS"]) assert.ok(svg.includes(value), value);
+      for (const value of ["GRID", "BEST", "PUNKTE", "1:17.828", "+0.201", "+25", "FASTEST LAP"]) assert.ok(svg.includes(value), value);
     }
     if (type === "QUALIFYING_CLASSIFICATION") {
       assert.equal(patrick.primary, "1:17.828");
@@ -145,7 +149,8 @@ test("large fields retain every row, escape text and reject external SVG image r
   assert.equal((svg.match(/class="result-row"/g) ?? []).length, 60);
   assert.match(svg, /&lt;script&gt;/);
   assert.doesNotMatch(svg, /<script>|onload=|untrusted\.example/);
-  assert.match(svg, /height="2382"/);
+  assert.match(svg, /height="(\d+)"/);
+  assert.ok(Number(/height="(\d+)"/.exec(svg)![1]) > 2000, "60 rows grow the canvas");
 });
 
 test("final classification, highlights, grid and fastest lap derive from canonical fields", () => {

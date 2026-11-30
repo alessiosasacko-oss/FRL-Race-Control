@@ -54,8 +54,8 @@ export async function notifyLicenseThresholds(
   ];
   const principals = organizationIds.length
     ? await database.teamOrganizationSeason.findMany({
-        where: { seasonId: input.seasonId, organizationId: { in: organizationIds }, principalUserId: { not: null } },
-        select: { organizationId: true, principalUserId: true },
+        where: { seasonId: input.seasonId, organizationId: { in: organizationIds }, OR: [{ principalUserId: { not: null } }, { coPrincipalUserId: { not: null } }] },
+        select: { organizationId: true, principalUserId: true, coPrincipalUserId: true },
       })
     : [];
 
@@ -70,7 +70,7 @@ export async function notifyLicenseThresholds(
       ...new Set([
         ...principals
           .filter(({ organizationId }) => driverOrganizations.has(organizationId))
-          .flatMap(({ principalUserId }) => (principalUserId ? [principalUserId] : [])),
+          .flatMap(({ principalUserId, coPrincipalUserId }) => [principalUserId, coPrincipalUserId].filter((id): id is number => id !== null)),
         ...(driver.team?.principalUserId ? [driver.team.principalUserId] : []),
       ]),
     ].filter((userId) => userId !== driver.userId);

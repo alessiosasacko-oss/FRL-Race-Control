@@ -1746,6 +1746,7 @@ function teamOrganizationPayload(formData: FormData) {
     contrastColor: formData.get("contrastColor"),
     active: formData.get("active"),
     principalUserId: formData.get("principalUserId"),
+    coPrincipalUserId: formData.get("coPrincipalUserId"),
   };
 }
 
@@ -1798,20 +1799,20 @@ export async function createTeamOrganizationAction(
     teamOrganizationPayload(formData),
   );
   if (!parsed.success) return validationState(parsed);
-  const { principalUserId, ...organizationData } = parsed.data;
+  const { principalUserId, coPrincipalUserId, ...organizationData } = parsed.data;
   try {
     await getPrismaClient().$transaction(async (transaction) => {
       if (await activeOrganizationIdentityExists(transaction, organizationData)) {
         throw new Error("TEAM_IDENTITY_CONFLICT");
       }
       const season = await currentTeamSeason(transaction);
-      if (principalUserId && !season) throw new Error("NO_ACTIVE_SEASON");
+      if ((principalUserId || coPrincipalUserId) && !season) throw new Error("NO_ACTIVE_SEASON");
       const organization = await transaction.teamOrganization.create({
         data: {
           ...organizationData,
           archivedAt: organizationData.active ? null : new Date(),
           seasons: season
-            ? { create: { seasonId: season.id, principalUserId } }
+            ? { create: { seasonId: season.id, principalUserId, coPrincipalUserId } }
             : undefined,
         },
       });
@@ -1872,7 +1873,7 @@ export async function updateTeamOrganizationAction(
       ? errorState("Ungültiges Team.")
       : validationState(parsed);
   }
-  const { principalUserId, ...organizationData } = parsed.data;
+  const { principalUserId, coPrincipalUserId, ...organizationData } = parsed.data;
   try {
     const prisma = getPrismaClient();
     await prisma.$transaction(async (transaction) => {
@@ -1893,7 +1894,7 @@ export async function updateTeamOrganizationAction(
         throw new Error("TEAM_IDENTITY_CONFLICT");
       }
       const season = await currentTeamSeason(transaction);
-      if (principalUserId && !season) throw new Error("NO_ACTIVE_SEASON");
+      if ((principalUserId || coPrincipalUserId) && !season) throw new Error("NO_ACTIVE_SEASON");
       const previous = season
         ? await transaction.teamOrganizationSeason.findUnique({
             where: {
@@ -1902,7 +1903,7 @@ export async function updateTeamOrganizationAction(
                 seasonId: season.id,
               },
             },
-            select: { principalUserId: true },
+            select: { principalUserId: true, coPrincipalUserId: true },
           })
         : null;
       await transaction.teamOrganization.update({
@@ -1918,8 +1919,8 @@ export async function updateTeamOrganizationAction(
                       seasonId: season.id,
                     },
                   },
-                  update: { principalUserId },
-                  create: { seasonId: season.id, principalUserId },
+                  update: { principalUserId, coPrincipalUserId },
+                  create: { seasonId: season.id, principalUserId, coPrincipalUserId },
                 },
               }
             : undefined,
@@ -1937,6 +1938,15 @@ export async function updateTeamOrganizationAction(
           systemManaged: true,
         },
       });
+      if (season && (previous?.coPrincipalUserId ?? null) !== (coPrincipalUserId ?? null)) {
+        await writeSystemAudit(transaction, {
+          actorId: actor.id,
+          action: "TEAM_CO_PRINCIPAL_CHANGED",
+          entityType: "TeamOrganization",
+          entityId: organizationId.data,
+          metadata: { seasonId: season.id, previous: previous?.coPrincipalUserId ?? null, next: coPrincipalUserId ?? null },
+        });
+      }
       if (season && previous?.principalUserId !== principalUserId) {
         await writeSystemAudit(transaction, {
           actorId: actor.id,
