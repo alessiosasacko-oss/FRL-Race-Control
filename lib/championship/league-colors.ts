@@ -1,18 +1,18 @@
 /**
- * Accent colors for the league switcher (F1 … F6). A color stored on the
- * league always wins; otherwise the series number in the league code picks a
- * fixed broadcast color, so F1 always looks like F1 across the whole app.
+ * Official FRL league colors (F1 … F6). The series number in the league code
+ * picks the color, so F1 always looks like F1 across the app and in every
+ * graphic. Leagues outside F1–F6 use their stored color, then a fallback.
  */
-const seriesColors: Record<number, string> = {
-  1: "#E10600",
-  2: "#1E88E5",
-  3: "#00A19B",
-  4: "#F59E0B",
-  5: "#A855F7",
-  6: "#EC4899",
+export const FRL_SERIES_COLORS: Record<number, string> = {
+  1: "#00DDFF",
+  2: "#FF9C00",
+  3: "#0FFF00",
+  4: "#FFCC00",
+  5: "#FF2222",
+  6: "#FF00FF",
 };
 
-const fallbackColors = ["#E10600", "#1E88E5", "#00A19B", "#F59E0B", "#A855F7", "#EC4899"];
+const fallbackColors = ["#00DDFF", "#FF9C00", "#0FFF00", "#FFCC00", "#FF2222", "#FF00FF"];
 
 const hexColor = /^#[0-9a-f]{6}$/i;
 
@@ -20,9 +20,9 @@ export function leagueAccentColor(
   league: { code: string; color?: string | null },
   index = 0,
 ): string {
-  if (league.color && hexColor.test(league.color)) return league.color;
   const series = /F\s*(\d)/i.exec(league.code)?.[1];
-  if (series && seriesColors[Number(series)]) return seriesColors[Number(series)];
+  if (series && FRL_SERIES_COLORS[Number(series)]) return FRL_SERIES_COLORS[Number(series)];
+  if (league.color && hexColor.test(league.color)) return league.color;
   return fallbackColors[index % fallbackColors.length];
 }
 

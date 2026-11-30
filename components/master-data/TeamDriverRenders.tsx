@@ -25,13 +25,16 @@ export default function TeamDriverRenders({ team }: { team: Props }) {
     .filter((driver) => driver.graphicSlot === slot)
     .map((driver) => ({ leagueCode: league.code, id: driver.id, number: driver.number, name: driver.name })));
   const staffedLeagues = team.leagues.filter((league) => league.primaryDrivers.length > 0);
-  return <section id={`team-${team.id}-graphics`} className="mt-6 min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-pink-400/25 bg-slate-950/50" aria-labelledby={`team-renders-${team.id}`}>
-    <div className="h-1 bg-gradient-to-r from-pink-500 via-fuchsia-500 to-cyan-300" />
+  return <section id={`team-${team.id}-graphics`} className="mt-6 min-w-0 scroll-mt-24 overflow-hidden rounded-lg border border-slate-800 bg-slate-950/50" aria-labelledby={`team-renders-${team.id}`}>
+    <div className="h-1 bg-[var(--color-primary)]" />
     <div className="p-4 sm:p-5">
-      <p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-300">Graphics Studio</p>
-      <h3 id={`team-renders-${team.id}`} className="mt-1 text-lg font-black text-white sm:text-xl">Fahrerbilder für Grafiken</h3>
+      <p className="eyebrow">Grafiken &amp; Tabellen</p>
+      <h3 id={`team-renders-${team.id}`} className="mt-1 text-lg font-black uppercase text-white sm:text-xl">Fahrerbilder für {team.name}</h3>
       <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-        Zwei Bilder für {team.name} – eines pro Fahrersitz, gemeinsam für alle Ligen. Welcher Fahrer Sitz 1 oder 2 belegt, legst du unten je Liga und Saison fest. Ohne Teambild nutzt die Grafik das persönliche Grafikbild, danach das Profilbild, zuletzt Initialen.
+        Lade hier zwei freigestellte PNG-Bilder hoch – <strong className="text-slate-200">Fahrer 1</strong> und <strong className="text-slate-200">Fahrer 2</strong>. Sie erscheinen automatisch in allen Grafiken (Rennergebnis, Quali, Fahrer- und Team-WM, Pole, Sieger, Front Row, Podium) – für alle Ligen F1–F6. Ganzkörperbilder werden automatisch von Kopf bis Hüfte gezeigt.
+      </p>
+      <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-500">
+        Welcher Fahrer Bild 1 oder 2 bekommt, legst du unten fest. Ohne Zuordnung bekommt der besser platzierte Fahrer des Teams Bild 1.
       </p>
       <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
         {([1, 2] as const).map((slot) => <RenderUpload
@@ -144,7 +147,7 @@ function RenderUpload({ organizationId, slot, initialUrl, holders }: { organizat
         : <span className="m-auto flex flex-col items-center gap-2 text-sm text-slate-500"><ImagePlus size={28} aria-hidden="true" />Noch kein Fahrerbild</span>}
     </div>
     <p className="mt-2 text-xs leading-5 text-slate-500">
-      {preview && file ? `${file.name} · ${preview.width} × ${preview.height} px · ${formatBytes(file.size)}` : `PNG mit Transparenz, WebP oder JPEG · max. ${MAX_MEGABYTES} MB · wird nie verzerrt oder beschnitten`}
+      {preview && file ? `${file.name} · ${preview.width} × ${preview.height} px · ${formatBytes(file.size)}` : `PNG mit Transparenz, WebP oder JPEG · max. ${MAX_MEGABYTES} MB · wird nie verzerrt`}
     </p>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       <label htmlFor={inputId} className={`wizard-secondary-button min-h-12 cursor-pointer justify-center ${busy ? "pointer-events-none opacity-50" : ""}`}>
