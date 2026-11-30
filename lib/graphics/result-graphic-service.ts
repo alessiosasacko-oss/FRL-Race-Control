@@ -20,8 +20,6 @@ import {
 } from "./standings-stats";
 
 import { getPrismaClient } from "@/lib/db/prisma";
-import { enqueueResultGraphicDiscord } from "@/lib/discord/result-graphics";
-import { logger } from "@/lib/observability/logger";
 import {
   renderResultGraphicPng,
   resultGraphicDimensions,
@@ -60,7 +58,7 @@ export async function enqueuePublishedResultGraphics(
   return ids;
 }
 
-async function frlLogoDataUrl() {
+export async function frlLogoDataUrl() {
   try {
     const bytes = await readFile(path.join(process.cwd(), "public", "images", "frl-logo.png"));
     return `data:image/png;base64,${bytes.toString("base64")}`;
@@ -279,9 +277,7 @@ export async function processResultGraphic(graphicId: number) {
     await prisma.systemAuditLog.create({
       data: { action: "RESULT_GRAPHIC_RENDERED", entityType: "ResultGraphic", entityId: completed.id, metadata: { type: completed.type, leagueId: completed.leagueId, raceId: completed.raceId, version: completed.version, renderingVersion: completed.renderingVersion } },
     });
-    await enqueueResultGraphicDiscord(prisma, completed).catch((error: unknown) => {
-      logger.error("Result graphic Discord delivery could not be queued", error, { graphicId: completed.id });
-    });
+    // Discord posting is manual: Ergebnis → "Medien & Discord" sends a complete league package.
     return completed;
   } catch (error: unknown) {
     await prisma.resultGraphic.update({ where: { id: graphic.id }, data: { renderStatus: GraphicRenderStatus.FAILED, errorMessage: error instanceof Error ? error.name.slice(0, 1000) : "UnknownError" } });
