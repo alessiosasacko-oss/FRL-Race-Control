@@ -417,6 +417,7 @@ function resultRow(result: {
   lapsCompleted: number;
   classifiedPercentage: number | null;
   penaltySeconds: number;
+  licensePoints: number;
   effectivePenaltyMs: number;
   adjustedTimeMs: number | null;
   finalPosition: number | null;

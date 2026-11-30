@@ -6,6 +6,8 @@ import CountryFlag from "@/components/ui/CountryFlag";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
+import LicensePointsCard from "@/components/drivers/LicensePointsCard";
+import { getDriverLicenseAccount } from "@/lib/drivers/license-points-queries";
 import TeamLogo from "@/components/teams/TeamLogo";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -24,7 +26,10 @@ export default async function DriverDetailPage({
 
   if (!parsedId.success) notFound();
 
-  const driver = await getDriverById(parsedId.data);
+  const [driver, license] = await Promise.all([
+    getDriverById(parsedId.data),
+    getDriverLicenseAccount(parsedId.data),
+  ]);
 
   if (!driver) notFound();
 
@@ -143,6 +148,11 @@ export default async function DriverDetailPage({
             </div>
 
             <aside className="space-y-4">
+              <LicensePointsCard
+                total={license.total}
+                seasonName={license.season?.name ?? null}
+                entries={license.entries}
+              />
               <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-5">
                 <MessageCircle className="text-blue-400" size={22} />
                 <h2 className="mt-3 font-semibold text-white">

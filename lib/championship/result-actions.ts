@@ -47,6 +47,8 @@ import {
 } from "./schemas";
 import type { SportsActionState } from "./types";
 import { enqueuePublishedResultGraphics, processResultGraphics } from "@/lib/graphics/result-graphic-service";
+import { notifyLicenseThresholds } from "@/lib/drivers/license-notifications";
+import { licensePointTotals } from "@/lib/drivers/license-points-queries";
 
 function errorState(
   message: string,
@@ -509,6 +511,10 @@ export async function saveResultsAction(
 
   try {
     await prisma.$transaction(async (transaction) => {
+      const licenseDriverIds = parsed.data.results.map((result) => result.driverId);
+      const licenseBefore = publish
+        ? await licensePointTotals(transaction, race.seasonId, licenseDriverIds)
+        : null;
       const resultSession = await transaction.raceResultSession.upsert({
         where: {
           raceId_leagueId_session: {
@@ -602,6 +608,7 @@ export async function saveResultsAction(
             finalPosition: calculated.finalPosition,
             notes: result.notes,
             substitute: result.substitute,
+            licensePoints: result.licensePoints,
           },
           create: {
             resultSessionId: resultSession.id,
@@ -640,6 +647,7 @@ export async function saveResultsAction(
             finalPosition: calculated.finalPosition,
             notes: result.notes,
             substitute: result.substitute,
+            licensePoints: result.licensePoints,
           },
         });
         retainedResultIds.push(row.id);
@@ -670,7 +678,7 @@ export async function saveResultsAction(
                 result.manualPenaltySeconds * 1000,
               ),
               disqualified: result.manualDisqualified,
-              reason: result.manualOverrideReason,
+              reason: result.manualOverrideReason ?? "Strafe durch Race Control",
               createdByUserId: user.id,
             },
           });
@@ -740,6 +748,13 @@ export async function saveResultsAction(
         user.id,
         { discordDelivery: false },
       );
+      if (licenseBefore) {
+        await notifyLicenseThresholds(transaction, {
+          seasonId: race.seasonId,
+          before: licenseBefore,
+          after: await licensePointTotals(transaction, race.seasonId, licenseDriverIds),
+        });
+      }
       renderJobIds = await enqueuePublishedResultGraphics(transaction, {
         raceId: race.id,
         leagueId: parsed.data.leagueId,

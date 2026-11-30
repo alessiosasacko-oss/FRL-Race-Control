@@ -9,6 +9,10 @@ import { DriverLineupStatus } from "@/domain";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getGlobalTeamDetail } from "@/lib/teams/queries";
+import { LicensePointsBar, LicenseStatusBadge } from "@/components/drivers/LicensePointsCard";
+import { licensePointTotals } from "@/lib/drivers/license-points-queries";
+import { getPrismaClient } from "@/lib/db/prisma";
+import { RACE_BAN_POINTS } from "@/lib/drivers/license-points";
 
 type TeamDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -25,6 +29,14 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const canManage = hasPermission(user.roles, Permission.ManageMasterData);
   const primaries = team.leagues.flatMap((league) => league.primaryDrivers);
   const substitutes = team.leagues.flatMap((league) => league.substitutes);
+  const teamDrivers = [...new Map([...primaries, ...substitutes].map((driver) => [driver.id, driver])).values()];
+  const licenseTotals = team.season
+    ? await licensePointTotals(getPrismaClient(), team.season.id, teamDrivers.map((driver) => driver.id))
+    : new Map<number, number>();
+  const penalised = teamDrivers
+    .map((driver) => ({ driver, points: licenseTotals.get(driver.id) ?? 0 }))
+    .filter(({ points }) => points > 0)
+    .sort((left, right) => right.points - left.points);
 
   return (
     <AppLayout>
@@ -63,6 +75,27 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
               </details>
             ))}
           </div>
+        </section>
+
+        <section className="surface-panel p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 text-lg font-black uppercase text-white">Strafpunkte im Team</h2>
+          <p className="mt-1 text-sm text-slate-400">Pro Saison gesammelt · ab 6 Punkten Quali-Sperre, ab 10 Punkten Rennsperre.</p>
+          {penalised.length > 0 ? (
+            <ul className="mt-4 space-y-2">
+              {penalised.map(({ driver, points }) => (
+                <li key={driver.id}>
+                  <Link href={`/drivers/${driver.id}`} className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-md bg-white/[0.03] px-3 py-2.5 transition hover:bg-white/[0.06] sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto_auto]">
+                    <span className="truncate font-bold text-white">{driver.name}</span>
+                    <span className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto"><LicensePointsBar points={points} /></span>
+                    <span className="text-right font-black tabular-nums text-white">{points}/{RACE_BAN_POINTS}</span>
+                    <span className="hidden sm:block"><LicenseStatusBadge points={points} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-sm text-slate-400">Kein Fahrer dieses Teams hat in dieser Saison Strafpunkte.</p>
+          )}
         </section>
 
         <aside className="surface-panel p-5"><MessageCircle size={21} className="text-blue-300" /><h2 className="mt-3 font-bold text-white">Teamchef</h2><p className="mt-2 text-sm text-slate-400">{team.principalName}</p></aside>

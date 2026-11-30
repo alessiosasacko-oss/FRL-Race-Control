@@ -111,6 +111,7 @@ type RowState = {
   manualPenaltySeconds: string;
   manualDisqualified: boolean;
   manualOverrideReason: string;
+  licensePoints: string;
 };
 
 type HistoricalPenaltySummary = {
@@ -200,6 +201,7 @@ function emptyRow(position: number): RowState {
     manualPenaltySeconds: "0",
     manualDisqualified: false,
     manualOverrideReason: "",
+    licensePoints: "0",
   };
 }
 
@@ -260,6 +262,7 @@ function initialRows(
         manualDisqualified: result.manualDisqualified,
         manualOverrideReason:
           result.manualOverrideReason ?? "",
+        licensePoints: String(result.licensePoints ?? 0),
       };
     });
   }
@@ -304,6 +307,7 @@ function initialRows(
           : "0",
         manualDisqualified: manual?.disqualified ?? false,
         manualOverrideReason: manual?.reason ?? "",
+        licensePoints: String(result.licensePoints ?? 0),
       };
     });
   }
@@ -784,6 +788,7 @@ export default function ResultsEditor({
         penaltySeconds: 0,
         manualDisqualified: row.manualDisqualified,
         manualOverrideReason: row.manualOverrideReason || null,
+        licensePoints: Math.max(0, Math.min(20, Math.round(Number(row.licensePoints || 0)))),
         notes: row.notes || null,
         substitute: row.substitute,
       })),
@@ -1335,6 +1340,77 @@ function DriverPicker({
   );
 }
 
+function penaltyPatch(row: RowState, patch: { seconds?: number; disqualified?: boolean }): Partial<RowState> {
+  const seconds = Math.max(0, patch.seconds ?? Number(row.manualPenaltySeconds || 0));
+  const disqualified = patch.disqualified ?? row.manualDisqualified;
+  return {
+    manualPenaltySeconds: String(Math.round(seconds * 1000) / 1000),
+    manualDisqualified: disqualified,
+    // A time penalty or DSQ is stored as manual race-control penalty.
+    manualOverride: seconds > 0 || disqualified,
+  };
+}
+
+/** Always visible penalty fields directly in the result row: seconds + penalty points. */
+function PenaltyQuickBar({
+  row,
+  onUpdate,
+}: {
+  row: RowState;
+  onUpdate: (patch: Partial<RowState>) => void;
+}) {
+  const hasPenalty =
+    Number(row.manualPenaltySeconds || 0) > 0 || Number(row.licensePoints || 0) > 0 || row.manualDisqualified;
+  return (
+    <div className={`mb-2 grid min-w-60 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 rounded-md border p-2 ${hasPenalty ? "border-red-500/40 bg-red-500/[0.06]" : "border-slate-800"}`}>
+      <label className="block">
+        <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.1em] text-amber-200">Strafe (s)</span>
+        <input
+          data-result-cell
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="1"
+          placeholder="0"
+          value={row.manualPenaltySeconds === "0" ? "" : row.manualPenaltySeconds}
+          onChange={(event) => onUpdate(penaltyPatch(row, { seconds: Number(event.target.value || 0) }))}
+          aria-label="Zeitstrafe in Sekunden"
+          className="form-control min-h-11 text-center font-black tabular-nums"
+        />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.1em] text-red-200">Strafpkt.</span>
+        <input
+          data-result-cell
+          type="number"
+          inputMode="numeric"
+          min="0"
+          max="20"
+          step="1"
+          placeholder="0"
+          value={row.licensePoints === "0" ? "" : row.licensePoints}
+          onChange={(event) => onUpdate({ licensePoints: String(Math.max(0, Math.min(20, Math.round(Number(event.target.value || 0))))) })}
+          aria-label="Strafpunkte"
+          className="form-control min-h-11 text-center font-black tabular-nums"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => onUpdate(penaltyPatch(row, { disqualified: !row.manualDisqualified }))}
+        aria-pressed={row.manualDisqualified}
+        aria-label={row.manualDisqualified ? "Disqualifikation aufheben" : "Fahrer disqualifizieren"}
+        className={`min-h-11 rounded-md border px-3 text-xs font-black uppercase tracking-[0.08em] transition ${
+          row.manualDisqualified
+            ? "border-red-500 bg-red-600 text-white"
+            : "border-slate-700 text-slate-300 hover:border-red-500/60 hover:text-red-200"
+        }`}
+      >
+        DSQ
+      </button>
+    </div>
+  );
+}
+
 function PenaltyEditor({
   row,
   imported,
@@ -1344,70 +1420,26 @@ function PenaltyEditor({
   imported: HistoricalPenaltySummary;
   onUpdate: (patch: Partial<RowState>) => void;
 }) {
+  const hasPenalty =
+    Number(row.manualPenaltySeconds || 0) > 0 || row.manualDisqualified || Number(row.licensePoints || 0) > 0;
+  const hasHistorical = imported.disqualified || imported.penaltyMilliseconds > 0;
+  if (!hasPenalty && !hasHistorical) return null;
   return (
-    <div className="space-y-2 text-xs">
-      {imported.disqualified || imported.penaltyMilliseconds > 0 ? (
-        <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-2">
-          <p className="font-semibold text-blue-300">Historische Strafe</p>
-          <p className="mt-1 text-slate-300">
-            {imported.disqualified
-              ? "DSQ"
-              : `+${formatTiming(imported.penaltyMilliseconds)}`}
-          </p>
-        </div>
+    <div className="space-y-3 rounded-md border border-red-500/25 bg-red-500/[0.04] p-3 text-xs">
+      <p className="text-[0.68rem] font-black uppercase tracking-[0.14em] text-red-200">Strafe – Grund</p>
+      {hasHistorical ? (
+        <p className="rounded-md border border-slate-700 bg-black/30 p-2 text-slate-300">
+          Historische Strafe: {imported.disqualified ? "DSQ" : `+${formatTiming(imported.penaltyMilliseconds)}`}
+        </p>
       ) : null}
-      <label className="flex min-h-9 items-center gap-2 text-slate-300">
+      {hasPenalty ? (
         <input
-          type="checkbox"
-          checked={row.manualOverride}
-          onChange={(event) =>
-            onUpdate({ manualOverride: event.target.checked })
-          }
-          className="h-4 w-4 accent-blue-500"
+          data-result-cell
+          value={row.manualOverrideReason}
+          onChange={(event) => onUpdate({ manualOverrideReason: event.target.value })}
+          placeholder="Grund (optional), z. B. Track Limits, Kollision"
+          className="form-control"
         />
-        Manuell angepasst
-      </label>
-      {row.manualOverride ? (
-        <div className="grid gap-2">
-          <input
-            data-result-cell
-            type="number"
-            min="0"
-            step="0.001"
-            value={row.manualPenaltySeconds}
-            onChange={(event) =>
-              onUpdate({
-                manualPenaltySeconds: event.target.value,
-              })
-            }
-            aria-label="Manuelle Zeitstrafe in Sekunden"
-            className="form-control"
-          />
-          <label className="flex min-h-9 items-center gap-2 text-red-200">
-            <input
-              type="checkbox"
-              checked={row.manualDisqualified}
-              onChange={(event) =>
-                onUpdate({
-                  manualDisqualified: event.target.checked,
-                })
-              }
-              className="h-4 w-4 accent-red-500"
-            />
-            DSQ
-          </label>
-          <input
-            data-result-cell
-            value={row.manualOverrideReason}
-            onChange={(event) =>
-              onUpdate({
-                manualOverrideReason: event.target.value,
-              })
-            }
-            placeholder="Begründung"
-            className="form-control"
-          />
-        </div>
       ) : null}
     </div>
   );
@@ -1540,8 +1572,9 @@ function DesktopRowComponent({
         {points}
       </td>
       <td className="px-3 py-3">
+        <PenaltyQuickBar row={row} onUpdate={update} />
         <details className="min-w-52 rounded-lg border border-slate-800 bg-slate-950/50">
-          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-semibold text-slate-300">Team, Strafen & Details</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-semibold text-slate-300">Grund, Team & Details</summary>
           <div className="space-y-3 border-t border-slate-800 p-3">
             <label className="master-label">Team überschreiben<select value={row.representedTeamId} onChange={(event) => update({ representedTeamId: event.target.value })} className="form-control mt-1 min-h-11"><option value="">Team wählen</option>{data.teams.map((item) => <option key={item.id} value={item.id}>{item.shortName} · {item.name}</option>)}</select></label>
             {session === ResultSession.Qualifying ? <>
@@ -1778,9 +1811,12 @@ function MobileRowComponent(props: SharedRowProps) {
           </div>
         </div>
       </div>
+      <div className="border-t border-slate-800 px-4 pt-3">
+        <PenaltyQuickBar row={row} onUpdate={update} />
+      </div>
       <details className="border-t border-slate-800">
         <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-slate-300">
-          Zusatzdaten & Strafen
+          Grund, Team & Details
         </summary>
         <div className="space-y-4 p-4 pt-1">
           <label className="master-label">

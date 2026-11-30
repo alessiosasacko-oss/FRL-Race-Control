@@ -1061,6 +1061,8 @@ model RaceResult {
   classifiedPercentage Float?
   penaltySeconds       Float                      @default(0)
   effectivePenaltyMs   Int                        @default(0)
+  /// Penalty points for the driver's season account (6 = qualifying ban, 10 = race ban).
+  licensePoints        Int                        @default(0)
   adjustedTimeMs       Int?
   finalPosition        Int?
   notes                String?                    @db.Text
