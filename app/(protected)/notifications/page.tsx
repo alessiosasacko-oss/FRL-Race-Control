@@ -168,7 +168,7 @@ export default async function NotificationsPage({
               key={notification.id}
               className={`group rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 hover:border-blue-500/60 sm:p-5 ${
                 notification.readAt
-                  ? "border-slate-800 bg-[#151B24]"
+                  ? "border-slate-800 bg-[var(--color-card)]"
                   : "border-blue-500/30 bg-blue-500/5"
               }`}
             >

@@ -1,4 +1,9 @@
 export const DRIVER_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+/**
+ * Graphics renders (team seat images and individual result renders) are often large
+ * transparent PNGs. 4 MB stays safely below the 4.5 MB request body limit of Vercel functions.
+ */
+export const DRIVER_RENDER_MAX_BYTES = 4 * 1024 * 1024;
 export const DRIVER_IMAGE_MAX_EDGE = 1200;
 export const DRIVER_IMAGE_THUMB_EDGE = 256;
 export const DRIVER_IMAGE_MIME_TYPES = [
@@ -40,12 +45,13 @@ export function validateDriverImageFile(
   mimeType: string,
   size: number,
   bytes: Uint8Array,
+  maxBytes: number = DRIVER_IMAGE_MAX_BYTES,
 ): DriverImageMimeType {
   const normalizedMime = mimeType.trim().toLowerCase();
   if (!DRIVER_IMAGE_MIME_TYPES.includes(normalizedMime as DriverImageMimeType)) {
     throw new DriverImageError("UNSUPPORTED_DRIVER_IMAGE_TYPE");
   }
-  if (!Number.isInteger(size) || size <= 0 || size > DRIVER_IMAGE_MAX_BYTES || bytes.length !== size) {
+  if (!Number.isInteger(size) || size <= 0 || size > maxBytes || bytes.length !== size) {
     throw new DriverImageError("INVALID_DRIVER_IMAGE_SIZE");
   }
   const suffix = extension(fileName);

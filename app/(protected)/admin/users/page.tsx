@@ -77,7 +77,7 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
 
         {users.length ? (
           <>
-            <div className="hidden overflow-hidden rounded-2xl border border-slate-800 bg-[#101720] lg:block">
+            <div className="hidden overflow-hidden rounded-2xl border border-slate-800 bg-[var(--color-card)] lg:block">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-950/50 text-xs uppercase tracking-wider text-slate-500">
                   <tr><th className="px-5 py-4">Benutzer</th><th className="px-5 py-4">Fahrer</th><th className="px-5 py-4">Liga / Team</th><th className="px-5 py-4">Rollen</th><th className="px-5 py-4">Letzte Anmeldung</th><th className="px-5 py-4">Status</th><th className="px-5 py-4 text-right">Aktion</th></tr>

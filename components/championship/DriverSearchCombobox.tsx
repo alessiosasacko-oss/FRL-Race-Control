@@ -11,10 +11,12 @@ type Props = {
   onQueryChange: (value: string) => void;
   onSelect: (id: number) => void;
   compact?: boolean;
+  /** Currently chosen driver: its label is selected on focus so typing replaces it. */
+  selectedId?: number | null;
 };
 
 /** The list lives outside the desktop scroll shell and the clipped mobile cards. */
-export default function DriverSearchCombobox({ value, options, onQueryChange, onSelect, compact = false }: Props) {
+export default function DriverSearchCombobox({ value, options, onQueryChange, onSelect, compact = false, selectedId = null }: Props) {
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -48,7 +50,9 @@ export default function DriverSearchCombobox({ value, options, onQueryChange, on
         }
       }
       if (!anchor.getClientRects().length || rect.bottom <= visibleTop || rect.top >= visibleBottom || rect.right <= visibleLeft || rect.left >= visibleRight) {
-        setOpen(false);
+        // Field scrolled out of view (table scroll, mobile keyboard animation): hide the
+        // list but keep it open, so it reappears in place as soon as the field is visible.
+        menu.style.visibility = "hidden";
         return;
       }
       const position = driverDropdownPosition(rect, bounds, compact);
@@ -122,7 +126,17 @@ export default function DriverSearchCombobox({ value, options, onQueryChange, on
           aria-activedescendant={expanded && activeIndex >= 0 ? `${listId}-${activeId}` : undefined}
           autoComplete="off"
           value={value}
-          onFocus={() => { setOpen(true); setActiveId(null); }}
+          onFocus={(event) => {
+            setOpen(true);
+            setActiveId(selectedId);
+            // A chosen driver's label is selected, so typing e.g. "Al" replaces it instead of
+            // appending to "Name · #12" (which would match nobody). Deferred for Safari/iOS.
+            if (selectedId !== null) {
+              const field = event.currentTarget;
+              window.setTimeout(() => { if (document.activeElement === field) field.select(); }, 0);
+            }
+          }}
+          onClick={() => setOpen(true)}
           onChange={(event) => { onQueryChange(event.target.value); setOpen(true); setActiveId(null); if (list.current) list.current.scrollTop = 0; }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;

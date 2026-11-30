@@ -57,7 +57,7 @@ export default function DriverSearch({
           <button
             key={driver.id}
             onClick={() => onSelect(driver)}
-            className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-[#151B24] p-4 transition hover:border-blue-500 hover:bg-slate-900"
+            className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-[var(--color-card)] p-4 transition hover:border-blue-500 hover:bg-slate-900"
           >
             <div className="text-left">
 

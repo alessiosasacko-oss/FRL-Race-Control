@@ -44,7 +44,7 @@ export const administrationNavigationItems = [
   },
   { name: "Saisons", href: "/admin/seasons", icon: Layers3, permission: Permission.ManageMasterData },
   { name: "Rennen", href: "/admin/races", icon: CalendarRange, permission: Permission.ManageMasterData },
-  { name: "Ergebnisse", href: "/admin/results", icon: ChartNoAxesCombined, permission: Permission.ManageResults },
+  { name: "Ergebnis-Center", href: "/admin/results", icon: ChartNoAxesCombined, permission: Permission.ManageResults },
   { name: "Finanzsystem", href: "/admin/finance", icon: Landmark, permission: Permission.ManageFinance },
   { name: "Fahrer", href: "/admin/drivers", icon: UserCog, permission: Permission.ManageMasterData },
   { name: "Benutzer & Rollen", href: "/admin/users", icon: Users, permission: Permission.ManageUsers },

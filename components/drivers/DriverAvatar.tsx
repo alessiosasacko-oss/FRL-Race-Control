@@ -39,7 +39,7 @@ export default function DriverAvatar({
 }) {
   const source = size === "profile" ? imageUrl : driverImageThumbnailUrl(imageUrl);
   return (
-    <span className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full border border-white/10 bg-[linear-gradient(145deg,#1e3a5f,#0f172a)] font-black tracking-wide text-blue-100 ${classes[size]} ${className}`}>
+    <span className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full border border-white/10 bg-[linear-gradient(145deg,#2a2a33,#141419)] font-black tracking-wide text-slate-200 ${classes[size]} ${className}`}>
       {source ? (
         <Image src={source} alt={`Fahrerbild von ${name}`} fill sizes={sizes[size]} priority={priority} className="object-cover" />
       ) : (

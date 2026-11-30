@@ -14,7 +14,7 @@ const messages: Record<string, string> = {
   DRIVER_IMAGE_BUCKET_UNAVAILABLE: "Der konfigurierte Fahrerbild-Speicher ist nicht verfügbar.",
   DRIVER_IMAGE_BUCKET_PRIVATE: "Der konfigurierte Fahrerbild-Speicher muss für Fahrerbilder öffentlich erreichbar sein.",
   UNSUPPORTED_DRIVER_IMAGE_TYPE: "Nur PNG, WebP und JPEG sind erlaubt.",
-  INVALID_DRIVER_IMAGE_SIZE: "Diese Datei ist zu groß. Maximal 3 MB.",
+  INVALID_DRIVER_IMAGE_SIZE: "Diese Datei ist zu groß. Profilbild maximal 3 MB, Grafikbild maximal 4 MB.",
   DRIVER_IMAGE_EXTENSION_MISMATCH: "Dateiendung und tatsächlicher Bildtyp stimmen nicht überein.",
   INVALID_DRIVER_IMAGE_SIGNATURE: "Die Bilddatei konnte nicht gelesen werden.",
   INVALID_DRIVER_IMAGE_DIMENSIONS: "Die Bildabmessungen sind ungültig.",

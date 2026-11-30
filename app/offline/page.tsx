@@ -5,7 +5,7 @@ import { CloudOff, RefreshCw } from "lucide-react";
 export default function OfflinePage() {
   return (
     <main className="grid min-h-svh place-items-center bg-[#05080e] px-4 py-10 text-white">
-      <section className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#0b1220] p-6 text-center shadow-2xl sm:p-9">
+      <section className="w-full max-w-lg rounded-[var(--radius-card)] border border-white/10 bg-[var(--color-card)] p-6 text-center shadow-2xl sm:p-9">
         <Image
           src="/icons/frl-192.png"
           alt="FRL"

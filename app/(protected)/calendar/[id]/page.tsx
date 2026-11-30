@@ -51,9 +51,9 @@ export default async function RaceWeekendPage({
           icon={Flag}
         />
 
-        <section className="race-hero relative isolate overflow-hidden rounded-[1.75rem] border p-5 sm:p-8 lg:p-10">
+        <section className="race-hero relative isolate overflow-hidden rounded-[var(--radius-card)] border p-5 sm:p-8 lg:p-10">
           {race.hero ? <RaceHeroMedia hero={race.hero} priority /> : null}
-          <div aria-hidden="true" className={`absolute inset-0 z-[1] ${race.hero ? "bg-[linear-gradient(90deg,rgba(2,6,23,.95),rgba(2,6,23,.72)_58%,rgba(2,6,23,.35)),linear-gradient(0deg,rgba(2,6,23,.7),transparent_60%)]" : "hero-grid"}`} />
+          <div aria-hidden="true" className={`absolute inset-0 z-[1] ${race.hero ? "bg-[linear-gradient(90deg,rgba(7,7,9,.95),rgba(7,7,9,.72)_58%,rgba(7,7,9,.35)),linear-gradient(0deg,rgba(7,7,9,.7),transparent_60%)]" : "hero-grid"}`} />
           <div className="relative z-10 grid gap-6 lg:min-h-72 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end lg:gap-8">
             <div>
               <div className="flex flex-wrap gap-2">

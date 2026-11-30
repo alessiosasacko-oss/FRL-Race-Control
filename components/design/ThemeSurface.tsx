@@ -51,16 +51,16 @@ export default function ThemeSurface({
         ? '"Segoe UI", Candara, Calibri, system-ui, sans-serif'
         : settings.baseFont === "SYSTEM"
           ? 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-          : 'Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif';
+          : 'var(--font-titillium), "Titillium Web", "Segoe UI", ui-sans-serif, system-ui, sans-serif';
     const headingFont =
       settings.headingFont === "CONDENSED"
-        ? '"Arial Narrow", "Roboto Condensed", Inter, sans-serif'
+        ? 'var(--font-titillium), "Titillium Web", "Arial Narrow", sans-serif'
         : settings.headingFont === "TECHNICAL"
           ? 'Bahnschrift, Inter, "Segoe UI", sans-serif'
           : baseFont;
     const numberFont =
       settings.numberFont === "TABULAR"
-        ? 'Bahnschrift, "Segoe UI", sans-serif'
+        ? 'var(--font-titillium), "Titillium Web", Bahnschrift, "Segoe UI", sans-serif'
         : settings.numberFont === "SYSTEM_MONO"
           ? 'ui-monospace, SFMono-Regular, Menlo, monospace'
           : '"Cascadia Code", Consolas, ui-monospace, monospace';
@@ -74,10 +74,10 @@ export default function ThemeSurface({
       settings.shadow === "NONE"
         ? "none"
         : settings.shadow === "SUBTLE"
-          ? "0 12px 35px rgb(0 0 0 / 0.16)"
+          ? "0 1px 0 rgb(255 255 255 / 0.03) inset, 0 10px 26px rgb(0 0 0 / 0.25)"
           : settings.shadow === "STRONG"
             ? "0 30px 90px rgb(0 0 0 / 0.45)"
-            : "0 20px 60px rgb(0 0 0 / 0.28)";
+            : "0 1px 0 rgb(255 255 255 / 0.035) inset, 0 18px 40px rgb(0 0 0 / 0.35)";
     const glow =
       settings.glow === "NONE"
         ? "0%"

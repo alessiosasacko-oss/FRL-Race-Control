@@ -98,7 +98,12 @@ export type TeamStandingView = {
 };
 
 export type ChampionshipPageData = {
-  leagues: Array<{ id: number; code: string; name: string }>;
+  leagues: Array<{
+    id: number;
+    code: string;
+    name: string;
+    color: string | null;
+  }>;
   seasons: Array<{
     id: number;
     name: string;

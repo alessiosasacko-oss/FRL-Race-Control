@@ -13,6 +13,7 @@ import {
 import AppLayout from "@/components/layout/AppLayout";
 import DiscordConfigForms from "@/components/automation/DiscordConfigForms";
 import DiscordChannelMatrix from "@/components/automation/DiscordChannelMatrix";
+import { ResultGraphicType, resultGraphicTypeLabels } from "@/domain";
 import { rerenderResultGraphicAction, retryAutomationJobAction, retryDiscordDeliveryAction } from "@/lib/automation/actions";
 import { getAutomationDashboardData } from "@/lib/automation/queries";
 import { Permission } from "@/lib/auth/permissions";
@@ -115,7 +116,7 @@ export default async function AutomationAdminPage() {
             {data.resultGraphicDeliveries.map((delivery) => (
               <article key={delivery.id} className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/35 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0"><p className="truncate font-bold text-white">{delivery.league} · {delivery.race}</p><p className="mt-1 break-words text-xs text-slate-500">{delivery.type} · Ergebnis v{delivery.version} · Rendering v{delivery.renderingVersion}</p></div>
+                  <div className="min-w-0"><p className="truncate font-bold text-white">{delivery.league} · {delivery.race}</p><p className="mt-1 break-words text-xs text-slate-500">{resultGraphicTypeLabels[delivery.type as ResultGraphicType] ?? delivery.type} · Ergebnis v{delivery.version} · Rendering v{delivery.renderingVersion}</p></div>
                   <span className="rounded-full border border-slate-700 px-2.5 py-1 text-xs font-bold text-slate-300">{delivery.status}</span>
                 </div>
                 <dl className="mt-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-2">

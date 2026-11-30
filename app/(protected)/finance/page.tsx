@@ -37,7 +37,7 @@ export default async function TeamFinancePage({ searchParams }: Props) {
 
         {account ? (
           <>
-            <section className={`overflow-hidden rounded-3xl border bg-[linear-gradient(135deg,rgba(37,99,235,.18),rgba(2,6,23,.85))] p-5 sm:p-7 ${BigInt(account.balanceEuro) < BigInt(0) ? "border-rose-500/50" : "border-blue-500/30"}`}>
+            <section className={`overflow-hidden rounded-3xl border bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-primary)_18%,transparent),rgba(7,7,9,.85))] p-5 sm:p-7 ${BigInt(account.balanceEuro) < BigInt(0) ? "border-rose-500/50" : "border-blue-500/30"}`}>
               <p className="text-xs font-black uppercase tracking-[.18em] text-blue-300">{account.teamName} · globales FRL-Teamkonto</p>
               <p className={`mt-4 break-all text-3xl font-black tabular-nums sm:text-5xl ${BigInt(account.balanceEuro) < BigInt(0) ? "text-rose-300" : "text-white"}`}>{new Intl.NumberFormat("de-DE").format(BigInt(account.balanceEuro))} €</p>
               <p className="mt-2 text-sm text-slate-400">Der Kontostand bleibt unabhängig vom Journalfilter immer global.</p>

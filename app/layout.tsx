@@ -1,6 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Titillium_Web } from "next/font/google";
 import PwaLifecycle from "@/components/pwa/PwaLifecycle";
 import "./globals.css";
+
+// Broadcast typeface of the FRL design system (self-hosted by next/font at build time).
+const titillium = Titillium_Web({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "600", "700", "900"],
+  display: "swap",
+  variable: "--font-titillium",
+});
 
 export const metadata: Metadata = {
   applicationName: "FRL Race Control",
@@ -33,7 +42,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#05080E",
+  themeColor: "#070709",
 };
 
 export default function RootLayout({
@@ -42,7 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="de" className="h-full antialiased">
+    <html lang="de" className={`${titillium.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {children}
         <PwaLifecycle />

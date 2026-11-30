@@ -92,5 +92,5 @@ export const discordChannelTestSchema = z.object({
   guildSettingsId: z.coerce.number().int().positive(),
   leagueId: z.coerce.number().int().positive(),
   channelId: snowflakeSchema,
-  kind: z.enum(["RESULT", "STANDINGS"]),
+  kind: z.enum(["RESULT", "DRIVER_STANDINGS", "TEAM_STANDINGS"]),
 });

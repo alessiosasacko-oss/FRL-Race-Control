@@ -1,7 +1,7 @@
 import { getPrismaClient } from "@/lib/db/prisma";
 import { writeSystemAudit } from "@/lib/audit/system";
 import { refreshTeamRenders, teamRenderAdminContext } from "@/lib/graphics/team-render-admin";
-import { DriverImageError, DRIVER_IMAGE_MAX_BYTES } from "@/lib/storage/driver-image";
+import { DriverImageError, DRIVER_RENDER_MAX_BYTES } from "@/lib/storage/driver-image";
 import { DriverImageStorageError, ownedTeamDriverRenderPaths, removeDriverImageFiles, uploadTeamDriverRender } from "@/lib/storage/driver-image-storage";
 
 export const runtime = "nodejs";
@@ -18,7 +18,7 @@ async function mutate(request: Request, context: Context, remove: boolean) {
   let upload: Awaited<ReturnType<typeof uploadTeamDriverRender>> | null = null;
   try {
     if (!remove) {
-      if (Number(request.headers.get("content-length")) > DRIVER_IMAGE_MAX_BYTES + 65536) return Response.json({ message: "Maximal 3 MB pro Bild." }, { status: 413 });
+      if (Number(request.headers.get("content-length")) > DRIVER_RENDER_MAX_BYTES + 65536) return Response.json({ message: "Maximal 4 MB pro Bild." }, { status: 413 });
       const form = await request.formData();
       const image = form.get("image");
       if (!(image instanceof File)) return Response.json({ message: "Bitte ein Bild auswählen." }, { status: 400 });
@@ -37,7 +37,7 @@ async function mutate(request: Request, context: Context, remove: boolean) {
     const conflict = error instanceof Error && error.message === "TEAM_RENDER_CONFLICT";
     const invalid = error instanceof DriverImageError;
     console.error("[team-render] Save failed", { organizationId: auth.team.id, slot, errorName: error instanceof Error ? error.name : "UnknownError", code: error instanceof DriverImageStorageError || invalid ? error.code : undefined });
-    return Response.json({ message: conflict ? "Team wurde zwischenzeitlich geändert. Bitte neu laden." : invalid ? "Ungültiges Bild. PNG, JPEG oder WebP, maximal 3 MB und 10000 × 10000 Pixel." : "Bild konnte nicht gespeichert werden. Bitte die Storage-Konfiguration prüfen." }, { status: conflict ? 409 : invalid ? 400 : 500 });
+    return Response.json({ message: conflict ? "Team wurde zwischenzeitlich geändert. Bitte neu laden." : invalid ? "Ungültiges Bild. PNG, JPEG oder WebP, maximal 4 MB und 10000 × 10000 Pixel." : "Bild konnte nicht gespeichert werden. Bitte die Storage-Konfiguration prüfen." }, { status: conflict ? 409 : invalid ? 400 : 500 });
   }
   await removeDriverImageFiles(ownedTeamDriverRenderPaths(previous, auth.team.id, slot)).catch(() => undefined);
   await refreshTeamRenders();

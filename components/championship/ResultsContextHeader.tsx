@@ -29,7 +29,7 @@ export default function ResultsContextHeader({ race, session, raceDate, publishe
     <section aria-label="Aktueller Ergebniskontext" className="overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--page-accent)_34%,transparent)] bg-[color-mix(in_srgb,var(--color-background-elevated)_96%,transparent)] shadow-[var(--shadow-card)] backdrop-blur-xl">
       <div className="grid min-w-0 gap-3 p-3 sm:p-4 lg:grid-cols-[8rem_minmax(0,1fr)_13rem] lg:items-stretch">
         <div className="grid grid-cols-[1fr_auto] gap-2 lg:grid-cols-1">
-          <div className="grid min-h-16 place-items-center rounded-xl border border-blue-300/40 bg-[linear-gradient(145deg,#2563eb,#123a9c)] px-3 text-center shadow-lg shadow-blue-950/35 lg:min-h-20">
+          <div className="grid min-h-16 place-items-center rounded-xl border border-white/15 bg-[linear-gradient(145deg,var(--color-primary),color-mix(in_srgb,var(--color-primary)_55%,black))] px-3 text-center shadow-lg shadow-black/40 lg:min-h-20">
             <span><span className="block text-[.62rem] font-bold uppercase tracking-[.2em] text-blue-100/75">Liga</span><span className="mt-0.5 block text-2xl font-black tracking-tight text-white sm:text-3xl">FRL {race.season.league.code}</span></span>
           </div>
           <div className="grid min-h-16 place-items-center rounded-xl border border-white/10 bg-slate-950/55 px-3 text-center lg:min-h-14">
@@ -67,7 +67,7 @@ export default function ResultsContextHeader({ race, session, raceDate, publishe
 
 export function ResultsSaveContext({ race, session, children }: { race: SelectedRace; session: ResultSession; children?: ReactNode }) {
   return (
-    <section aria-label="Speicherkontext" className="rounded-2xl border border-blue-500/25 bg-[linear-gradient(135deg,rgba(37,99,235,.12),rgba(2,6,23,.72))] p-4 sm:p-5">
+    <section aria-label="Speicherkontext" className="rounded-2xl border border-blue-500/25 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-primary)_12%,transparent),rgba(7,7,9,.72))] p-4 sm:p-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <p className="text-[.68rem] font-black uppercase tracking-[.2em] text-blue-300">Du speicherst</p>

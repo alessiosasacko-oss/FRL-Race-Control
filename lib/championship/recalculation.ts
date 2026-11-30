@@ -574,8 +574,8 @@ export async function recalculateChampionship(
     purpose: DiscordChannelPurpose.TeamStandings,
     leagueId,
     payload: {
-      title: `${season.name}: Teamwertung`,
-      description: "Aktueller Stand nach der Neuberechnung.",
+      title: `${season.name}: TCWM / Team-WM`,
+      description: "Aktueller Stand der TCWM nach der Neuberechnung.",
       href,
       league: league.name,
       season: season.name,

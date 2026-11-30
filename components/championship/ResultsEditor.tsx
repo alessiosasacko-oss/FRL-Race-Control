@@ -1310,10 +1310,15 @@ function DriverPicker({
 }) {
   const selectedIds = new Set(selectedDriverIds.split(",").filter(Boolean).map(Number));
   selectedIds.delete(Number(row.driverId));
-  const suggestions = data.drivers.filter((driver) => !selectedIds.has(driver.id) && matchesDriverSearch(driver, row.driverQuery));
+  const current = row.driverId ? data.drivers.find((driver) => driver.id === Number(row.driverId)) : undefined;
+  // While the field still shows the chosen driver's label, offer every available driver
+  // (the label itself, "Name · #12", would otherwise filter the list down to nothing).
+  const showAll = current !== undefined && row.driverQuery === `${current.name} · #${current.number}`;
+  const suggestions = data.drivers.filter((driver) => !selectedIds.has(driver.id) && (showAll || matchesDriverSearch(driver, row.driverQuery)));
   return (
     <DriverSearchCombobox
       value={row.driverQuery}
+      selectedId={current?.id ?? null}
       compact={compact}
       onQueryChange={(driverQuery) => onUpdate({ driverQuery, driverId: "", representedTeamId: "" })}
       onSelect={onSelectDriver}

@@ -12,7 +12,7 @@ export default function WelcomeWidget({
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <p className="eyebrow">Persönliche Rennzentrale</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+        <h1 className="mt-2 text-3xl font-black uppercase tracking-[-0.01em] text-white sm:text-4xl">
           Willkommen, {identity.driver?.name ?? identity.displayName}
         </h1>
         <p className="mt-2 text-sm text-slate-400">

@@ -24,8 +24,8 @@ const copy: Record<ResultGraphicType, { title: string; description: string; file
     file: "frl-drivers-championship.png",
   },
   [ResultGraphicType.ConstructorChampionship]: {
-    title: "Teamwertung aktualisiert",
-    description: "Der aktuelle Stand der Teammeisterschaft ist verfügbar.",
+    title: "TCWM aktualisiert",
+    description: "Der aktuelle Stand der TCWM / Team-WM ist verfügbar.",
     file: "frl-team-championship.png",
   },
 };

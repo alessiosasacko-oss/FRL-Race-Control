@@ -1,15 +1,19 @@
 import Link from "next/link";
-import { Search, Settings, Trophy } from "lucide-react";
+import type { CSSProperties } from "react";
+import { ClipboardPen, Search, Settings, Trophy } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
-import SectionHeader from "@/components/ui/SectionHeader";
 import Tabs from "@/components/ui/Tabs";
 import CountryFlag from "@/components/ui/CountryFlag";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
+import {
+  leagueAccentColor,
+  leagueShortLabel,
+} from "@/lib/championship/league-colors";
 import {
   getChampionshipPageData,
   parseSportsListQuery,
@@ -19,10 +23,17 @@ type ChampionshipPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+type PageData = Awaited<ReturnType<typeof getChampionshipPageData>>;
+type AccentStyle = CSSProperties & Record<`--${string}`, string>;
+
 function points(value: number): string {
   return new Intl.NumberFormat("de-DE", {
     maximumFractionDigits: 2,
   }).format(value);
+}
+
+function teamColor(color: string | null | undefined): string {
+  return color && /^#[0-9a-f]{6}$/i.test(color) ? color : "#55555F";
 }
 
 export default async function ChampionshipPage({
@@ -32,113 +43,143 @@ export default async function ChampionshipPage({
   const query = parseSportsListQuery(await searchParams);
   const data = await getChampionshipPageData(query);
   const canManage = hasPermission(user.roles, Permission.ManageScoring);
-  const contextParams = new URLSearchParams();
-  if (query.leagueId) contextParams.set("leagueId", String(query.leagueId));
-  if (data.selectedSeason) {
-    contextParams.set("seasonId", String(data.selectedSeason.id));
-  }
-  if (query.q) contextParams.set("q", query.q);
-  const driverHref = `/championship?${new URLSearchParams([
-    ...contextParams.entries(),
-    ["table", "drivers"],
-  ]).toString()}`;
-  const teamHref = `/championship?${new URLSearchParams([
-    ...contextParams.entries(),
-    ["table", "teams"],
-  ]).toString()}`;
+  const canEnterResults = hasPermission(user.roles, Permission.ManageResults);
+  const selectedLeagueId = data.selectedSeason?.league.id ?? null;
+  const selectedLeague =
+    data.leagues.find((league) => league.id === selectedLeagueId) ?? null;
+  const selectedLeagueIndex = selectedLeague
+    ? data.leagues.indexOf(selectedLeague)
+    : 0;
+  const accent = selectedLeague
+    ? leagueAccentColor(selectedLeague, selectedLeagueIndex)
+    : "var(--color-primary)";
+
+  const href = (overrides: Record<string, string | number | null>) => {
+    const params = new URLSearchParams();
+    if (selectedLeagueId) params.set("leagueId", String(selectedLeagueId));
+    if (data.selectedSeason) {
+      params.set("seasonId", String(data.selectedSeason.id));
+    }
+    params.set("table", query.table);
+    if (query.q) params.set("q", query.q);
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === null) params.delete(key);
+      else params.set(key, String(value));
+    }
+    return `/championship?${params.toString()}`;
+  };
   const teamPrincipalHref = data.selectedSeason
     ? `/championship/team-principals?seasonId=${data.selectedSeason.id}`
     : "/championship/team-principals";
+  const rows =
+    query.table === "drivers" ? data.drivers.length : data.teams.length;
 
   return (
     <AppLayout>
-      <div className="page-stack page-accent-championship">
+      <div
+        className="page-stack page-accent-championship"
+        style={{ "--page-accent": accent } as AccentStyle}
+      >
         <PageHeader
           title="Meisterschaft"
-          subtitle="Motorsport-Standings mit klarer Spitze, Punkten und Leistungsdetails."
-          eyebrow="Championship standings"
+          eyebrow={
+            data.selectedSeason
+              ? `${data.selectedSeason.name} · ${selectedLeague?.name ?? data.selectedSeason.league.name}`
+              : "Championship standings"
+          }
+          subtitle="Fahrer- und Team-WM jeder Liga. Die Tabellen aktualisieren sich automatisch, sobald ein Ergebnis veröffentlicht wird."
           icon={Trophy}
         >
+          {canEnterResults ? (
+            <Link href="/admin/results" className="wizard-primary-button">
+              <ClipboardPen size={17} />
+              Ergebnis eintragen
+            </Link>
+          ) : null}
           {canManage ? (
-            <Link href="/admin/championship" className="wizard-primary-button">
-              <Settings size={18} />
+            <Link href="/admin/championship" className="wizard-secondary-button">
+              <Settings size={17} />
               Wertung verwalten
             </Link>
           ) : null}
         </PageHeader>
 
-        <section className="flex flex-col gap-5 border-b border-slate-800 pb-6 sm:flex-row sm:items-end sm:justify-between">
-          <Tabs
-            items={[
-              {
-                label: "Fahrerwertung",
-                href: driverHref,
-                active: query.table === "drivers",
-                count: data.drivers.length,
-              },
-              {
-                label: "Teamwertung",
-                href: teamHref,
-                active: query.table === "teams",
-                count: data.teams.length,
-              },
-              {
-                label: "Teamchef-WM",
-                href: teamPrincipalHref,
-                active: false,
-              },
-            ]}
-            label="Meisterschaftstabelle"
-          />
-          {data.selectedSeason ? (
-            <div className="text-left sm:text-right">
-              <p className="font-semibold text-white">
-                {data.selectedSeason.league.code} · {data.selectedSeason.name}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {data.updatedAt
-                  ? `Stand ${new Intl.DateTimeFormat("de-DE", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }).format(new Date(data.updatedAt))}`
-                  : "Noch nicht berechnet"}
-              </p>
-            </div>
-          ) : null}
-        </section>
+        <nav
+          aria-label="Liga auswählen"
+          className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+        >
+          {data.leagues.map((league, index) => (
+            <Link
+              key={league.id}
+              href={href({ leagueId: league.id })}
+              aria-current={league.id === selectedLeagueId ? "page" : undefined}
+              title={league.name}
+              className="league-chip"
+              style={
+                {
+                  "--chip-color": leagueAccentColor(league, index),
+                } as AccentStyle
+              }
+            >
+              {leagueShortLabel(league.code)}
+            </Link>
+          ))}
+          <Link
+            href={teamPrincipalHref}
+            className="league-chip"
+            style={{ "--chip-color": "#FFD24A" } as AccentStyle}
+          >
+            <Trophy size={15} aria-hidden="true" />
+            Gesamt-Team-WM
+          </Link>
+        </nav>
 
-        <details className="rounded-2xl border border-slate-800 bg-[#101720]">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 py-3 text-sm font-semibold text-slate-300">
-            Liga, Saison & Suche
-          </summary>
+        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Tabs
+              items={[
+                {
+                  label: "Fahrer-WM",
+                  href: href({ table: "drivers" }),
+                  active: query.table === "drivers",
+                  count: data.drivers.length,
+                },
+                {
+                  label: "Team-WM",
+                  href: href({ table: "teams" }),
+                  active: query.table === "teams",
+                  count: data.teams.length,
+                },
+              ]}
+              label="Meisterschaftstabelle"
+            />
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+              <span
+                className="status-dot"
+                data-state={data.updatedAt ? "live" : undefined}
+              />
+              {data.updatedAt
+                ? `Stand ${new Intl.DateTimeFormat("de-DE", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }).format(new Date(data.updatedAt))}`
+                : "Noch nicht berechnet"}
+            </p>
+          </div>
           <form
             action="/championship"
-            className="grid gap-3 border-t border-slate-800 p-4 md:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[11rem_minmax(0,14rem)_auto]"
           >
             <input type="hidden" name="table" value={query.table} />
-            <label className="master-label">
-              Liga
-              <select
-                name="leagueId"
-                defaultValue={
-                  query.leagueId ?? data.selectedSeason?.league.id ?? ""
-                }
-                className="form-control mt-2"
-              >
-                <option value="">Alle Ligen</option>
-                {data.leagues.map((league) => (
-                  <option key={league.id} value={league.id}>
-                    {league.code} · {league.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="master-label">
-              Saison
+            {selectedLeagueId ? (
+              <input type="hidden" name="leagueId" value={selectedLeagueId} />
+            ) : null}
+            <label className="col-span-2 sm:col-span-1">
+              <span className="sr-only">Saison</span>
               <select
                 name="seasonId"
                 defaultValue={data.selectedSeason?.id ?? ""}
-                className="form-control mt-2"
+                className="form-control !py-2"
               >
                 {data.seasons.map((season) => (
                   <option key={season.id} value={season.id}>
@@ -148,87 +189,51 @@ export default async function ChampionshipPage({
                 ))}
               </select>
             </label>
-            <label className="master-label">
-              Suche
-              <span className="relative mt-2 block">
-                <Search
-                  size={17}
-                  className="absolute left-3 top-3.5 text-slate-500"
-                />
-                <input
-                  name="q"
-                  defaultValue={query.q}
-                  className="form-control pl-10"
-                  placeholder="Fahrer oder Team"
-                />
-              </span>
+            <label className="relative block">
+              <span className="sr-only">Fahrer oder Team suchen</span>
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3 top-3.5 text-slate-500"
+              />
+              <input
+                name="q"
+                defaultValue={query.q}
+                className="form-control !py-2 pl-9"
+                placeholder="Fahrer oder Team"
+              />
             </label>
-            <button className="wizard-primary-button self-end">
-              Tabelle laden
-            </button>
+            <button className="wizard-secondary-button !px-4">Laden</button>
           </form>
-        </details>
+        </section>
 
         {query.table === "drivers" && data.drivers.length > 0 ? (
-          <section>
-            <SectionHeader
-              title="Fahrerwertung"
-              description="Die Top 3 stehen im Rampenlicht; das gesamte Feld folgt darunter."
-            />
-            <div className="mb-5 grid gap-3 lg:grid-cols-3">
-              {data.drivers.slice(0, 3).map((standing, index) => (
-                <Link
-                  key={standing.driver.id}
-                  href={`/drivers/${standing.driver.id}`}
-                  className={`relative overflow-hidden rounded-2xl border p-5 transition hover:-translate-y-0.5 ${
-                    index === 0
-                      ? "border-amber-400/40 bg-amber-400/10 lg:-translate-y-2"
-                      : index === 1
-                        ? "border-slate-400/30 bg-slate-400/5"
-                        : "border-orange-500/30 bg-orange-500/5"
-                  }`}
-                >
-                  <span className="absolute right-3 top-[-0.25rem] font-mono text-7xl font-black text-white/[0.04]">
-                    {standing.position}
-                  </span>
-                  <p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500">
-                    Position {standing.position}
-                  </p>
-                  <div className="mt-2 flex h-28 items-end justify-center overflow-hidden">
-                    <DriverAvatar imageUrl={standing.driver.imageUrl} name={standing.driver.name} size="lg" />
-                  </div>
-                  <p className="mt-3 flex items-center gap-2 text-lg font-bold text-white"><CountryFlag countryCode={null} fallbackFlag={standing.driver.flag} size="sm" />{standing.driver.name}</p>
-                  <p className="mt-1 inline-flex items-center gap-2 text-sm text-slate-400">{standing.driver.team ? <TeamLogo logoUrl={standing.driver.team.logoUrl} teamName={standing.driver.team.name} shortName={standing.driver.team.shortName} primaryColor={standing.driver.team.color} size="xs" /> : null}{standing.driver.team?.name ?? "Ohne Team"}</p>
-                  <p className="mt-5 text-3xl font-black text-white">
-                    {points(standing.points)}
-                    <span className="ml-1 text-sm font-semibold text-slate-500">
-                      Pkt.
-                    </span>
-                  </p>
-                </Link>
-              ))}
-            </div>
+          <section className="space-y-4">
+            {!query.q ? <Podium standings={data.drivers.slice(0, 3)} /> : null}
             <DriverStandings standings={data.drivers} />
           </section>
         ) : null}
 
         {query.table === "teams" && data.teams.length > 0 ? (
-          <section>
-            <SectionHeader
-              title="Teamwertung"
-              description="Konstrukteurswertung mit klaren Abständen zur Spitze."
-            />
-            <TeamStandings standings={data.teams} />
-          </section>
+          <TeamStandings standings={data.teams} />
         ) : null}
 
-        {(query.table === "drivers"
-          ? data.drivers.length
-          : data.teams.length) === 0 ? (
+        {rows === 0 ? (
           <EmptyState
             icon={<Trophy size={23} />}
-            title="Noch keine Wertung vorhanden"
-            description="Nach dem ersten gespeicherten Ergebnis wird die Tabelle automatisch berechnet."
+            title={query.q ? "Keine Treffer" : "Noch keine Wertung vorhanden"}
+            description={
+              query.q
+                ? "Für diese Suche gibt es in der gewählten Liga keinen Eintrag."
+                : "Sobald das erste Rennergebnis dieser Liga veröffentlicht ist, erscheint hier automatisch die Tabelle."
+            }
+            action={
+              canEnterResults && !query.q ? (
+                <Link href="/admin/results" className="wizard-primary-button">
+                  <ClipboardPen size={17} />
+                  Ergebnis eintragen
+                </Link>
+              ) : undefined
+            }
           />
         ) : null}
       </div>
@@ -236,19 +241,90 @@ export default async function ChampionshipPage({
   );
 }
 
-function DriverStandings({
-  standings,
-}: {
-  standings: Awaited<
-    ReturnType<typeof getChampionshipPageData>
-  >["drivers"];
-}) {
-  const leaderPoints = standings[0]?.points ?? 0;
+function Podium({ standings }: { standings: PageData["drivers"] }) {
+  // Broadcast order: P2 – P1 – P3 on wide screens, P1 first on phones.
+  const order = ["lg:order-2", "lg:order-1", "lg:order-3"];
 
   return (
-    <div className="data-table-shell">
-      <div className="hidden grid-cols-[5rem_minmax(13rem,1.4fr)_minmax(9rem,1fr)_7rem_7rem_6rem] gap-4 border-b border-slate-700 bg-[#121923] px-6 py-3 text-[0.68rem] font-bold uppercase tracking-[0.14em] text-slate-500 lg:grid">
-        <span>Pos.</span>
+    <div className="grid gap-3 lg:grid-cols-3 lg:items-end">
+      {standings.map((standing, index) => (
+        <Link
+          key={standing.driver.id}
+          href={`/drivers/${standing.driver.id}`}
+          className={`surface-panel group relative flex items-center gap-4 overflow-hidden p-4 transition hover:border-slate-500 lg:flex-col lg:items-start lg:p-5 ${order[index]} ${
+            index === 0 ? "lg:min-h-[17rem]" : "lg:min-h-[15rem]"
+          }`}
+          style={
+            {
+              "--row-team-color": teamColor(standing.driver.team?.color),
+            } as AccentStyle
+          }
+        >
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 bg-[var(--row-team-color)]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-2 -top-6 text-[7.5rem] font-black italic leading-none text-white/[0.04]"
+          >
+            {standing.position}
+          </span>
+          <span className="pos-badge" data-pos={standing.position}>
+            {standing.position}
+          </span>
+          <div className="flex min-w-0 flex-1 items-center gap-3 lg:w-full lg:flex-col lg:items-start">
+            <div className="flex shrink-0 items-end justify-center overflow-hidden lg:h-24">
+              <DriverAvatar
+                imageUrl={standing.driver.imageUrl}
+                name={standing.driver.name}
+                size="lg"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 truncate text-lg font-black uppercase leading-tight text-white">
+                <CountryFlag
+                  countryCode={null}
+                  fallbackFlag={standing.driver.flag}
+                  size="sm"
+                />
+                <span className="truncate">{standing.driver.name}</span>
+              </p>
+              <p className="mt-1 flex items-center gap-2 truncate text-sm text-slate-400">
+                {standing.driver.team ? (
+                  <TeamLogo
+                    logoUrl={standing.driver.team.logoUrl}
+                    teamName={standing.driver.team.name}
+                    shortName={standing.driver.team.shortName}
+                    primaryColor={standing.driver.team.color}
+                    size="xs"
+                  />
+                ) : null}
+                <span className="truncate">
+                  {standing.driver.team?.name ?? "Ohne Team"}
+                </span>
+              </p>
+            </div>
+          </div>
+          <p className="points-pill shrink-0 lg:mt-auto lg:text-3xl">
+            {points(standing.points)}
+            <small>Pkt.</small>
+          </p>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function DriverStandings({ standings }: { standings: PageData["drivers"] }) {
+  const leaderPoints = standings[0]?.points ?? 0;
+  const columns =
+    "lg:grid-cols-[3.5rem_minmax(13rem,1.5fr)_minmax(9rem,1fr)_6.5rem_6.5rem_4.5rem]";
+
+  return (
+    <div className="tower">
+      <div className={`tower-head text-slate-500 lg:grid ${columns}`}>
+        <span>Pos</span>
         <span>Fahrer</span>
         <span>Team</span>
         <span className="text-right">Abstand</span>
@@ -258,38 +334,72 @@ function DriverStandings({
       {standings.map((standing) => (
         <details
           key={standing.driver.id}
-          className={`group border-b border-slate-800/80 last:border-b-0 ${
-            standing.position <= 3 ? "bg-blue-500/[0.025]" : ""
-          }`}
+          className="group border-b border-[color-mix(in_srgb,var(--color-border)_70%,transparent)] last:border-b-0"
         >
-          <summary className="grid min-h-16 cursor-pointer list-none grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition hover:bg-blue-500/5 lg:grid-cols-[5rem_minmax(13rem,1.4fr)_minmax(9rem,1fr)_7rem_7rem_6rem] lg:gap-4 lg:px-6">
-            <strong className="font-mono text-2xl text-white">
-              {String(standing.position).padStart(2, "0")}
-            </strong>
-            <Link
-              href={`/drivers/${standing.driver.id}`}
-              className="min-w-0 font-semibold text-white hover:text-blue-300"
-            >
-              <DriverAvatar imageUrl={standing.driver.imageUrl} name={standing.driver.name} size="sm" className="mr-2 align-middle" />
-              <CountryFlag countryCode={null} fallbackFlag={standing.driver.flag} size="sm" className="mr-2" />
-              <span className="truncate">
-                #{standing.driver.number} {standing.driver.name}
+          <summary
+            data-team-color
+            style={
+              {
+                "--row-team-color": teamColor(standing.driver.team?.color),
+              } as AccentStyle
+            }
+            className={`tower-row cursor-pointer list-none !border-b-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] ${columns}`}
+          >
+            <span className="pos-badge" data-pos={standing.position}>
+              {standing.position}
+            </span>
+            <span className="flex min-w-0 items-center gap-2.5">
+              <DriverAvatar
+                imageUrl={standing.driver.imageUrl}
+                name={standing.driver.name}
+                size="sm"
+              />
+              <span className="min-w-0">
+                <Link
+                  href={`/drivers/${standing.driver.id}`}
+                  className="flex min-w-0 items-center gap-2 font-bold uppercase tracking-[0.01em] text-white hover:text-blue-300"
+                >
+                  <CountryFlag
+                    countryCode={null}
+                    fallbackFlag={standing.driver.flag}
+                    size="sm"
+                  />
+                  <span className="truncate">{standing.driver.name}</span>
+                </Link>
+                <span className="block truncate text-xs text-slate-500 lg:hidden">
+                  #{standing.driver.number} ·{" "}
+                  {standing.driver.team?.name ?? "Ohne Team"}
+                </span>
+                <span className="hidden text-xs font-semibold text-slate-500 lg:block">
+                  #{standing.driver.number}
+                </span>
               </span>
-            </Link>
-            <span className="hidden min-w-0 items-center gap-2 truncate lg:flex">{standing.driver.team ? <TeamLogo logoUrl={standing.driver.team.logoUrl} teamName={standing.driver.team.name} shortName={standing.driver.team.shortName} primaryColor={standing.driver.team.color} size="xs" /> : null}<span className="truncate text-slate-400 lg:block">{standing.driver.team?.name ?? "Ohne Team"}</span></span>
-            <span className="hidden text-right font-mono text-sm text-slate-500 lg:block">
+            </span>
+            <span className="hidden min-w-0 items-center gap-2 lg:flex">
+              {standing.driver.team ? (
+                <TeamLogo
+                  logoUrl={standing.driver.team.logoUrl}
+                  teamName={standing.driver.team.name}
+                  shortName={standing.driver.team.shortName}
+                  primaryColor={standing.driver.team.color}
+                  size="xs"
+                />
+              ) : null}
+              <span className="truncate text-slate-400 lg:block">
+                {standing.driver.team?.name ?? "Ohne Team"}
+              </span>
+            </span>
+            <span className="hidden text-right text-sm font-semibold tabular-nums text-slate-500 lg:block">
               {standing.position === 1
                 ? "Leader"
                 : `-${points(leaderPoints - standing.points)}`}
             </span>
-            <strong className="text-right text-lg text-blue-200">
-              {points(standing.points)}
-            </strong>
-            <span className="hidden text-right text-slate-300 lg:block">
+            <span className="points-pill">{points(standing.points)}</span>
+            <span className="hidden text-right font-bold tabular-nums text-slate-300 lg:block">
               {standing.wins}
             </span>
           </summary>
-          <div className="grid gap-3 bg-slate-950/35 px-4 py-4 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:px-6">
+          <div className="grid gap-2 bg-black/20 px-4 py-4 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:px-5">
             <Stat label="Rennpunkte" value={standing.racePoints} />
             <Stat label="Sprintpunkte" value={standing.sprintPoints} />
             <Stat label="Bonus" value={standing.bonusPoints} />
@@ -305,19 +415,15 @@ function DriverStandings({
   );
 }
 
-function TeamStandings({
-  standings,
-}: {
-  standings: Awaited<
-    ReturnType<typeof getChampionshipPageData>
-  >["teams"];
-}) {
+function TeamStandings({ standings }: { standings: PageData["teams"] }) {
   const leaderPoints = standings[0]?.points ?? 0;
+  const columns =
+    "lg:grid-cols-[3.5rem_minmax(14rem,1fr)_6.5rem_6.5rem_4.5rem]";
 
   return (
-    <div className="data-table-shell">
-      <div className="hidden grid-cols-[5rem_minmax(14rem,1fr)_7rem_7rem_6rem] gap-4 border-b border-slate-700 bg-[#121923] px-6 py-3 text-[0.68rem] font-bold uppercase tracking-[0.14em] text-slate-500 lg:grid">
-        <span>Pos.</span>
+    <div className="tower">
+      <div className={`tower-head text-slate-500 lg:grid ${columns}`}>
+        <span>Pos</span>
         <span>Team</span>
         <span className="text-right">Abstand</span>
         <span className="text-right">Punkte</span>
@@ -326,32 +432,42 @@ function TeamStandings({
       {standings.map((standing) => (
         <details
           key={standing.team.id}
-          className="group border-b border-slate-800/80 last:border-b-0"
+          className="group border-b border-[color-mix(in_srgb,var(--color-border)_70%,transparent)] last:border-b-0"
         >
-          <summary className="grid min-h-16 cursor-pointer list-none grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition hover:bg-blue-500/5 lg:grid-cols-[5rem_minmax(14rem,1fr)_7rem_7rem_6rem] lg:gap-4 lg:px-6">
-            <strong className="font-mono text-2xl text-white">
-              {String(standing.position).padStart(2, "0")}
-            </strong>
+          <summary
+            data-team-color
+            style={
+              { "--row-team-color": teamColor(standing.team.color) } as AccentStyle
+            }
+            className={`tower-row cursor-pointer list-none !border-b-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] ${columns}`}
+          >
+            <span className="pos-badge" data-pos={standing.position}>
+              {standing.position}
+            </span>
             <Link
               href={`/teams/${standing.team.id}`}
-              className="flex min-w-0 items-center gap-3 font-semibold text-white hover:text-blue-300"
+              className="flex min-w-0 items-center gap-3 font-bold uppercase tracking-[0.01em] text-white hover:text-blue-300"
             >
-              <TeamLogo logoUrl={standing.team.logoUrl} teamName={standing.team.name} shortName={standing.team.shortName} primaryColor={standing.team.color} size="sm" />
+              <TeamLogo
+                logoUrl={standing.team.logoUrl}
+                teamName={standing.team.name}
+                shortName={standing.team.shortName}
+                primaryColor={standing.team.color}
+                size="sm"
+              />
               <span className="truncate">{standing.team.name}</span>
             </Link>
-            <span className="hidden text-right font-mono text-sm text-slate-500 lg:block">
+            <span className="hidden text-right text-sm font-semibold tabular-nums text-slate-500 lg:block">
               {standing.position === 1
                 ? "Leader"
                 : `-${points(leaderPoints - standing.points)}`}
             </span>
-            <strong className="text-right text-lg text-blue-200">
-              {points(standing.points)}
-            </strong>
-            <span className="hidden text-right text-slate-300 lg:block">
+            <span className="points-pill">{points(standing.points)}</span>
+            <span className="hidden text-right font-bold tabular-nums text-slate-300 lg:block">
               {standing.wins}
             </span>
           </summary>
-          <div className="grid gap-3 bg-slate-950/35 px-4 py-4 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:px-6">
+          <div className="grid gap-2 bg-black/20 px-4 py-4 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:px-5">
             <Stat label="Rennpunkte" value={standing.racePoints} />
             <Stat label="Sprintpunkte" value={standing.sprintPoints} />
             <Stat label="Bonus" value={standing.bonusPoints} />
@@ -373,9 +489,11 @@ function Stat({
   value: number | string;
 }) {
   return (
-    <p className="flex items-center justify-between gap-3 rounded-lg bg-slate-900/70 px-3 py-2">
-      <span className="text-slate-500">{label}</span>
-      <strong className="text-white">
+    <p className="flex items-center justify-between gap-3 rounded-md bg-white/[0.04] px-3 py-2">
+      <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
+        {label}
+      </span>
+      <strong className="text-right tabular-nums text-white">
         {typeof value === "number" ? points(value) : value}
       </strong>
     </p>

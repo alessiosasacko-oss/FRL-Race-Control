@@ -6,8 +6,13 @@ import sharp from "sharp";
 let cached: SupabaseClient | null = null;
 let cacheKey = "";
 
-export async function hydrateGraphicAssets<T extends { teamLogoUrl: string | null; imageUrl: string | null; renderImageUrl?: string | null; teamRenderImageUrl?: string | null }>(rows: readonly T[], load: (url: string) => Promise<string | null> = safeGraphicAssetDataUrl) {
-  const unique = [...new Set(rows.flatMap((row) => [row.teamRenderImageUrl, row.renderImageUrl, row.imageUrl, row.teamLogoUrl].filter((url): url is string => Boolean(url))))];
+/**
+ * Resolves every image of a graphic row once (deduplicated, bounded concurrency).
+ * Priority per row: team seat render > individual driver render > profile photo.
+ * `secondaryImageUrl` is an optional second render (Team-WM: driver seat 2).
+ */
+export async function hydrateGraphicAssets<T extends { teamLogoUrl: string | null; imageUrl: string | null; renderImageUrl?: string | null; teamRenderImageUrl?: string | null; secondaryImageUrl?: string | null }>(rows: readonly T[], load: (url: string) => Promise<string | null> = safeGraphicAssetDataUrl) {
+  const unique = [...new Set(rows.flatMap((row) => [row.teamRenderImageUrl, row.renderImageUrl, row.imageUrl, row.secondaryImageUrl, row.teamLogoUrl].filter((url): url is string => Boolean(url))))];
   const byUrl = new Map<string, string | null>();
   const deadline = Date.now() + 12_000;
   // Bound concurrent downloads and decoding; a missing asset must not fail a result.
@@ -19,8 +24,10 @@ export async function hydrateGraphicAssets<T extends { teamLogoUrl: string | nul
   }
   return rows.map((row) => {
     const render = (row.teamRenderImageUrl ? byUrl.get(row.teamRenderImageUrl) : null) || (row.renderImageUrl ? byUrl.get(row.renderImageUrl) : null);
+    const secondary = row.secondaryImageUrl ? byUrl.get(row.secondaryImageUrl) ?? null : null;
     return { ...row, teamLogoDataUrl: row.teamLogoUrl ? byUrl.get(row.teamLogoUrl) ?? null : null,
       imageDataUrl: render || (row.imageUrl ? byUrl.get(row.imageUrl) ?? null : null),
+      secondaryImageDataUrl: render ? secondary : null,
       imageKind: render ? "render" as const : "profile" as const };
   });
 }

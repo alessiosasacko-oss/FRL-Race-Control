@@ -22,11 +22,16 @@ Discord-Nachricht und verändert keine Ergebnisdaten.
 - Full-Qualifying-Gaps vergleichen nur dieselbe Q-Phase und werden entsprechend
   beschriftet. Fehlende Zeiten bleiben „—“.
 - Die WM-Grafiken zeigen den aktuellen Saisonstand, keinen historischen Snapshot.
+  Team, Teamfarbe und Fahrerbild kommen dabei aus der Saisonzuordnung
+  (`DriverSeasonAssignment` der Saison/Liga), nicht aus `Driver.teamId`.
+  Fahrer-WM: Leader mit seinem Team-Sitzbild. Team-WM: führendes Team mit
+  beiden Sitzbildern (Sitz 1 vorne, Sitz 2 dahinter).
 
 ## Team-Slot-Fahrerbilder
 
-Primäre Grafikbilder werden unter **Admin → Teams → Graphics Studio Fahrerbilder**
-einmal je globalem Team gepflegt: **Fahrer 1 Render** und **Fahrer 2 Render**.
+Primäre Grafikbilder werden unter **Admin → Teams → (Team) → Fahrerbilder für Grafiken**
+einmal je globalem Team gepflegt: **Fahrerbild 1** und **Fahrerbild 2**
+(Vorschau vor dem Speichern auf Transparenz-Raster, Ersetzen, Entfernen).
 Dieselben zwei Bilder gelten für alle Ligen. Pro Liga/aktiver Saison ordnet der
 Admin die vorhandenen PRIMARY-Stammfahrer explizit den Nummern 1 und 2 zu.
 Die bisherige PRIMARY/SUBSTITUTE-Logik bleibt unverändert; PRIMARY bedeutete
@@ -51,8 +56,15 @@ vertretenen Identität wird ein bestehender Snapshot sicher auf Fallback gesetzt
 Reine Ergebnis-/Punkte-Korrekturen behalten ihren Snapshot.
 
 Bestehende Ergebnisse werden von der Migration **nicht** anhand aktueller
-Fahrerlisten nummeriert. Sie bleiben beim Fallback. Neue Zuordnungen wirken
-nicht rückwirkend. Die Team-/Slot-Identität ist eingefroren, die Bilddatei selbst
+Fahrerlisten nummeriert; ihr Snapshot bleibt leer.
+
+Ergebnisse ohne Snapshot-Sitz (veröffentlicht, bevor die Sitze zugeordnet
+wurden) verwenden beim Rendern die Sitzzuordnung derselben Saison und Liga –
+aber nur, wenn der Fahrer (bzw. bei Ersatzfahrern der vertretene Stammfahrer)
+dort noch für genau das Team gemeldet ist, für das das Ergebnis gewertet wurde.
+Hat der Fahrer das Team inzwischen gewechselt, gibt es kein Teambild, sondern
+den Fallback. Ein vorhandener Snapshot hat immer Vorrang (Sitztausch,
+Transfers). Logik: `resolveResultSeat` in `lib/graphics/team-render-slots.ts`. Die Team-/Slot-Identität ist eingefroren, die Bilddatei selbst
 nicht: ein erneuter Export verwendet das aktuell gepflegte Bild dieses alten
 Teams und Slots. Bereits exportierte PNGs ändern sich nicht.
 
@@ -61,6 +73,13 @@ Team-Slot-Render → persönliches `Driver.resultGraphicImageUrl` → Profilbild
 Initialen-Platzhalter. Ein fehlgeschlagener Asset-Download verwendet dieselbe
 Fallback-Kette. Grid, Winner, Pole, Front Row, Fastest Lap, Podium sowie beide
 Classifications verwenden den gemeinsamen Resolver.
+
+Bilder: PNG (Transparenz bleibt erhalten), WebP oder JPEG bis 4 MB (unter dem
+4,5-MB-Limit von Vercel-Funktionen), max. 10000 × 10000 px Eingabe. Gespeichert
+wird ohne Beschnitt als WebP (Qualität 95, verlustfreier Alphakanal) bis
+1400 × 1800 px. In den Grafiken werden Renderbilder mit „contain“ unten
+ausgerichtet (nie verzerrt oder beschnitten); Profilfotos füllen ihr Feld und
+sind oben verankert, damit der Kopf sichtbar bleibt.
 
 Uploads sind nur für `ManageMasterData` erlaubt, mit Origin-Prüfung, Audit und
 optimistischer Konfliktprüfung. Dateien bleiben im bestehenden persistenten
@@ -101,7 +120,7 @@ erhalten. Auch ein nicht erreichbares persönliches Grafikbild fällt auf das
 Profilbild zurück. Neue Render-Vorgänge lesen die aktuellen Bildreferenzen;
 bereits exportierte PNGs bleiben unverändert.
 
-PNG, WebP und JPEG bis 3 MB. Die bestehende Dateisignatur-/MIME-Prüfung bleibt
+PNG, WebP und JPEG bis 4 MB (Profilbild weiterhin 3 MB). Die bestehende Dateisignatur-/MIME-Prüfung bleibt
 aktiv. Sharp entfernt Metadaten, begrenzt Eingabepixel und erhält für Renderbilder
 Transparenz und Seitenverhältnis (maximal 1400 × 1800, kein quadratischer Crop).
 Freigestellte PNGs/WebPs im Rennanzug sind ideal. Keine automatische

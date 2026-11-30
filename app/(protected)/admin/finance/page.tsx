@@ -57,7 +57,7 @@ export default async function FinanceAdminPage({ searchParams }: Props) {
       <div className="page-stack min-w-0">
         <PageHeader title="FRL Teamfinanzen" subtitle="Ein globales Konto je Teamorganisation; Liga und Saison filtern ausschließlich das Journal." eyebrow="Finance control" icon={Landmark} backHref="/admin" backLabel="Zurück zur Administration" />
 
-        <details className="rounded-2xl border border-slate-800 bg-[#101720]" open>
+        <details className="rounded-2xl border border-slate-800 bg-[var(--color-card)]" open>
           <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-300"><SlidersHorizontal size={17} className="text-blue-400" />Buchungsjournal filtern</summary>
           <form action="/admin/finance" className="grid gap-3 border-t border-slate-800 p-4 sm:grid-cols-2 xl:grid-cols-4">
             <label className="master-label">Liga<select name="leagueId" defaultValue={data.selectedLeague?.id ?? ""} className="form-control mt-2 min-h-11">{data.leagues.map((league) => <option key={league.id} value={league.id}>FRL {league.code}</option>)}</select></label>
@@ -74,7 +74,7 @@ export default async function FinanceAdminPage({ searchParams }: Props) {
           {data.accounts.map((account) => {
             const negative = BigInt(account.balanceEuro) < BigInt(0);
             return (
-              <article key={account.id} className={`min-w-0 overflow-hidden rounded-2xl border bg-[#101720] p-4 ${negative ? "border-rose-500/40" : "border-slate-800"}`}>
+              <article key={account.id} className={`min-w-0 overflow-hidden rounded-2xl border bg-[var(--color-card)] p-4 ${negative ? "border-rose-500/40" : "border-slate-800"}`}>
                 <div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl font-black text-white" style={{ backgroundColor: account.color }}>{account.shortName.slice(0, 3)}</span><div className="min-w-0"><h2 className="truncate font-bold text-white">{account.teamName}</h2><p className="text-xs text-slate-500">Globales FRL-Teamkonto</p></div></div>
                 <p className={`mt-5 break-all text-2xl font-black tabular-nums ${negative ? "text-rose-300" : "text-white"}`}>{money(account.balanceEuro)}</p>
                 <div className="mt-4 grid grid-cols-2 gap-2 text-xs"><span className="rounded-lg bg-emerald-500/10 p-2 text-emerald-300"><TrendingUp size={14} className="mb-1" />{money(account.totalIncomeEuro)}</span><span className="rounded-lg bg-rose-500/10 p-2 text-rose-300"><TrendingDown size={14} className="mb-1" />{money(account.totalExpensesEuro)}</span></div>

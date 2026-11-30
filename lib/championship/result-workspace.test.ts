@@ -166,8 +166,9 @@ test("publication confirmation names league and race", () => {
 });
 
 test("the overview groups league states by race weekend", () => {
-  assert.match(pageSource, /Gemeinsames Rennwochenende/);
+  assert.match(pageSource, /Liga & Session wählen/);
   assert.match(pageSource, /weekendLeagueResults/);
+  assert.match(pageSource, /Ligen komplett/);
 });
 
 test("the result context stays in normal document flow while making league, round, track and session explicit", () => {
@@ -209,10 +210,11 @@ test("result entry uses mobile cards below lg and a compact desktop table", () =
 });
 
 test("admin selectors expose professional league, race and session labels", () => {
-  assert.match(pageSource, /FRL \{league\.code\}/);
-  assert.match(pageSource, /ROUND \{String\(race\.round\)\.padStart/);
-  assert.match(pageSource, /Session wählen/);
-  assert.match(pageSource, /CountryFlag/);
+  assert.match(pageSource, /leagueShortLabel\(league\.code\)/);
+  assert.match(pageSource, /R\{String\(race\.round\)\.padStart/);
+  assert.match(pageSource, /resultSessionLabels\[option\]/);
+  // Every league card links straight into the editor for each session.
+  assert.match(pageSource, /editorHref\(league\.id, option\)/);
 });
 
 test("driver dropdown escapes table and mobile clipping through a body portal", () => {
@@ -230,6 +232,18 @@ test("driver dropdown escapes table and mobile clipping through a body portal", 
   assert.match(picker, /visualViewport/);
   assert.match(editorSource, /max-h-\[68vh\] overflow-auto/);
   assert.doesNotMatch(editorSource, /\.slice\(0, 8\)/);
+});
+
+test("driver search: chosen label is replaced on typing and never filters the list to nothing", () => {
+  const picker = readFileSync(new URL("../../components/championship/DriverSearchCombobox.tsx", import.meta.url), "utf8");
+  // Clicking a filled field selects its text, so typing "Al" starts a new search.
+  assert.match(picker, /field\.select\(\)/);
+  assert.match(picker, /setActiveId\(selectedId\)/);
+  // A field scrolled out of view hides the list instead of closing it for good.
+  assert.match(picker, /menu\.style\.visibility = "hidden"/);
+  assert.doesNotMatch(picker, /visibleRight\) \{\s*setOpen\(false\)/);
+  assert.match(editorSource, /showAll \|\| matchesDriverSearch\(driver, row\.driverQuery\)/);
+  assert.match(editorSource, /selectedId=\{current\?\.id \?\? null\}/);
 });
 
 test("driver dropdown stays within mobile and desktop viewports", () => {

@@ -33,7 +33,7 @@ export default async function ProfilePage() {
   return (
     <AppLayout>
       <div className="space-y-6">
-        <section className="relative overflow-hidden rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-600/20 via-[#151B24] to-[#151B24] p-6 sm:p-8">
+        <section className="relative overflow-hidden rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-600/20 via-[var(--color-card)] to-[var(--color-card)] p-6 sm:p-8">
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
             {data.user.avatarUrl ? (
               <Image

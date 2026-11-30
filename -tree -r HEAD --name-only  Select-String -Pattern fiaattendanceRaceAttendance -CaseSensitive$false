@@ -1,0 +1,13 @@
+app/(protected)/admin/results/page.tsx
+app/(protected)/teams/[id]/page.tsx
+app/(protected)/teams/page.tsx
+components/championship/ResultsContextHeader.tsx
+components/championship/ResultsEditor.tsx
+components/characters/DriverCharacter.tsx
+components/characters/DriverCharacterEditor.tsx
+lib/championship/result-workspace.test.ts
+lib/characters/actions.ts
+lib/characters/character-system.test.ts
+lib/characters/queries.ts
+lib/characters/schema.ts
+lib/teams/queries.ts

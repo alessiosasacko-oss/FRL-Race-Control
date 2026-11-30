@@ -18,15 +18,15 @@ export default function HeroPanel({
   children,
 }: HeroPanelProps) {
   return (
-    <section className="race-hero relative isolate overflow-hidden rounded-[1.5rem] border">
+    <section className="race-hero relative isolate overflow-hidden border">
       <div
         aria-hidden="true"
         className="hero-grid absolute inset-0 -z-10"
       />
-      <div className="grid gap-7 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:p-10">
+      <div className="grid gap-7 py-6 pl-7 pr-6 sm:py-8 sm:pl-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:p-10">
         <div className="min-w-0">
           {eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}
-          <h2 className="mt-2 max-w-4xl text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl lg:text-5xl">
+          <h2 className="mt-3 max-w-4xl text-3xl font-black uppercase leading-[0.95] tracking-[-0.01em] text-white sm:text-4xl lg:text-5xl">
             {title}
           </h2>
           {description ? (

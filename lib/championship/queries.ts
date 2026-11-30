@@ -168,8 +168,14 @@ export async function getChampionshipPageData(
   const prisma = getPrismaClient();
   const [leagues, seasons] = await Promise.all([
     prisma.league.findMany({
-      orderBy: { code: "asc" },
-      select: { id: true, code: true, name: true, currentSeasonId: true },
+      orderBy: [{ displayOrder: "asc" }, { code: "asc" }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        color: true,
+        currentSeasonId: true,
+      },
     }),
     prisma.season.findMany({
       where: query.leagueId
@@ -197,6 +203,7 @@ export async function getChampionshipPageData(
     id: league.id,
     code: league.code,
     name: league.name,
+    color: league.color,
   }));
   const selectedLeague =
     leagueOptions.find((league) => league.id === query.leagueId) ??

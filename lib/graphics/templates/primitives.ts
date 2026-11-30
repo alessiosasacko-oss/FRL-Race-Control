@@ -16,8 +16,21 @@ export function text(x: number, y: number, value: string, size: number, width: n
   const outline = outlineGraphicText(value, x, y, size, width, weight, anchor);
   return `<g aria-label="${escapeXml(outline.value)}"><path fill="${color}" d="${outline.path}"/></g>`;
 }
-export function image(url: string | null | undefined, x: number, y: number, width: number, height: number, fit = "meet") {
+type ImageAlign = "xMidYMid" | "xMidYMax" | "xMidYMin";
+/**
+ * Embeds a validated data URL. `meet` keeps the whole picture (no distortion, no
+ * cropping, transparency preserved); `slice` fills the box and crops the overflow.
+ */
+export function image(url: string | null | undefined, x: number, y: number, width: number, height: number, fit: "meet" | "slice" = "meet", align: ImageAlign = "xMidYMid") {
   if (!url || !/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(url)) return "";
-  return `<image href="${url}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid ${fit}"/>`;
+  return `<image href="${url}" x="${x}" y="${y}" width="${width}" height="${height}" preserveAspectRatio="${align} ${fit}"/>`;
+}
+
+/**
+ * Driver artwork: transparent renders stand on the bottom edge and are never cropped;
+ * profile photos fill the box but are anchored at the top so heads stay visible.
+ */
+export function driverImage(url: string | null | undefined, kind: "render" | "profile" | undefined, x: number, y: number, width: number, height: number) {
+  return kind === "render" ? image(url, x, y, width, height, "meet", "xMidYMax") : image(url, x, y, width, height, "slice", "xMidYMin");
 }
 export function initials(name: string) { return name.trim().split(/\s+/u).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "FRL"; }

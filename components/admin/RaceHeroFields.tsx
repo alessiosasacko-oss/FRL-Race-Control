@@ -18,7 +18,7 @@ export default function RaceHeroFields({
   mode: "track" | "race";
 }) {
   return (
-    <section className="overflow-hidden rounded-[1.5rem] border border-violet-400/20 bg-[linear-gradient(145deg,rgba(124,58,237,.10),rgba(14,20,28,.88)_45%,rgba(14,165,233,.07))] p-4 sm:p-5">
+    <section className="overflow-hidden rounded-[var(--radius-card)] border border-violet-400/20 bg-[linear-gradient(145deg,rgba(124,58,237,.10),rgba(14,20,28,.88)_45%,rgba(14,165,233,.07))] p-4 sm:p-5">
       <div className="max-w-3xl">
         <p className="eyebrow text-violet-300">Race-Weekend-Bilder</p>
         <h3 className="mt-2 text-lg font-black text-white">

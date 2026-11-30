@@ -1,14 +1,25 @@
-import { graphicTheme as t, text, image, initials, safeColor } from "./primitives";
+import { graphicTheme as t, text, image, driverImage, initials, safeColor } from "./primitives";
 import type { GraphicDriver, ResultGraphicRenderData } from "./types";
+
+function portraitArtwork(driver: GraphicDriver, x: number, y: number, w: number, h: number) {
+  if (driver.imageKind === "render" && driver.secondaryImageDataUrl) {
+    // Team line-up: seat 2 slightly behind and to the right, seat 1 in front.
+    const width = w * .64;
+    return `${driverImage(driver.secondaryImageDataUrl, "render", x + w - width, y + h * .08, width, h * .92)}
+      ${driverImage(driver.imageDataUrl, "render", x, y, width, h)}`;
+  }
+  return driverImage(driver.imageDataUrl, driver.imageKind, x, y, w, h);
+}
 
 function portrait(driver: GraphicDriver | null, x: number, y: number, w: number, h: number, id: string) {
   const color = safeColor(driver?.teamColor ?? t.cyan);
+  const badge = driver?.badge ?? (driver?.number ? String(driver.number) : "FRL");
   return `<defs><clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/></clipPath></defs>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${t.panel}"/>
     <path d="M${x + w * .6} ${y}H${x + w}V${y + h}H${x + w * .15}Z" fill="${color}" opacity=".25"/>
-    ${text(x + w - 20, y + 145, String(driver?.number ?? "FRL"), 145, w - 40, color, 900, "end")}
+    ${text(x + w - 20, y + 145, badge, 145, w - 40, color, 900, "end")}
     <g clip-path="url(#${id})">${driver?.imageDataUrl
-      ? image(driver.imageDataUrl, x, y + 15, w, h - 15, driver.imageKind === "render" ? "meet" : "slice")
+      ? portraitArtwork(driver, x, y + 15, w, h - 20)
       : `<circle cx="${x + w / 2}" cy="${y + h * .40}" r="${Math.min(w, h) * .17}" fill="#353A4A"/><path d="M${x + w * .1} ${y + h}Q${x + w * .12} ${y + h * .54} ${x + w / 2} ${y + h * .54}Q${x + w * .88} ${y + h * .54} ${x + w * .9} ${y + h}Z" fill="#252A38"/>${text(x + w / 2, y + h * .43, initials(driver?.name ?? "FRL"), 52, w * .5, t.white, 900, "middle")}`}</g>
     <rect x="${x}" y="${y + h - 5}" width="${w}" height="5" fill="${color}"/>`;
 }
@@ -77,7 +88,7 @@ export function gridLayout(data: ResultGraphicRenderData) {
     const col = index % columns, line = Math.floor(index / columns), x = 60 + col * (w + gap), y = 238 + line * (h + 16) + (col % 2 ? 18 : 0);
     return `<g class="result-row"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${t.panel}"/>
       <rect x="${x}" y="${y}" width="5" height="${h}" fill="${safeColor(row.teamColor)}"/>
-      ${row.imageDataUrl ? image(row.imageDataUrl, x + 312, y + 5, 112, 126) : text(x + 368, y + 85, initials(row.name), 34, 102, t.muted, 900, "middle")}
+      ${row.imageDataUrl ? driverImage(row.imageDataUrl, row.imageKind, x + 312, y + 5, 112, 126) : text(x + 368, y + 85, initials(row.name), 34, 102, t.muted, 900, "middle")}
       ${text(x + 20, y + 40, String(row.position).padStart(2, "0"), 34, 70, t.pink, 900)}
       ${image(row.teamLogoDataUrl, x + 243, y + 12, 44, 30)}
       ${text(x + 20, y + 78, row.name, 24, 276, t.white, 900)}

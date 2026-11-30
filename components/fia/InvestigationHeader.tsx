@@ -11,7 +11,7 @@ export default function InvestigationHeader({
   ticket,
 }: InvestigationHeaderProps) {
   return (
-    <header className="relative isolate overflow-hidden rounded-[1.5rem] border border-violet-500/25 bg-[#111421] p-5 shadow-2xl shadow-violet-950/15 sm:p-8">
+    <header className="relative isolate overflow-hidden rounded-[var(--radius-card)] border border-violet-500/25 bg-[#111421] p-5 shadow-2xl shadow-violet-950/15 sm:p-8">
       <div
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_85%_10%,rgba(139,92,246,0.22),transparent_28%),linear-gradient(115deg,transparent_0_68%,rgba(255,255,255,0.025)_68%_69%,transparent_69%_100%)]"

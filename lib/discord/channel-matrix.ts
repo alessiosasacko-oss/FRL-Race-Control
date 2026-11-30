@@ -2,14 +2,28 @@ import { DiscordChannelPurpose } from "@/domain";
 
 export const resultChannelPurposes = [
   DiscordChannelPurpose.QualifyingResults,
-  DiscordChannelPurpose.RaceResults,
   DiscordChannelPurpose.SprintResults,
+  DiscordChannelPurpose.RaceResults,
 ] as const;
 
 export const standingsChannelPurposes = [
   DiscordChannelPurpose.DriverStandings,
   DiscordChannelPurpose.TeamStandings,
 ] as const;
+
+const exactLeaguePurposes = new Set<DiscordChannelPurpose>([
+  ...resultChannelPurposes,
+  ...standingsChannelPurposes,
+]);
+
+export function requiresExactLeagueChannel(purpose: DiscordChannelPurpose): boolean {
+  return exactLeaguePurposes.has(purpose);
+}
+
+export type DiscordChannelTestKind =
+  | "RESULT"
+  | "DRIVER_STANDINGS"
+  | "TEAM_STANDINGS";
 
 export type DiscordChannelOption = {
   id: string;
@@ -54,6 +68,7 @@ export type LeagueChannelMatrixRow = {
   standingsInconsistent: boolean;
   resultPurposeCount: number;
   standingsPurposeCount: number;
+  configuredPurposes: DiscordChannelPurpose[];
   suggestedResultChannelId: string | null;
   suggestedStandingsChannelId: string | null;
 };
@@ -134,6 +149,13 @@ export function buildLeagueChannelMatrixRows(
       standingsInconsistent: standings.inconsistent,
       resultPurposeCount: result.purposeCount,
       standingsPurposeCount: standings.purposeCount,
+      configuredPurposes: mappings
+        .filter((mapping) =>
+          mapping.enabled &&
+          mapping.leagueId === league.id &&
+          exactLeaguePurposes.has(mapping.purpose),
+        )
+        .map((mapping) => mapping.purpose),
       suggestedResultChannelId: result.channelId || result.inconsistent
         ? null
         : suggestLeagueChannel(channels, league.code, "RESULT"),

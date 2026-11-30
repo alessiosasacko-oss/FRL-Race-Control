@@ -80,18 +80,17 @@ export default function MobileNavigation({
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.66rem] font-semibold transition ${
-                  active ? "text-[var(--color-primary)]" : "text-[var(--color-text-muted)]"
+              className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.64rem] font-bold uppercase tracking-[0.04em] transition ${
+                  active ? "text-white" : "text-[var(--color-text-muted)]"
               }`}
             >
-              <span
-                className={`flex h-7 min-w-10 items-center justify-center rounded-full ${
-                  active ? "bg-[color-mix(in_srgb,var(--color-primary)_18%,transparent)]" : ""
-                }`}
-              >
-                <Icon size={19} />
+              {active ? (
+                <span aria-hidden="true" className="absolute inset-x-3 top-0 h-[3px] bg-[var(--color-primary)]" />
+              ) : null}
+              <span className="flex h-7 min-w-10 items-center justify-center">
+                <Icon size={19} className={active ? "text-[var(--color-primary)]" : undefined} />
               </span>
-              {item.name}
+              <span className="max-w-full truncate">{item.name}</span>
             </Link>
           );
         })}
@@ -100,9 +99,9 @@ export default function MobileNavigation({
           onClick={() => setOpen(true)}
           aria-expanded={open}
           aria-controls="mobile-navigation-drawer"
-          className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.66rem] font-semibold text-slate-500"
+          className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.64rem] font-bold uppercase tracking-[0.04em] text-[var(--color-text-muted)]"
         >
-          <span className="flex h-7 min-w-10 items-center justify-center rounded-full">
+          <span className="flex h-7 min-w-10 items-center justify-center">
             <Menu size={20} />
           </span>
           Mehr
@@ -122,7 +121,7 @@ export default function MobileNavigation({
             role="dialog"
             aria-modal="true"
             aria-label="Alle Bereiche"
-            className="app-sidebar absolute inset-x-0 bottom-0 flex max-h-[min(88dvh,48rem)] flex-col rounded-t-3xl border-t shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(90vw,23rem)] sm:rounded-none sm:border-l sm:border-t-0"
+            className="app-sidebar absolute inset-x-0 bottom-0 flex max-h-[min(88dvh,48rem)] flex-col rounded-t-2xl border-t shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[min(90vw,23rem)] sm:rounded-none sm:border-l sm:border-t-0"
           >
             <header className="flex items-center justify-between border-b border-slate-800 p-5">
               <div className="flex items-center gap-3">
@@ -131,18 +130,18 @@ export default function MobileNavigation({
                   alt=""
                   width={40}
                   height={40}
-                  className="rounded-xl"
+                  className="rounded-md"
                 />
                 <div>
-                  <p className="font-bold text-white">FRL Race Control</p>
-                  <p className="text-xs text-slate-500">Alle Bereiche</p>
+                  <p className="font-black uppercase tracking-[0.04em] text-white">FRL Race Control</p>
+                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-slate-500">Alle Bereiche</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Navigation schließen"
-                className="flex size-11 items-center justify-center rounded-xl border border-slate-700 text-slate-300"
+                className="flex size-11 items-center justify-center rounded-md border border-slate-700 text-slate-300"
               >
                 <X size={20} />
               </button>
@@ -151,20 +150,20 @@ export default function MobileNavigation({
             <div className="flex-1 space-y-6 overflow-y-auto p-4">
               <NavigationGroup
                 pathname={pathname}
-                label="Fahrer"
+                label="Rennbetrieb"
                 items={driverNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
                 onNavigate={() => setOpen(false)}
               />
               <NavigationGroup
                 pathname={pathname}
-                label="Liga"
+                label="Paddock"
                 items={leagueNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
                 onNavigate={() => setOpen(false)}
               />
               {canManageAdministration ? (
                 <NavigationGroup
                   pathname={pathname}
-                  label="Administration"
+                  label="Race Control"
                   items={administrationNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
                   compact
                   onNavigate={() => setOpen(false)}
@@ -176,7 +175,7 @@ export default function MobileNavigation({
               <Link
                 href="/profile"
                 onClick={() => setOpen(false)}
-                className="flex min-h-14 items-center gap-3 rounded-xl bg-slate-900/70 p-3"
+                className="flex min-h-14 items-center gap-3 rounded-md bg-white/[0.04] p-3"
               >
                 {user.avatarUrl ? (
                   <Image
@@ -184,10 +183,10 @@ export default function MobileNavigation({
                     alt=""
                     width={40}
                     height={40}
-                    className="size-10 rounded-xl object-cover"
+                    className="size-10 rounded-md object-cover"
                   />
                 ) : (
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-blue-600">
+                  <span className="flex size-10 items-center justify-center rounded-md bg-[var(--color-primary)] text-white">
                     <UserRound size={19} />
                   </span>
                 )}
@@ -224,7 +223,7 @@ function NavigationGroup({
 }) {
   return (
     <section>
-      <p className="mb-2 px-3 text-[0.65rem] font-bold uppercase tracking-[0.18em] text-slate-600">
+      <p className="mb-2 px-3 text-[0.6rem] font-bold uppercase tracking-[0.2em] text-slate-500">
         {label}
       </p>
       <div className="space-y-1">

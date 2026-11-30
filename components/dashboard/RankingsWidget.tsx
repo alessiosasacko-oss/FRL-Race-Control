@@ -24,9 +24,9 @@ export default function RankingsWidget({
             {championship.topDrivers.map((driver) => (
               <div
                 key={`${driver.position}-${driver.name}`}
-                className="flex items-center gap-3 rounded-xl bg-slate-950/35 px-4 py-3"
+                className="flex items-center gap-3 rounded-md bg-white/[0.03] px-4 py-3"
               >
-                <span className="w-7 font-mono font-bold text-blue-400">
+                <span className="w-7 font-mono font-black text-white">
                   {driver.position}
                 </span>
                 <CountryFlag countryCode={null} fallbackFlag={driver.flag} size="sm" />
@@ -53,9 +53,9 @@ export default function RankingsWidget({
             {championship.topTeams.map((team) => (
               <div
                 key={`${team.position}-${team.name}`}
-                className="flex items-center gap-3 rounded-xl bg-slate-950/35 px-4 py-3"
+                className="flex items-center gap-3 rounded-md bg-white/[0.03] px-4 py-3"
               >
-                <span className="w-7 font-mono font-bold text-blue-400">
+                <span className="w-7 font-mono font-black text-white">
                   {team.position}
                 </span>
                 <span

@@ -6,6 +6,7 @@ import {
   buildLeagueChannelMatrixRows,
   groupSelectableChannels,
   resultChannelPurposes,
+  requiresExactLeagueChannel,
   searchDiscordChannels,
   standingsChannelPurposes,
   suggestLeagueChannel,
@@ -21,8 +22,11 @@ const channels: DiscordChannelOption[] = [
 ];
 
 test("result and standings selections expand to exactly five purposes", () => {
-  assert.deepEqual(resultChannelPurposes, [DiscordChannelPurpose.QualifyingResults, DiscordChannelPurpose.RaceResults, DiscordChannelPurpose.SprintResults]);
+  assert.deepEqual(resultChannelPurposes, [DiscordChannelPurpose.QualifyingResults, DiscordChannelPurpose.SprintResults, DiscordChannelPurpose.RaceResults]);
   assert.deepEqual(standingsChannelPurposes, [DiscordChannelPurpose.DriverStandings, DiscordChannelPurpose.TeamStandings]);
+  assert.equal(requiresExactLeagueChannel(DiscordChannelPurpose.TeamStandings), true);
+  assert.equal(requiresExactLeagueChannel(DiscordChannelPurpose.DriverStandings), true);
+  assert.equal(requiresExactLeagueChannel(DiscordChannelPurpose.AdminAnnouncement), false);
 });
 
 test("only visible text and announcement channels are grouped as targets", () => {
@@ -69,7 +73,9 @@ test("automatic suggestions are returned separately and never stored", () => {
 
 test("all six FRL leagues remain visible", () => {
   const leagues = Array.from({ length: 6 }, (_, index) => ({ id: index + 1, code: `F${index + 1}`, name: `Liga F${index + 1}` }));
-  assert.equal(buildLeagueChannelMatrixRows(leagues, [], channels).length, 6);
+  const rows = buildLeagueChannelMatrixRows(leagues, [], channels);
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows.map((row) => row.leagueCode), ["F1", "F2", "F3", "F4", "F5", "F6"]);
 });
 
 test("channel loading and matrix writes remain server-side and permission protected", () => {
@@ -91,9 +97,40 @@ test("test messages are isolated from official results and the matrix is mobile-
   const service = readFileSync("lib/discord/channel-test.ts", "utf8");
   const client = readFileSync("components/automation/DiscordChannelMatrix.tsx", "utf8");
   assert.match(service, /TEST ERFOLGREICH/);
+  assert.match(service, /Fahrer-WM-Channel/);
+  assert.match(service, /TCWM-Channel/);
+  assert.match(service, /heading: "TCWM"/);
   assert.doesNotMatch(service, /createNotifications|resultGraphic|recalculateChampionship/);
+  assert.match(client, /Fahrer-WM & TCWM Channel/);
+  assert.match(client, /Qualifying · Sprint · Rennen/);
+  assert.match(client, /Fahrer-WM testen/);
+  assert.match(client, /TCWM testen/);
+  assert.match(client, /TCWM-Zuordnung fehlt/);
   assert.match(client, /lg:hidden/);
   assert.match(client, /hidden lg:block/);
   assert.match(client, /min-h-11/);
   assert.match(client, /beforeunload/);
+});
+
+test("driver and TCWM tests share the standings selection without mutating championship data", () => {
+  const client = readFileSync("components/automation/DiscordChannelMatrix.tsx", "utf8");
+  const service = readFileSync("lib/discord/channel-test.ts", "utf8");
+  assert.match(client, /kind === "RESULT" \? selection\?\.resultChannelId : selection\?\.standingsChannelId/);
+  assert.match(client, /"DRIVER_STANDINGS"/);
+  assert.match(client, /"TEAM_STANDINGS"/);
+  assert.doesNotMatch(service, /championship|standing\.update|teamStanding|driverStanding/i);
+});
+
+test("race publication orders race, driver-WM and TCWM graphics and keeps sprint league-scoped", () => {
+  const graphics = readFileSync("lib/graphics/result-graphic-service.ts", "utf8");
+  const resultActions = readFileSync("lib/championship/result-actions.ts", "utf8");
+  const policy = readFileSync("lib/discord/result-graphic-policy.ts", "utf8");
+  const outbox = readFileSync("lib/discord/outbox.ts", "utf8");
+  assert.match(graphics, /ResultGraphicType\.RaceClassification,[\s\S]*ResultGraphicType\.DriverChampionship,[\s\S]*ResultGraphicType\.ConstructorChampionship/);
+  assert.match(graphics, /for \(const id of graphicIds\)/);
+  assert.match(resultActions, /allowDiscord: parsed\.data\.session === ResultSession\.Sprint/);
+  assert.match(policy, /return \[`LEAGUE:\$\{leagueId\}`\]/);
+  assert.doesNotMatch(policy, /"GLOBAL"/);
+  assert.match(outbox, /requiresExactLeagueChannel/);
+  assert.match(outbox, /TCWM konnte nicht an Discord gesendet werden/);
 });

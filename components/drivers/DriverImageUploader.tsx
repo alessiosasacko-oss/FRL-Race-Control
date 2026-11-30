@@ -5,12 +5,14 @@ import Image from "next/image";
 import { ImagePlus, Trash2, UploadCloud } from "lucide-react";
 import DriverAvatar from "./DriverAvatar";
 import { dispatchAppDataChanged } from "@/lib/live/data-events";
-import { DRIVER_IMAGE_MAX_BYTES } from "@/lib/storage/driver-image";
+import { DRIVER_IMAGE_MAX_BYTES, DRIVER_RENDER_MAX_BYTES } from "@/lib/storage/driver-image";
 
 type UploadState = { tone: "idle" | "success" | "error"; message: string };
 
 export default function DriverImageUploader({ driverId, driverName, initialImageUrl, purpose = "profile" }: { driverId: number; driverName: string; initialImageUrl: string | null; purpose?: "profile" | "result" }) {
   const endpoint = `/api/drivers/${driverId}/image${purpose === "result" ? "?purpose=result" : ""}`;
+  const maxBytes = purpose === "result" ? DRIVER_RENDER_MAX_BYTES : DRIVER_IMAGE_MAX_BYTES;
+  const maxMegabytes = maxBytes / (1024 * 1024);
   const headingId = `driver-image-${driverId}-${purpose}`;
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -23,9 +25,9 @@ export default function DriverImageUploader({ driverId, driverName, initialImage
     setState({ tone: "idle", message: "" });
     setProgress(0);
     if (!next) return setFile(null);
-    if (next.size > DRIVER_IMAGE_MAX_BYTES) {
+    if (next.size > maxBytes) {
       setFile(null);
-      return setState({ tone: "error", message: "Die Datei ist zu groß. Maximal 3 MB." });
+      return setState({ tone: "error", message: `Die Datei ist zu groß. Maximal ${maxMegabytes} MB.` });
     }
     if (!new Set(["image/png", "image/webp", "image/jpeg"]).has(next.type.toLowerCase())) {
       setFile(null);
@@ -79,7 +81,7 @@ export default function DriverImageUploader({ driverId, driverName, initialImage
     <section className="min-w-0 rounded-2xl border border-slate-800 bg-slate-950/35 p-4 sm:p-5" aria-labelledby={headingId}>
       <div className={`flex min-w-0 gap-4 ${purpose === "result" ? "flex-col sm:flex-row sm:items-center" : "items-center"}`}>
         {purpose === "result" && imageUrl ? <Image src={imageUrl} alt={`Grafikbild von ${driverName}`} width={120} height={160} unoptimized className="h-32 w-24 shrink-0 rounded-lg bg-slate-900 object-contain" /> : <DriverAvatar imageUrl={imageUrl} name={driverName} size="lg" priority />}
-        <div className="min-w-0"><h3 id={headingId} className="font-black text-white">{purpose === "result" ? "Persönliches Grafikbild · Fallback" : "Fahrerbild"}</h3><p className="mt-1 text-xs leading-5 text-slate-400">Optional · PNG, WebP oder JPEG · maximal 3 MB · Metadaten werden entfernt</p>{purpose === "result" ? <p className="mt-2 text-sm leading-6 text-slate-300">Wird verwendet, wenn kein passendes Team-Slot-Renderbild verfügbar ist. Die primären Fahrer-Renderbilder werden zentral in der Teamverwaltung gepflegt. Transparenz und vollständiger Bildausschnitt bleiben erhalten. Ohne Grafikbild wird das Profilbild verwendet.</p> : null}</div>
+        <div className="min-w-0"><h3 id={headingId} className="font-black text-white">{purpose === "result" ? "Persönliches Grafikbild · Fallback" : "Fahrerbild"}</h3><p className="mt-1 text-xs leading-5 text-slate-400">Optional · PNG, WebP oder JPEG · maximal {maxMegabytes} MB · Metadaten werden entfernt</p>{purpose === "result" ? <p className="mt-2 text-sm leading-6 text-slate-300">Wird verwendet, wenn kein passendes Team-Slot-Renderbild verfügbar ist. Die primären Fahrer-Renderbilder werden zentral in der Teamverwaltung gepflegt. Transparenz und vollständiger Bildausschnitt bleiben erhalten. Ohne Grafikbild wird das Profilbild verwendet.</p> : null}</div>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <label className="master-label min-w-0">Bild auswählen<input ref={input} type="file" accept="image/png,image/webp,image/jpeg,.png,.webp,.jpg,.jpeg" onChange={(event) => choose(event.target.files?.item(0) ?? null)} disabled={busy} className="form-control mt-2 min-h-12 min-w-0 max-w-full file:mr-3 file:rounded-lg file:border-0 file:bg-blue-500/15 file:px-3 file:py-2 file:text-blue-100" /></label>

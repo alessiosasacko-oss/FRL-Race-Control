@@ -161,7 +161,7 @@ export default function DesignBrandingEditor({ data }: { data: AdminData }) {
   }
 
   function resetToken(mode: "darkTokens" | "lightTokens", key: keyof ThemeTokens) {
-    const preset = config.preset === "CUSTOM" ? "FRL_RACING_BLUE" : config.preset;
+    const preset = config.preset === "CUSTOM" ? "RACING_RED" : config.preset;
     setToken(mode, key, themePresets[preset][mode][key]);
   }
 
@@ -539,7 +539,7 @@ function PreviewViewportToggle({ value, onChange }: { value: "DESKTOP" | "TABLET
 function DesignPreview({ config, mode, style, viewport }: { config: DesignThemeConfig; mode: "DARK" | "LIGHT"; style: React.CSSProperties; viewport: "DESKTOP" | "TABLET" | "MOBILE" }) {
   const viewportClass = viewport === "MOBILE" ? "max-w-[23rem]" : viewport === "TABLET" ? "max-w-[30rem]" : "max-w-full";
   return (
-    <section className={`relative isolate mx-auto w-full ${viewportClass} overflow-hidden rounded-[1.5rem] border border-slate-700 shadow-2xl`} data-preview-viewport={viewport.toLowerCase()} style={{ ...style, background: mode === "DARK" ? config.darkTokens.background : config.lightTokens.background, color: mode === "DARK" ? config.darkTokens.text : config.lightTokens.text }}>
+    <section className={`relative isolate mx-auto w-full ${viewportClass} overflow-hidden rounded-[var(--radius-card)] border border-slate-700 shadow-2xl`} data-preview-viewport={viewport.toLowerCase()} style={{ ...style, background: mode === "DARK" ? config.darkTokens.background : config.lightTokens.background, color: mode === "DARK" ? config.darkTokens.text : config.lightTokens.text }}>
       <AppBackground settings={config.backgroundSettings} mode={mode} preview />
       <div className="relative z-10">
       <header className="flex items-center justify-between border-b p-4" style={{ borderColor: "var(--color-border)", background: "var(--color-header)" }}>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import { Download, EyeOff, Flag, Medal, Timer, Trophy } from "lucide-react";
 import { notFound } from "next/navigation";
 import AppLayout from "@/components/layout/AppLayout";
@@ -12,6 +13,10 @@ import TeamLogo from "@/components/teams/TeamLogo";
 import { ResultGraphicType, resultGraphicTypeLabels, resultSessionLabels, resultStatusLabels } from "@/domain";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
+import {
+  leagueAccentColor,
+  leagueShortLabel,
+} from "@/lib/championship/league-colors";
 import { getRaceResults } from "@/lib/championship/queries";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { entityIdSchema } from "@/lib/master-data/schemas";
@@ -60,23 +65,49 @@ export default async function ResultPage({
     select: { id: true, type: true, publicUrl: true, version: true },
   });
   const graphics = [...new Map(graphicRows.map((graphic) => [graphic.type, graphic])).values()];
+  const publishedLeagues = await getPrismaClient().raceResultSession.findMany({
+    where: { raceId: data.race.id, publicationStatus: "PUBLISHED" },
+    distinct: ["leagueId"],
+    orderBy: { leagueId: "asc" },
+    select: { league: { select: { id: true, code: true, name: true, color: true } } },
+  });
+  const leagueChips = publishedLeagues
+    .map(({ league }) => league)
+    .sort((left, right) => left.code.localeCompare(right.code, "de-DE", { numeric: true }));
 
   return (
     <AppLayout>
       <div className="page-stack page-accent-results">
         <PageHeader
           title={data.race.name}
-          subtitle={`${data.race.season.league.code} · ${data.race.season.name} · Runde ${data.race.round}`}
+          subtitle={`${data.race.season.league.name} · ${data.race.season.name} · Runde ${data.race.round}`}
           eyebrow="Official classification"
-          backHref="/calendar"
-          backLabel="Zurück zum Kalender"
+          backHref="/results"
+          backLabel="Alle Ergebnisse"
           icon={Flag}
         />
 
-        <section className="race-hero relative isolate overflow-hidden rounded-[1.5rem] border p-6 sm:p-8">
+        {leagueChips.length > 1 ? (
+          <nav aria-label="Liga wählen" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            {leagueChips.map((league, index) => (
+              <Link
+                key={league.id}
+                href={`/results/${data.race.id}?leagueId=${league.id}`}
+                aria-current={league.id === data.race.season.league.id ? "page" : undefined}
+                title={league.name}
+                className="league-chip"
+                style={{ "--chip-color": leagueAccentColor(league, index) } as CSSProperties & Record<`--${string}`, string>}
+              >
+                {leagueShortLabel(league.code)}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+
+        <section className="race-hero relative isolate overflow-hidden rounded-[var(--radius-card)] border p-6 sm:p-8">
           <div
             aria-hidden="true"
-            className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_85%_0%,rgba(37,99,235,0.28),transparent_32%)]"
+            className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_85%_0%,color-mix(in_srgb,var(--color-primary)_28%,transparent),transparent_32%)]"
           />
           <p className="flex items-center gap-2 text-lg font-semibold text-white">
             {data.race.revealMystery && data.race.countryCode !== "–" ? <CountryFlag countryCode={data.race.countryCode} size="sm" /> : null}
@@ -96,7 +127,7 @@ export default async function ResultPage({
             <SectionHeader title="Offizielle FRL-Grafiken" eyebrow="Downloads" icon={Trophy} description="Aktuellste veröffentlichte Versionen dieses Rennwochenendes" />
             <div className="grid min-w-0 gap-4 xl:grid-cols-2">
               {graphics.map((graphic) => (
-                <article key={graphic.id} className="min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/45">
+                <article key={graphic.id} className="surface-panel min-w-0 overflow-hidden">
                   <Image src={graphic.publicUrl!} alt={`${resultGraphicTypeLabels[graphic.type as ResultGraphicType]} für ${data.race.name}`} width={1920} height={1080} className="h-auto w-full object-contain" />
                   <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0"><p className="truncate font-bold text-white">{resultGraphicTypeLabels[graphic.type as ResultGraphicType]}</p><p className="text-xs text-slate-500">Version {graphic.version}</p></div>
@@ -118,7 +149,7 @@ export default async function ResultPage({
             />
 
             {session.results.length >= 3 ? (
-              <div className="mb-5 grid gap-3 md:grid-cols-3">
+              <div className="mb-5 grid gap-3 md:grid-cols-3 md:items-stretch">
                 {session.results.slice(0, 3).map((result, index) => (
                   <PodiumResult key={result.id} result={result} index={index} />
                 ))}
@@ -201,37 +232,39 @@ function PodiumResult({
   result: SessionResult;
   index: number;
 }) {
-  const classes = [
-    "border-amber-400/40 bg-amber-400/10 md:-translate-y-2",
-    "border-slate-400/30 bg-slate-400/5",
-    "border-orange-500/30 bg-orange-500/5",
-  ][index];
+  const teamColor = /^#[0-9a-f]{6}$/i.test(result.representedTeam.color ?? "")
+    ? result.representedTeam.color!
+    : "#55555F";
 
   return (
     <Link
       href={`/drivers/${result.driver.id}`}
-      className={`relative overflow-hidden rounded-2xl border p-5 transition hover:-translate-y-1 ${classes}`}
+      className={`surface-panel relative flex items-center gap-4 overflow-hidden p-4 transition hover:border-slate-500 md:flex-col md:items-start md:p-5 ${index === 0 ? "md:order-2" : index === 1 ? "md:order-1" : "md:order-3"}`}
     >
-      <span className="absolute right-2 top-[-0.5rem] font-mono text-8xl font-black text-white/[0.04]">
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: teamColor }} />
+      <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-6 text-[7.5rem] font-black italic leading-none text-white/[0.04]">
         {index + 1}
       </span>
-      {index === 0 ? (
-        <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-amber-300"><Trophy size={22} /> Race Winner</div>
-      ) : (
-        <Medal
-          className={index === 1 ? "text-slate-300" : "text-orange-300"}
-          size={22}
-        />
-      )}
-      <div className="mt-3 flex h-32 items-center justify-center overflow-hidden">
+      <div className="flex items-center gap-2">
+        <span className="pos-badge" data-pos={index + 1}>{index + 1}</span>
+        {index === 0 ? (
+          <span className="hidden items-center gap-1.5 text-[0.65rem] font-black uppercase tracking-[0.16em] text-amber-300 md:flex"><Trophy size={15} /> Winner</span>
+        ) : (
+          <Medal className={`hidden md:block ${index === 1 ? "text-slate-300" : "text-orange-300"}`} size={18} />
+        )}
+      </div>
+      <div className="flex shrink-0 items-end justify-center overflow-hidden md:h-24">
         <DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="lg" />
       </div>
-      <p className="mt-4 flex items-center gap-2 text-lg font-bold text-white"><CountryFlag countryCode={null} fallbackFlag={result.driver.flag} size="sm" />{result.driver.name}</p>
-      <p className="mt-1 text-sm text-slate-400">
-        <span className="inline-flex items-center gap-2"><TeamLogo logoUrl={result.representedTeam.logoUrl} teamName={result.representedTeam.name} shortName={result.representedTeam.shortName} primaryColor={result.representedTeam.color} size="xs" />{result.representedTeam.name}</span>
-      </p>
-      <p className="mt-4 text-2xl font-black text-white">
-        {formatPoints(result.racePoints + result.bonusPoints)} Pkt.
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 truncate text-lg font-black uppercase leading-tight text-white"><CountryFlag countryCode={null} fallbackFlag={result.driver.flag} size="sm" /><span className="truncate">{result.driver.name}</span></p>
+        <p className="mt-1 truncate text-sm text-slate-400">
+          <span className="inline-flex items-center gap-2"><TeamLogo logoUrl={result.representedTeam.logoUrl} teamName={result.representedTeam.name} shortName={result.representedTeam.shortName} primaryColor={result.representedTeam.color} size="xs" />{result.representedTeam.name}</span>
+        </p>
+      </div>
+      <p className="points-pill shrink-0 md:mt-auto md:text-2xl">
+        {formatPoints(result.racePoints + result.bonusPoints)}
+        <small>Pkt.</small>
       </p>
     </Link>
   );
@@ -240,13 +273,15 @@ function PodiumResult({
 function ResultRow({ result }: { result: SessionResult }) {
   return (
     <tr>
-      <td className="font-mono text-xl font-black text-white">
-        {result.finalPosition ?? result.position ?? "–"}
+      <td>
+        <span className="pos-badge" data-pos={result.finalPosition ?? result.position ?? undefined}>
+          {result.finalPosition ?? result.position ?? "–"}
+        </span>
       </td>
       <td>
         <Link
           href={`/drivers/${result.driver.id}`}
-          className="font-semibold text-white hover:text-blue-300"
+          className="font-bold uppercase text-white hover:text-blue-300"
         >
           <span className="inline-flex items-center gap-2"><DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="sm" /><CountryFlag countryCode={null} fallbackFlag={result.driver.flag} size="sm" />#{result.driver.number} {result.driver.name}</span>
         </Link>
@@ -258,7 +293,7 @@ function ResultRow({ result }: { result: SessionResult }) {
       </td>
       <td className="text-slate-300"><span className="inline-flex items-center gap-2"><TeamLogo logoUrl={result.representedTeam.logoUrl} teamName={result.representedTeam.name} shortName={result.representedTeam.shortName} primaryColor={result.representedTeam.color} size="xs" />{result.representedTeam.name}</span></td>
       <td className="text-slate-300">{resultStatusLabels[result.status]}</td>
-      <td className="text-right font-bold text-blue-200">
+      <td className="text-right text-base font-black tabular-nums text-white">
         {formatPoints(result.racePoints + result.bonusPoints)}
       </td>
       <td className="text-right font-mono text-slate-400">
@@ -281,16 +316,16 @@ function ResultRow({ result }: { result: SessionResult }) {
 
 function MobileResult({ result }: { result: SessionResult }) {
   return (
-    <article className="surface-panel rounded-2xl p-4">
-      <div className="grid grid-cols-[2.5rem_2.75rem_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
-        <span className="font-mono text-2xl font-black text-white">
+    <article className="surface-panel p-3.5">
+      <div className="grid grid-cols-[2.75rem_2.75rem_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
+        <span className="pos-badge" data-pos={result.finalPosition ?? result.position ?? undefined}>
           {result.finalPosition ?? result.position ?? "–"}
         </span>
         <DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="sm" />
         <div className="min-w-0">
           <Link
             href={`/drivers/${result.driver.id}`}
-            className="block truncate font-semibold text-white"
+            className="block truncate font-bold uppercase text-white"
           >
             <span className="inline-flex items-center gap-2"><CountryFlag countryCode={null} fallbackFlag={result.driver.flag} size="sm" />{result.driver.name}</span>
           </Link>
@@ -298,7 +333,7 @@ function MobileResult({ result }: { result: SessionResult }) {
             <span className="inline-flex items-center gap-2"><TeamLogo logoUrl={result.representedTeam.logoUrl} teamName={result.representedTeam.name} shortName={result.representedTeam.shortName} primaryColor={result.representedTeam.color} size="xs" />{result.representedTeam.name}</span> · {resultStatusLabels[result.status]}
           </p>
         </div>
-        <strong className="text-right text-blue-200">
+        <strong className="text-right text-lg font-black tabular-nums text-white">
           {formatPoints(result.racePoints + result.bonusPoints)}
           <span className="block text-[0.62rem] font-medium text-slate-500">
             Punkte
@@ -306,7 +341,7 @@ function MobileResult({ result }: { result: SessionResult }) {
         </strong>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
-        <span className="font-mono text-sm text-cyan-200">
+        <span className="font-mono text-sm text-slate-300">
           {result.lapsBehind > 0
             ? `+${result.lapsBehind} R.`
             : duration(result.gapToWinnerMs)}

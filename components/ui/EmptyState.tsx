@@ -14,11 +14,11 @@ export default function EmptyState({
   return (
     <section className="empty-state rounded-[var(--radius-card)] border border-dashed px-5 py-12 text-center">
       {icon ? (
-        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl border border-slate-700 bg-slate-900 text-slate-400">
+        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--page-accent,var(--color-primary))_14%,transparent)] text-[var(--page-accent,var(--color-primary))]">
           {icon}
         </div>
       ) : null}
-      <h2 className="text-xl font-semibold text-white">{title}</h2>
+      <h2 className="text-lg font-black uppercase tracking-[0.04em] text-white">{title}</h2>
       <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-400">
         {description}
       </p>

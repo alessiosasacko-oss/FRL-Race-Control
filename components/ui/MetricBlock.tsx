@@ -30,19 +30,19 @@ export default function MetricBlock({
 }: MetricBlockProps) {
   return (
     <div
-      className={`metric-block rounded-2xl border p-4 ${toneClasses[tone]} ${className}`}
+      className={`metric-block rounded-[var(--radius-card)] border py-4 pl-5 pr-4 ${toneClasses[tone]} ${className}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-slate-400">
+        <p className="text-[0.64rem] font-bold uppercase tracking-[0.18em] text-slate-400">
           {label}
         </p>
-        {Icon ? <Icon aria-hidden="true" size={17} /> : null}
+        {Icon ? <Icon aria-hidden="true" size={16} /> : null}
       </div>
-      <div className="mt-2 text-2xl font-bold tracking-tight text-white">
+      <div className="mt-1.5 text-2xl font-black tabular-nums tracking-tight text-white">
         {value}
       </div>
       {detail ? (
-        <div className="mt-1.5 text-xs leading-5 text-slate-400">{detail}</div>
+        <div className="mt-1 text-xs leading-5 text-slate-400">{detail}</div>
       ) : null}
     </div>
   );

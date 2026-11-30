@@ -16,12 +16,19 @@ export default function SectionHeader({
   action,
 }: SectionHeaderProps) {
   return (
-    <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow ? <p className="eyebrow mb-1.5">{eyebrow}</p> : null}
         <div className="flex items-center gap-2.5">
-          {Icon ? <Icon className="text-blue-400" size={20} /> : null}
-          <h2 className="text-xl font-black tracking-[-0.02em] text-white sm:text-2xl">
+          {Icon ? (
+            <Icon className="text-[var(--page-accent,var(--color-primary))]" size={19} />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="h-5 w-1.5 shrink-0 -skew-x-12 bg-[var(--page-accent,var(--color-primary))]"
+            />
+          )}
+          <h2 className="text-lg font-black uppercase tracking-[0.02em] text-white sm:text-xl">
             {title}
           </h2>
         </div>

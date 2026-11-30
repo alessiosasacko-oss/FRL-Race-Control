@@ -10,6 +10,7 @@ import {
 
 type Props = {
   label: string;
+  description?: string;
   channels: readonly DiscordChannelOption[];
   value: string | null;
   onChange: (channelId: string | null) => void;
@@ -19,6 +20,7 @@ type Props = {
 
 export default function DiscordChannelSelect({
   label,
+  description,
   channels,
   value,
   onChange,
@@ -41,6 +43,7 @@ export default function DiscordChannelSelect({
       <label htmlFor={`${id}-select`} className="block text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
         {label}
       </label>
+      {description ? <p className="text-xs leading-5 text-slate-500">{description}</p> : null}
       <div className="relative">
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
         <input
@@ -59,7 +62,7 @@ export default function DiscordChannelSelect({
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value || null)}
         disabled={disabled}
-        className="form-control min-h-11 w-full bg-[#0b111a] text-white [&>optgroup]:bg-[#0b111a] [&>option]:bg-[#0b111a]"
+        className="form-control min-h-11 w-full bg-[var(--color-background-elevated)] text-white [&>optgroup]:bg-[var(--color-background-elevated)] [&>option]:bg-[var(--color-background-elevated)]"
       >
         <option value="">Nicht zugeordnet</option>
         {storedMissing ? <option value={value!}>Gelöschter oder nicht sichtbarer Channel · {value}</option> : null}

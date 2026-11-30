@@ -13,17 +13,18 @@ export default function DriverHero({ data }: { data: DashboardData }) {
 
   return (
     <section
-      className="relative isolate min-h-[22rem] overflow-hidden rounded-[1.75rem] border border-blue-400/20 bg-slate-950 p-5 shadow-[var(--shadow-card)] sm:p-8 lg:min-h-[25rem] lg:p-10"
-      style={{ backgroundImage: `radial-gradient(circle at 86% 20%, ${teamColor}55, transparent 32%), linear-gradient(120deg, #07101f 0%, #0c1830 58%, ${teamColor}28 100%)` }}
+      className="relative isolate min-h-[22rem] overflow-hidden rounded-[var(--radius-card)] border border-slate-800 bg-[var(--color-card)] p-5 shadow-[var(--shadow-card)] sm:p-8 lg:min-h-[25rem] lg:p-10"
+      style={{ backgroundImage: `radial-gradient(circle at 86% 20%, ${teamColor}55, transparent 32%), linear-gradient(120deg, #0d0d11 0%, #15151b 58%, ${teamColor}2e 100%)` }}
     >
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(115deg,transparent_0_70%,rgba(255,255,255,0.035)_70%_71%,transparent_71%_100%)]" />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[repeating-linear-gradient(115deg,transparent_0_26px,rgba(255,255,255,0.022)_26px_28px)]" />
+      <div aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: teamColor }} />
       <div className="relative z-10 max-w-full pb-52 sm:pb-56 lg:max-w-[58%] lg:pb-0">
         <p className="eyebrow">Persönliche Rennzentrale</p>
-        <h1 className="mt-3 text-3xl font-black tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl">Willkommen, {firstName}</h1>
+        <h1 className="mt-3 text-3xl font-black uppercase leading-[0.95] tracking-[-0.01em] text-white sm:text-4xl lg:text-5xl">Willkommen, {firstName}</h1>
         {driver ? (
           <>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-300">
-              <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5">#{driver.number}</span>
+              <span className="rounded-sm bg-[var(--color-primary)] px-2.5 py-1 font-black text-white">#{driver.number}</span>
               <CountryFlag countryCode={null} fallbackFlag={driver.flag} size="sm" />
               <span>{driver.league?.code ?? "Ohne aktuelle Liga"}</span>
               <span aria-hidden="true">·</span>
@@ -41,7 +42,7 @@ export default function DriverHero({ data }: { data: DashboardData }) {
           <HeroMetric label="Rückstand" value={standing ? (standing.gapToLeader === 0 ? "WM-FÜHRENDER" : `${standing.gapToLeader} Pkt.`) : "Keine Wertung"} />
         </div>
         {standing ? <p className="mt-3 text-xs font-semibold text-slate-400">{standing.wins} Siege · {standing.podiums} Podien</p> : null}
-        {driver ? <Link href={`/drivers/${driver.id}`} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-300/25 bg-cyan-300/10 px-4 py-2 text-sm font-bold text-cyan-100 transition hover:bg-cyan-300/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"><UserRound size={16} /> Fahrerprofil öffnen</Link> : null}
+        {driver ? <Link href={`/drivers/${driver.id}`} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-600 bg-white/[0.04] px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"><UserRound size={16} /> Fahrerprofil öffnen</Link> : null}
       </div>
 
       <div className="absolute bottom-0 right-0 flex h-52 w-full items-end justify-end pr-4 sm:h-60 sm:pr-8 lg:right-8 lg:h-[88%] lg:w-[38%] lg:justify-center lg:pr-0">

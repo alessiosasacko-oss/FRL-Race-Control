@@ -23,22 +23,16 @@ export default function ActiveNavLink({
       href={href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      className={`group relative flex min-h-11 items-center gap-3 rounded-md px-3 transition ${
-        compact ? "py-2 text-[0.78rem]" : "py-2.5 text-[0.82rem]"
-      } ${
-        active
-          ? "nav-link-active font-semibold"
-          : "nav-link-idle"
-      }`}
+      className={`group relative flex min-h-11 items-center gap-3 px-3 transition ${
+        compact ? "py-1.5 text-[0.8rem]" : "py-2 text-[0.86rem]"
+      } ${active ? "nav-link-active font-bold" : "nav-link-idle font-semibold"}`}
     >
       {active ? (
-        <span className="absolute inset-y-2 left-0 w-0.5 bg-[var(--color-primary)]" />
+        <span className="absolute inset-y-1.5 left-0 w-[3px] bg-[var(--color-primary)]" />
       ) : null}
       <span
-        className={`flex size-8 shrink-0 items-center justify-center rounded transition ${
-          active
-            ? "nav-icon-active"
-            : "nav-icon-idle"
+        className={`flex size-7 shrink-0 items-center justify-center transition ${
+          active ? "nav-icon-active" : "nav-icon-idle"
         }`}
       >
         <Icon size={compact ? 17 : 18} aria-hidden="true" />

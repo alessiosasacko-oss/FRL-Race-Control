@@ -59,7 +59,7 @@ export default async function DriverDetailPage({
           />
           <div className="grid gap-8 p-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:p-8">
             <div>
-              <div className="mb-6 flex min-h-64 items-center justify-center overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_30%,rgba(37,99,235,.28),transparent_48%),#070e1b] lg:min-h-80">
+              <div className="mb-6 flex min-h-64 items-center justify-center overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_30%,color-mix(in_srgb,var(--color-primary)_28%,transparent),transparent_48%),#070e1b] lg:min-h-80">
                 <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="profile" priority />
               </div>
               <div className="flex flex-wrap items-start gap-5">

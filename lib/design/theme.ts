@@ -289,35 +289,39 @@ export type ComponentSettings = z.infer<typeof componentSettingsSchema>;
 export type NavigationSettings = z.infer<typeof navigationSettingsSchema>;
 export type DesignThemeConfig = z.infer<typeof designThemeConfigSchema>;
 
+/**
+ * Broadcast base palette: neutral graphite surfaces (no navy tint) with
+ * motorsport-TV accents. Presets only recolor brand/secondary on top.
+ */
 const baseDark: ThemeTokens = {
-  primary: "#3B82F6",
-  secondary: "#22D3EE",
-  background: "#05080E",
-  backgroundElevated: "#0B1220",
-  card: "#101A2A",
-  sidebar: "#07101D",
-  header: "#080F1B",
-  text: "#F8FAFC",
-  textMuted: "#94A3B8",
-  border: "#27364E",
+  primary: "#E10600",
+  secondary: "#00D2BE",
+  background: "#070709",
+  backgroundElevated: "#101014",
+  card: "#141419",
+  sidebar: "#0B0B0E",
+  header: "#0B0B0E",
+  text: "#F4F4F6",
+  textMuted: "#9A9AA8",
+  border: "#2A2A33",
   info: "#38BDF8",
-  success: "#34D399",
+  success: "#2FD27A",
   open: "#60A5FA",
-  warning: "#FBBF24",
-  error: "#FB7185",
-  penalty: "#F97316",
-  archived: "#94A3B8",
-  live: "#22D3EE",
+  warning: "#FFB020",
+  error: "#FF4D6D",
+  penalty: "#FF8A3D",
+  archived: "#8A8A96",
+  live: "#00D2BE",
   admin: "#A78BFA",
   steward: "#2DD4BF",
   fia: "#F43F5E",
   teamPrincipal: "#C084FC",
-  firstPlace: "#FACC15",
-  secondPlace: "#CBD5E1",
-  thirdPlace: "#FB923C",
-  fastestLap: "#D946EF",
-  positionGain: "#22C55E",
-  positionLoss: "#EF4444",
+  firstPlace: "#FFD24A",
+  secondPlace: "#C9CED6",
+  thirdPlace: "#D9894A",
+  fastestLap: "#B05CFF",
+  positionGain: "#2FD27A",
+  positionLoss: "#FF4D6D",
   fiaOpen: "#60A5FA",
   fiaReview: "#FB923C",
   fiaVoting: "#A78BFA",
@@ -330,16 +334,16 @@ const baseDark: ThemeTokens = {
 
 const baseLight: ThemeTokens = {
   ...baseDark,
-  primary: "#1D4ED8",
-  secondary: "#0369A1",
-  background: "#F1F5F9",
+  primary: "#C40500",
+  secondary: "#00897B",
+  background: "#F3F3F5",
   backgroundElevated: "#FFFFFF",
   card: "#FFFFFF",
-  sidebar: "#E8EEF7",
+  sidebar: "#EBEBEF",
   header: "#FFFFFF",
-  text: "#0F172A",
-  textMuted: "#475569",
-  border: "#CBD5E1",
+  text: "#111114",
+  textMuted: "#55555F",
+  border: "#D6D6DE",
   info: "#0369A1",
   success: "#047857",
   open: "#1D4ED8",
@@ -369,30 +373,30 @@ const baseLight: ThemeTokens = {
 };
 
 const defaultPageAccents: PageAccents = {
-  dashboard: "#38BDF8",
-  calendar: "#22D3EE",
-  raceWeekend: "#34D399",
+  dashboard: "#E10600",
+  calendar: "#00D2BE",
+  raceWeekend: "#2FD27A",
   attendance: "#2DD4BF",
-  results: "#60A5FA",
-  championship: "#FACC15",
+  results: "#E10600",
+  championship: "#FFD24A",
   fia: "#F43F5E",
-  drivers: "#818CF8",
-  teams: "#22D3EE",
+  drivers: "#E10600",
+  teams: "#00D2BE",
   notifications: "#A78BFA",
-  administration: "#C084FC",
+  administration: "#A78BFA",
 };
 
 const defaultComponents: ComponentSettings = {
   baseFont: "MODERN",
   headingFont: "CONDENSED",
-  numberFont: "CASCADE",
-  radius: "ROUNDED",
+  numberFont: "TABULAR",
+  radius: "SOFT",
   shadow: "MEDIUM",
-  glow: "SUBTLE",
+  glow: "NONE",
   cardContrast: "NORMAL",
   borderStyle: "SUBTLE",
-  cardBackground: "GRADIENT",
-  texture: "CONTROL_GRID",
+  cardBackground: "SOLID",
+  texture: "NONE",
   textureIntensity: 8,
   textureScope: "PAGES",
   heroStyle: "RACE_CONTROL",
@@ -445,7 +449,11 @@ export const themePresets: Record<DesignPreset, DesignThemeConfig> = {
   FRL_RACING_BLUE: {
     name: "FRL Racing Blue",
     preset: "FRL_RACING_BLUE",
-    ...recolor({}, {}, {}),
+    ...recolor(
+      { primary: "#3B82F6", secondary: "#22D3EE" },
+      { primary: "#1D4ED8", secondary: "#0369A1" },
+      { dashboard: "#38BDF8", results: "#60A5FA", drivers: "#818CF8" },
+    ),
   },
   MIDNIGHT_MOTORSPORT: {
     name: "Midnight Motorsport",
@@ -457,13 +465,9 @@ export const themePresets: Record<DesignPreset, DesignThemeConfig> = {
     ),
   },
   RACING_RED: {
-    name: "Racing Red",
+    name: "FRL Broadcast",
     preset: "RACING_RED",
-    ...recolor(
-      { primary: "#EF4444", secondary: "#F97316", fia: "#FB7185" },
-      { primary: "#B91C1C", secondary: "#C2410C", fia: "#BE123C" },
-      { dashboard: "#F97316", fia: "#EF4444", results: "#FB7185" },
-    ),
+    ...recolor({}, {}, {}),
   },
   CHAMPIONSHIP_GOLD: {
     name: "Championship Gold",
@@ -496,7 +500,8 @@ export const themePresets: Record<DesignPreset, DesignThemeConfig> = {
   },
 };
 
-export const defaultDesignTheme = themePresets.FRL_RACING_BLUE;
+/** Fallback when no theme is published: the broadcast look. */
+export const defaultDesignTheme = themePresets.RACING_RED;
 
 function channel(hex: string, start: number): number {
   return Number.parseInt(hex.slice(start, start + 2), 16) / 255;

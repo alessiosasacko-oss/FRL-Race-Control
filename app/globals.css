@@ -1,26 +1,40 @@
 @import "tailwindcss";
 
+/*
+ * FRL Race Control – Broadcast design system.
+ *
+ * Look & feel of a motorsport TV graphics package: near-black graphite
+ * surfaces, white type, one strong brand red, timing-tower tables and
+ * chamfered accents. All brand colors stay driven by the theme tokens
+ * (Design & Branding), so a different preset still recolors the whole app.
+ */
+
 :root {
-  --color-primary: #3b82f6;
-  --color-secondary: #22d3ee;
-  --color-background: #050812;
-  --color-background-elevated: #0a1020;
-  --color-card: #101827;
-  --color-sidebar: #080d19;
-  --color-header: #09101e;
-  --color-text: #f8fafc;
-  --color-text-muted: #94a3b8;
-  --color-border: #263449;
-  --color-success: #34d399;
-  --color-warning: #fbbf24;
-  --color-danger: #fb7185;
-  --color-live: #22d3ee;
+  --color-primary: #e10600;
+  --color-secondary: #00d2be;
+  --color-background: #070709;
+  --color-background-elevated: #101014;
+  --color-card: #141419;
+  --color-sidebar: #0b0b0e;
+  --color-header: #0b0b0e;
+  --color-text: #f4f4f6;
+  --color-text-muted: #9a9aa8;
+  --color-border: #2a2a33;
+  --color-success: #2fd27a;
+  --color-warning: #ffb020;
+  --color-danger: #ff4d6d;
+  --color-live: #00d2be;
+  --color-position-1: #ffd24a;
+  --color-position-2: #c9ced6;
+  --color-position-3: #d9894a;
+  --color-fastest-lap: #b05cff;
+  --color-admin: #a78bfa;
   --background: var(--color-background);
   --surface: var(--color-background-elevated);
   --surface-raised: var(--color-card);
-  --surface-muted: color-mix(in srgb, var(--color-card) 82%, white);
+  --surface-muted: color-mix(in srgb, var(--color-card) 86%, white);
   --border: var(--color-border);
-  --border-strong: color-mix(in srgb, var(--color-border) 72%, white);
+  --border-strong: color-mix(in srgb, var(--color-border) 70%, white);
   --foreground: var(--color-text);
   --muted: var(--color-text-muted);
   --brand: var(--color-primary);
@@ -30,18 +44,69 @@
   --danger: var(--color-danger);
   --special: #a78bfa;
   --live: var(--color-live);
-  --radius-sm: 0.625rem;
-  --radius-md: 0.875rem;
-  --radius-lg: 1.25rem;
-  --shadow-panel: 0 20px 55px rgb(0 0 0 / 0.28);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-card: 0.875rem;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 18px 40px rgb(0 0 0 / 0.35);
+  --shadow-panel: var(--shadow-card);
+  --chamfer: 10px;
 }
 
+/*
+ * Palette mapping. Existing screens use Tailwind palette utilities
+ * (slate/blue/red). Re-pointing those scales gives every page the
+ * broadcast look at once:
+ *   slate -> neutral graphite (no navy tint)
+ *   blue  -> brand color (theme primary)
+ *   red   -> danger color (theme error), so it never collides with the brand
+ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system,
-    BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Cascadia Code", Consolas, monospace;
+  --font-sans: var(--font-titillium), "Titillium Web", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-titillium), "Titillium Web", "Segoe UI", ui-monospace, monospace;
+
+  /* Tighter broadcast geometry for existing rounded-* utilities. */
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.875rem;
+
+  --color-slate-50: #f7f7f8;
+  --color-slate-100: #eeeef1;
+  --color-slate-200: #dcdce2;
+  --color-slate-300: #bebec8;
+  --color-slate-400: #9a9aa8;
+  --color-slate-500: #747483;
+  --color-slate-600: #55555f;
+  --color-slate-700: #3a3a43;
+  --color-slate-800: #26262d;
+  --color-slate-900: #17171c;
+  --color-slate-950: #0d0d10;
+
+  --color-blue-50: color-mix(in srgb, var(--color-primary) 8%, white);
+  --color-blue-100: color-mix(in srgb, var(--color-primary) 18%, white);
+  --color-blue-200: color-mix(in srgb, var(--color-primary) 34%, white);
+  --color-blue-300: color-mix(in srgb, var(--color-primary) 52%, white);
+  --color-blue-400: color-mix(in srgb, var(--color-primary) 78%, white);
+  --color-blue-500: color-mix(in srgb, var(--color-primary) 92%, white);
+  --color-blue-600: var(--color-primary);
+  --color-blue-700: color-mix(in srgb, var(--color-primary) 80%, black);
+  --color-blue-800: color-mix(in srgb, var(--color-primary) 62%, black);
+  --color-blue-900: color-mix(in srgb, var(--color-primary) 44%, black);
+  --color-blue-950: color-mix(in srgb, var(--color-primary) 26%, black);
+
+  --color-red-50: color-mix(in srgb, var(--color-danger) 8%, white);
+  --color-red-100: color-mix(in srgb, var(--color-danger) 18%, white);
+  --color-red-200: color-mix(in srgb, var(--color-danger) 34%, white);
+  --color-red-300: color-mix(in srgb, var(--color-danger) 55%, white);
+  --color-red-400: color-mix(in srgb, var(--color-danger) 80%, white);
+  --color-red-500: var(--color-danger);
+  --color-red-600: color-mix(in srgb, var(--color-danger) 86%, black);
+  --color-red-700: color-mix(in srgb, var(--color-danger) 70%, black);
+  --color-red-800: color-mix(in srgb, var(--color-danger) 52%, black);
+  --color-red-900: color-mix(in srgb, var(--color-danger) 36%, black);
+  --color-red-950: color-mix(in srgb, var(--color-danger) 22%, black);
 }
 
 * {
@@ -70,10 +135,13 @@ body::before {
   pointer-events: none;
   content: "";
   background:
-    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--color-primary) 13%, transparent), transparent 30rem),
-    radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--color-secondary) 7%, transparent), transparent 28rem),
-    linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 4%, transparent), transparent 24rem);
+    radial-gradient(ellipse 60rem 22rem at 0% 0%, color-mix(in srgb, var(--color-primary) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, white 2%, transparent), transparent 18rem);
 }
+
+/* ------------------------------------------------------------------ */
+/* Theme root & theme-editor switches                                  */
+/* ------------------------------------------------------------------ */
 
 .theme-root {
   color-scheme: dark;
@@ -89,7 +157,6 @@ body::before {
 .theme-root[data-background-glass="true"] .surface-panel {
   background-color: color-mix(in srgb, var(--color-card) 88%, transparent);
   backdrop-filter: blur(8px);
-  border-color: color-mix(in srgb, var(--color-border) 86%, white 14%);
 }
 
 .theme-root[data-navigation-emphasis="true"] :is(.app-sidebar, .app-topbar, .app-mobile-nav) {
@@ -112,7 +179,7 @@ body::before {
 }
 
 .app-sidebar[data-collapsed="true"]:not([role="dialog"]) {
-  width: 5rem;
+  width: 4.75rem;
 }
 
 .app-sidebar[data-collapsed="true"] .sidebar-copy,
@@ -142,16 +209,10 @@ body::before {
 
 .theme-root[data-navigation-active="line"] .nav-link-active {
   background: transparent;
-  box-shadow: none;
-}
-
-.theme-root[data-navigation-active="line"] .nav-icon-active {
-  background: transparent;
 }
 
 .theme-root[data-navigation-active="glow"] .nav-link-active {
-  background: transparent;
-  box-shadow: 0 0 28px color-mix(in srgb, var(--color-primary) 24%, transparent);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--color-primary) 22%, transparent);
 }
 
 .theme-root[data-mobile-navigation="hidden"] .app-mobile-nav {
@@ -170,21 +231,13 @@ body::before {
 .theme-root[data-texture="racing_grid"] .app-content,
 .theme-root[data-texture="control_grid"] .app-content {
   background-image:
-    linear-gradient(color-mix(in srgb, var(--color-border) 18%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--color-border) 18%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(color-mix(in srgb, var(--color-border) 14%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-border) 14%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 .theme-root[data-texture-scope="hero"] .app-content {
   background-image: none;
-}
-
-.theme-root[data-texture-scope="hero"] .race-hero,
-.theme-root[data-texture-scope="races"] .page-accent-race {
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--color-border) var(--texture-intensity), transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--color-border) var(--texture-intensity), transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
 }
 
 .theme-root[data-uppercase-headings="true"] :is(.eyebrow, h1, h2) {
@@ -207,104 +260,152 @@ body::before {
   line-height: 1.7;
 }
 
+.theme-root[data-density="compact"] .app-content {
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+
+.theme-root[data-density="comfortable"] .app-content {
+  padding-top: 3rem;
+  padding-bottom: 3rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* App shell                                                          */
+/* ------------------------------------------------------------------ */
+
 .app-shell {
   color: var(--color-text);
   background: transparent;
 }
 
+/* Broadcast bar: thin brand line across the very top of the app. */
+.app-shell::before {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(90deg, var(--color-primary) 0 62%, color-mix(in srgb, var(--color-primary) 40%, transparent) 62% 66%, transparent 66%);
+}
+
 .app-sidebar {
-  border-color: color-mix(in srgb, var(--color-border) 82%, transparent);
+  border-color: color-mix(in srgb, var(--color-border) 80%, transparent);
   background: var(--color-sidebar);
-  box-shadow: 12px 0 32px rgb(0 0 0 / 0.16);
 }
 
 .app-topbar {
-  border-color: color-mix(in srgb, var(--color-border) 78%, transparent);
-  background: color-mix(in srgb, var(--color-header) 97%, transparent);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  border-color: color-mix(in srgb, var(--color-border) 75%, transparent);
+  background: color-mix(in srgb, var(--color-header) 92%, transparent);
+  backdrop-filter: blur(14px);
 }
 
 .app-mobile-nav {
   border-color: color-mix(in srgb, var(--color-border) 85%, transparent);
   color: var(--color-text-muted);
-  background: color-mix(in srgb, var(--color-sidebar) 98%, transparent);
-  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.3);
+  background: color-mix(in srgb, var(--color-sidebar) 96%, transparent);
+  box-shadow: 0 -12px 30px rgb(0 0 0 / 0.45);
 }
 
 .nav-profile-card,
 .topbar-action {
   border-color: color-mix(in srgb, var(--color-border) 85%, transparent);
   color: var(--color-text-muted);
-  background: color-mix(in srgb, var(--color-card) 91%, transparent);
+  background: color-mix(in srgb, var(--color-card) 90%, transparent);
 }
 
 .topbar-action:hover {
-  border-color: var(--color-primary);
+  border-color: color-mix(in srgb, var(--color-primary) 70%, var(--color-border));
   color: var(--color-text);
 }
 
 .nav-link-active {
   color: var(--color-text);
-  background: color-mix(in srgb, var(--color-primary) 11%, var(--color-sidebar));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent);
-  border-radius: 0.875rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 16%, transparent), color-mix(in srgb, white 3%, transparent));
+  border-radius: var(--radius-sm);
 }
 
 .nav-link-idle {
   color: var(--color-text-muted);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-sm);
 }
 
 .nav-link-idle:hover {
   color: var(--color-text);
-  background: color-mix(in srgb, var(--color-card) 78%, transparent);
+  background: color-mix(in srgb, white 4%, transparent);
 }
 
 .nav-icon-active {
   color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
 }
 
 .nav-icon-idle {
-  color: color-mix(in srgb, var(--color-text-muted) 72%, transparent);
+  color: color-mix(in srgb, var(--color-text-muted) 80%, transparent);
 }
 
 .nav-link-idle:hover .nav-icon-idle {
-  color: var(--color-secondary);
+  color: var(--color-text);
 }
+
+.app-content {
+  position: relative;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero / headers                                                     */
+/* ------------------------------------------------------------------ */
 
 .race-hero {
-  border-color: color-mix(in srgb, var(--page-accent, var(--color-primary)) 32%, transparent);
+  border-color: color-mix(in srgb, var(--color-border) 90%, transparent);
   color: var(--color-text);
-  background: linear-gradient(112deg, color-mix(in srgb, var(--page-accent, var(--color-primary)) 9%, var(--color-card)), var(--color-card) 58%, var(--color-background-elevated));
+  background: var(--color-card);
   box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
 }
 
+/* Diagonal broadcast stripes on the right side of hero panels. */
 .hero-grid {
   background:
-    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--page-accent, var(--color-primary)) 28%, transparent), transparent 36%),
-    linear-gradient(120deg, transparent 0 64%, color-mix(in srgb, var(--color-secondary) 7%, transparent) 64% 65%, transparent 65% 100%);
+    linear-gradient(90deg, var(--page-accent, var(--color-primary)) 0 4px, transparent 4px),
+    repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in srgb, white 2.5%, transparent) 22px 24px),
+    radial-gradient(ellipse 40rem 18rem at 100% 0%, color-mix(in srgb, var(--page-accent, var(--color-primary)) 16%, transparent), transparent 70%);
 }
+
+.page-header {
+  border-radius: var(--radius-card);
+}
+
+/* ------------------------------------------------------------------ */
+/* Blocks                                                             */
+/* ------------------------------------------------------------------ */
 
 .empty-state {
   color: var(--color-text-muted);
-  border-color: color-mix(in srgb, var(--color-border) 88%, transparent);
-  background: color-mix(in srgb, var(--color-card) 62%, transparent);
+  border-color: color-mix(in srgb, var(--color-border) 90%, transparent);
+  background: color-mix(in srgb, var(--color-card) 70%, transparent);
 }
 
 .metric-block {
   --metric-color: var(--color-primary);
+  position: relative;
+  overflow: hidden;
   color: var(--metric-color);
-  border-color: color-mix(in srgb, var(--metric-color) 30%, transparent);
-  border-left-width: 2px;
-  background: color-mix(in srgb, var(--metric-color) 6%, var(--color-card));
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.12);
-  transition: border-color 160ms ease, background-color 160ms ease;
+  border-color: color-mix(in srgb, var(--color-border) 90%, transparent);
+  background: var(--color-card);
+  transition: border-color 160ms ease;
+}
+
+.metric-block::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  content: "";
+  background: var(--metric-color);
 }
 
 .metric-block:hover {
-  border-color: color-mix(in srgb, var(--metric-color) 55%, transparent);
-  background: color-mix(in srgb, var(--metric-color) 9%, var(--color-card));
+  border-color: color-mix(in srgb, var(--metric-color) 45%, var(--color-border));
 }
 
 .metric-tone-blue { --metric-color: var(--color-primary); }
@@ -318,33 +419,23 @@ body::before {
   border-color: color-mix(in srgb, var(--page-accent, var(--color-primary)) 46%, transparent);
 }
 
-.page-accent-dashboard { --page-accent: var(--accent-dashboard); }
-.page-accent-calendar { --page-accent: var(--accent-calendar); }
-.page-accent-race { --page-accent: var(--accent-race-weekend); }
-.page-accent-results { --page-accent: var(--accent-results); }
-.page-accent-championship { --page-accent: var(--accent-championship); }
-.page-accent-drivers { --page-accent: var(--accent-drivers); }
-.page-accent-teams { --page-accent: var(--accent-teams); }
-.page-accent-notifications { --page-accent: var(--accent-notifications); }
-.page-accent-admin { --page-accent: var(--accent-administration); }
-
-.theme-root[data-density="compact"] .app-content {
-  padding-top: 1.25rem;
-  padding-bottom: 1.25rem;
-}
-
-.theme-root[data-density="comfortable"] .app-content {
-  padding-top: 3rem;
-  padding-bottom: 3rem;
-}
+.page-accent-dashboard { --page-accent: var(--accent-dashboard, var(--color-primary)); }
+.page-accent-calendar { --page-accent: var(--accent-calendar, var(--color-primary)); }
+.page-accent-race { --page-accent: var(--accent-race-weekend, var(--color-primary)); }
+.page-accent-results { --page-accent: var(--accent-results, var(--color-primary)); }
+.page-accent-championship { --page-accent: var(--accent-championship, var(--color-primary)); }
+.page-accent-drivers { --page-accent: var(--accent-drivers, var(--color-primary)); }
+.page-accent-teams { --page-accent: var(--accent-teams, var(--color-primary)); }
+.page-accent-notifications { --page-accent: var(--accent-notifications, var(--color-primary)); }
+.page-accent-admin { --page-accent: var(--accent-administration, var(--color-primary)); }
 
 ::selection {
   color: white;
-  background: rgb(37 99 235 / 0.75);
+  background: color-mix(in srgb, var(--color-primary) 75%, transparent);
 }
 
 :focus-visible {
-  outline: 2px solid #60a5fa;
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 70%, white);
   outline-offset: 3px;
 }
 
@@ -363,7 +454,7 @@ summary {
   }
 
   .page-stack {
-    @apply space-y-7 lg:space-y-10;
+    @apply space-y-6 lg:space-y-8;
   }
 
   .page-section {
@@ -372,22 +463,20 @@ summary {
 
   .surface-panel {
     @apply border;
-    border-radius: max(var(--radius-card), 1.25rem);
-    border-color: color-mix(in srgb, var(--color-border) 82%, transparent);
-    background: linear-gradient(145deg, color-mix(in srgb, var(--color-card) 96%, white 4%), var(--color-card));
-    box-shadow: 0 16px 42px rgb(0 0 0 / 0.2);
+    border-radius: var(--radius-card);
+    border-color: color-mix(in srgb, var(--color-border) 88%, transparent);
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
   }
 
-  .theme-root[data-card-background="solid"] .surface-panel {
-    background: var(--color-card);
+  .theme-root[data-card-background="gradient"] .surface-panel {
+    background: linear-gradient(160deg, color-mix(in srgb, var(--color-card) 94%, white 6%), var(--color-card) 42%);
   }
 
   .theme-root[data-card-background="texture"] .surface-panel {
     background:
-      linear-gradient(color-mix(in srgb, var(--color-border) 12%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--color-border) 12%, transparent) 1px, transparent 1px),
+      repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in srgb, white 2%, transparent) 22px 24px),
       var(--color-card);
-    background-size: 18px 18px;
   }
 
   .theme-root[data-card-contrast="low"] .surface-panel {
@@ -407,12 +496,24 @@ summary {
   }
 
   .surface-subtle {
-    @apply rounded-xl bg-slate-950/40;
+    @apply rounded-lg;
+    background: color-mix(in srgb, white 3%, transparent);
   }
 
+  /* Broadcast tag: small uppercase label with a slanted brand marker. */
   .eyebrow {
-    @apply text-[0.65rem] font-black uppercase tracking-[0.2em];
-    color: var(--page-accent, var(--color-primary));
+    @apply inline-flex items-center gap-2 text-[0.68rem] font-bold uppercase tracking-[0.18em];
+    color: var(--color-text-muted);
+  }
+
+  .eyebrow::before {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.32rem;
+    flex: none;
+    content: "";
+    background: var(--page-accent, var(--color-primary));
+    transform: skewX(-24deg);
   }
 
   .metadata {
@@ -420,21 +521,26 @@ summary {
   }
 
   .filter-select {
-    @apply min-h-11 rounded-xl border px-4 py-2 text-sm transition;
+    @apply min-h-11 rounded-md border px-4 py-2 text-sm transition;
     color: var(--color-text);
     border-color: var(--color-border);
     background: var(--color-background-elevated);
   }
 
   .pagination-link {
-    @apply inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-950/20 px-3 py-2 text-slate-300 transition hover:border-blue-500 hover:bg-blue-500/10 hover:text-white;
+    @apply inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-700 bg-transparent px-3 py-2 text-slate-300 transition hover:border-blue-500 hover:bg-blue-500/10 hover:text-white;
   }
 
   .form-control {
-    @apply min-h-11 w-full rounded-xl border px-4 py-3 outline-none transition;
+    @apply min-h-11 w-full rounded-md border px-4 py-3 outline-none transition;
     color: var(--color-text);
     border-color: var(--color-border);
-    background: color-mix(in srgb, var(--color-background-elevated) 92%, transparent);
+    background: var(--color-background-elevated);
+  }
+
+  .form-control:focus {
+    border-color: color-mix(in srgb, var(--color-primary) 70%, var(--color-border));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
   }
 
   .character-select {
@@ -443,53 +549,54 @@ summary {
 
   .character-select option,
   .character-select optgroup {
-    color: #f1f5f9;
-    background-color: #020617;
+    color: #f4f4f6;
+    background-color: #101014;
   }
 
+  /* Primary action: solid brand color with a chamfered corner. */
   .wizard-primary-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-black uppercase tracking-[0.08em] text-white transition disabled:cursor-not-allowed disabled:opacity-40;
-    background: linear-gradient(135deg, var(--color-primary), color-mix(in srgb, var(--color-primary) 62%, var(--color-secondary)));
-    box-shadow: 0 10px 24px color-mix(in srgb, var(--color-primary) 22%, transparent);
+    @apply inline-flex min-h-11 items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.1em] text-white transition disabled:cursor-not-allowed disabled:opacity-40;
+    background: var(--color-primary);
+    border-radius: var(--radius-sm) 0 var(--radius-sm) var(--radius-sm);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--chamfer)), calc(100% - var(--chamfer)) 100%, 0 100%);
   }
 
   .wizard-primary-button:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-primary) 84%, white);
+    background: color-mix(in srgb, var(--color-primary) 86%, white);
   }
 
   .wizard-secondary-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-5 py-2.5 text-xs font-black uppercase tracking-[0.08em] transition;
-    color: var(--color-text-muted);
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-5 py-2.5 text-xs font-bold uppercase tracking-[0.1em] transition;
+    color: var(--color-text);
     border-color: var(--color-border);
-    background: color-mix(in srgb, var(--color-card) 72%, transparent);
+    background: color-mix(in srgb, white 3%, transparent);
   }
 
   .wizard-secondary-button:hover {
-    color: var(--color-text);
-    border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
-    background: color-mix(in srgb, var(--color-primary) 10%, var(--color-card));
+    border-color: color-mix(in srgb, var(--color-text) 40%, var(--color-border));
+    background: color-mix(in srgb, white 7%, transparent);
   }
 
   .danger-button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-5 py-2.5 text-xs font-black uppercase tracking-[0.08em] text-red-200 transition hover:border-red-400 hover:bg-red-500/20;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.1em] text-red-200 transition hover:border-red-400 hover:bg-red-500/20;
   }
 
   .master-label {
-    @apply block text-sm font-medium text-slate-300;
+    @apply block text-sm font-semibold text-slate-300;
   }
 
   .master-card {
     @apply border p-5 sm:p-6;
-    border-radius: max(var(--radius-card), 1.25rem);
-    border-color: var(--color-border);
-    background: linear-gradient(145deg, color-mix(in srgb, var(--color-card) 96%, white 4%), var(--color-card));
-    box-shadow: 0 16px 42px rgb(0 0 0 / 0.2);
+    border-radius: var(--radius-card);
+    border-color: color-mix(in srgb, var(--color-border) 88%, transparent);
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
   }
 
   .data-table-shell {
     @apply overflow-hidden border;
-    border-radius: max(var(--radius-card), 1.25rem);
-    border-color: var(--color-border);
+    border-radius: var(--radius-card);
+    border-color: color-mix(in srgb, var(--color-border) 88%, transparent);
     background: var(--color-card);
     box-shadow: var(--shadow-card);
   }
@@ -499,13 +606,13 @@ summary {
   }
 
   .data-table thead {
-    @apply sticky top-0 z-10 text-[0.68rem] uppercase tracking-[0.14em] backdrop-blur;
+    @apply sticky top-0 z-10 text-[0.66rem] uppercase tracking-[0.16em] backdrop-blur;
     color: var(--color-text-muted);
-    background: color-mix(in srgb, var(--color-background-elevated) 95%, transparent);
+    background: color-mix(in srgb, var(--color-background-elevated) 96%, transparent);
   }
 
   .data-table th {
-    @apply border-b border-slate-700/80 px-4 py-3 font-semibold;
+    @apply border-b border-slate-700/80 px-4 py-3 font-bold;
   }
 
   .data-table td {
@@ -513,7 +620,11 @@ summary {
   }
 
   .data-table tbody tr {
-    @apply transition-colors hover:bg-blue-500/5;
+    @apply transition-colors;
+  }
+
+  .data-table tbody tr:hover {
+    background: color-mix(in srgb, white 3%, transparent);
   }
 
   .data-table tbody tr:last-child td {
@@ -522,6 +633,170 @@ summary {
 
   .mobile-safe-bottom {
     padding-bottom: max(5.75rem, calc(4.75rem + env(safe-area-inset-bottom)));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Broadcast components                                             */
+  /* ---------------------------------------------------------------- */
+
+  /* Timing tower: standings / classification list. */
+  .tower {
+    @apply overflow-hidden border;
+    border-radius: var(--radius-card);
+    border-color: color-mix(in srgb, var(--color-border) 88%, transparent);
+    background: var(--color-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .tower-head {
+    @apply hidden items-center gap-4 border-b px-4 py-2.5 text-[0.64rem] font-bold uppercase tracking-[0.18em] lg:grid lg:px-5;
+    color: var(--color-text-muted);
+    border-color: var(--color-border);
+    background: var(--color-background-elevated);
+  }
+
+  .tower-row {
+    @apply relative grid min-h-14 items-center gap-3 border-b px-3 py-2 transition-colors lg:gap-4 lg:px-5;
+    border-color: color-mix(in srgb, var(--color-border) 70%, transparent);
+  }
+
+  .tower-row:last-child {
+    border-bottom-width: 0;
+  }
+
+  .tower-row:nth-child(even) {
+    background: color-mix(in srgb, white 1.6%, transparent);
+  }
+
+  .tower > details:nth-of-type(even) > .tower-row {
+    background: color-mix(in srgb, white 1.6%, transparent);
+  }
+
+  .tower-row:hover,
+  .tower > details > .tower-row:hover {
+    background: color-mix(in srgb, white 4%, transparent);
+  }
+
+  .tower > details[open] > .tower-row {
+    background: color-mix(in srgb, var(--row-team-color, white) 8%, transparent);
+  }
+
+  summary.tower-row::-webkit-details-marker {
+    display: none;
+  }
+
+  /* Team color stripe on the left edge of a row. */
+  .tower-row[data-team-color]::before {
+    position: absolute;
+    inset: 0.55rem auto 0.55rem 0;
+    width: 4px;
+    content: "";
+    background: var(--row-team-color, var(--color-border));
+  }
+
+  .pos-badge {
+    @apply inline-flex h-9 w-10 shrink-0 items-center justify-center text-base font-black tabular-nums;
+    color: var(--color-text);
+    background: color-mix(in srgb, white 7%, transparent);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+
+  .pos-badge[data-pos="1"] {
+    color: #111;
+    background: var(--color-position-1);
+  }
+
+  .pos-badge[data-pos="2"] {
+    color: #111;
+    background: var(--color-position-2);
+  }
+
+  .pos-badge[data-pos="3"] {
+    color: #111;
+    background: var(--color-position-3);
+  }
+
+  .points-pill {
+    @apply inline-flex min-w-16 items-baseline justify-end gap-1 text-lg font-black tabular-nums;
+    color: var(--color-text);
+  }
+
+  .points-pill small {
+    @apply text-[0.62rem] font-bold uppercase tracking-[0.12em];
+    color: var(--color-text-muted);
+  }
+
+  /* League selector chips (F1 … F6 + overall). */
+  .league-chip {
+    --chip-color: var(--color-primary);
+    @apply inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border px-3.5 text-sm font-bold uppercase tracking-[0.06em] transition;
+    color: var(--color-text-muted);
+    border-color: var(--color-border);
+    background: color-mix(in srgb, white 2%, transparent);
+  }
+
+  .league-chip::before {
+    width: 0.5rem;
+    height: 1.1rem;
+    content: "";
+    background: var(--chip-color);
+    transform: skewX(-18deg);
+  }
+
+  .league-chip:hover {
+    color: var(--color-text);
+    border-color: color-mix(in srgb, var(--chip-color) 60%, var(--color-border));
+  }
+
+  .league-chip[aria-current="page"] {
+    color: var(--color-text);
+    border-color: var(--chip-color);
+    background: color-mix(in srgb, var(--chip-color) 16%, transparent);
+  }
+
+  /* Segmented control (Fahrer / Teams …). */
+  .segmented {
+    @apply inline-flex max-w-full overflow-x-auto rounded-md border p-1;
+    border-color: var(--color-border);
+    background: var(--color-background-elevated);
+  }
+
+  .segmented-item {
+    @apply flex min-h-10 shrink-0 items-center gap-2 rounded px-4 text-xs font-bold uppercase tracking-[0.1em] transition;
+    color: var(--color-text-muted);
+  }
+
+  .segmented-item:hover {
+    color: var(--color-text);
+  }
+
+  .segmented-item[aria-current="page"] {
+    color: white;
+    background: var(--color-primary);
+  }
+
+  .segmented-count {
+    @apply rounded px-1.5 py-0.5 text-[10px] tabular-nums;
+    background: color-mix(in srgb, white 10%, transparent);
+  }
+
+  /* Status dot for live / done / open states. */
+  .status-dot {
+    @apply inline-block size-2 shrink-0 rounded-full;
+    background: var(--dot-color, var(--color-text-muted));
+  }
+
+  .status-dot[data-state="live"] {
+    --dot-color: var(--color-live);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-live) 22%, transparent);
+  }
+
+  .status-dot[data-state="done"] {
+    --dot-color: var(--color-success);
+  }
+
+  .status-dot[data-state="draft"] {
+    --dot-color: var(--color-warning);
   }
 }
 
@@ -591,33 +866,8 @@ summary {
   }
 }
 
-/* Softer premium geometry: strong race-control hierarchy without hard block edges. */
-.surface-panel,
-.master-card,
-.data-table-shell,
-.race-hero {
-  border-radius: 1.5rem !important;
-}
-
-.app-topbar {
-  backdrop-filter: blur(16px);
-}
-
-.app-content {
-  position: relative;
-}
-
-.app-content::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  pointer-events: none;
-  content: "";
-  background: linear-gradient(90deg, var(--color-primary) 0 4rem, color-mix(in srgb, var(--color-border) 55%, transparent) 4rem 100%);
-}
-
 .theme-root :is(dialog, [role="dialog"] > div) {
-  border-radius: 1.5rem;
+  border-radius: var(--radius-card);
 }
 
 .theme-root .animate-pulse {

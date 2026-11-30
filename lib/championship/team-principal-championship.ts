@@ -18,7 +18,9 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { createNotifications } from "@/lib/notifications/service";
 import {
   aggregateGlobalContributions,
+  countedLeagueCount,
   globalWeekendBlockReason,
+  isGlobalWeekendComplete,
   rankGlobalStandings,
   type GlobalWeekendBlockReason,
 } from "./team-principal-policy";
@@ -27,8 +29,7 @@ type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 
 const blockReasonLabels: Record<GlobalWeekendBlockReason, string> = {
   NO_ACTIVE_LEAGUES: "Keine aktiven Liga-Zeitpläne vorhanden.",
-  RESULTS_INCOMPLETE:
-    "Noch nicht alle Ergebnisse der aktiven Ligen und Sessions sind veröffentlicht.",
+  RESULTS_INCOMPLETE: "Noch kein Rennergebnis veröffentlicht.",
   TEAM_ORGANIZATION_MISSING:
     "Mindestens ein Ergebnis-Team besitzt keine globale Organisation.",
 };
@@ -376,6 +377,12 @@ export async function synchronizeGlobalTeamPrincipalChampionship(
       },
     },
   });
+  const weekendComplete = isGlobalWeekendComplete({
+    activeLeagueIds,
+    requiredSessions: requiredSessions as DomainResultSession[],
+    publishedSessionKeys,
+  });
+  if (!weekendComplete) return GlobalWeekendStatus.FINALIZED;
   const principalAssignments =
     await database.teamOrganizationSeason.findMany({
       where: {
@@ -401,9 +408,9 @@ export async function synchronizeGlobalTeamPrincipalChampionship(
     {
       type: NotificationType.ChampionshipUpdated,
       priority: NotificationPriority.Normal,
-      title: `Teamchef-WM: Runde finalisiert`,
+      title: `Gesamt-Team-WM: Rennwochenende komplett`,
       message:
-        "Alle Liga-Ergebnisse des Rennwochenendes sind verarbeitet.",
+        "Alle Liga-Ergebnisse des Rennwochenendes sind in der Gesamt-Team-WM.",
       href: `/championship/team-principals?seasonId=${race.seasonId}`,
       relatedEntity: { type: "Race", id: race.id },
       dedupeKey: `team-principal-weekend:${race.id}:${
@@ -419,15 +426,22 @@ export async function getTeamPrincipalChampionshipData(
   seasonId?: number,
 ) {
   const database = getPrismaClient();
-  const seasons = await database.season.findMany({
-    orderBy: [{ active: "desc" }, { startsOn: "desc" }],
-    select: {
-      id: true,
-      name: true,
-      active: true,
-      archivedAt: true,
-    },
-  });
+  const [seasons, leagues] = await Promise.all([
+    database.season.findMany({
+      orderBy: [{ active: "desc" }, { startsOn: "desc" }],
+      select: {
+        id: true,
+        name: true,
+        active: true,
+        archivedAt: true,
+      },
+    }),
+    database.league.findMany({
+      where: { active: true },
+      orderBy: [{ displayOrder: "asc" }, { code: "asc" }],
+      select: { id: true, code: true, name: true, color: true },
+    }),
+  ]);
   const selectedSeason =
     seasons.find((season) => season.id === seasonId) ??
     seasons.find((season) => season.active && !season.archivedAt) ??
@@ -436,6 +450,7 @@ export async function getTeamPrincipalChampionshipData(
   if (!selectedSeason) {
     return {
       seasons,
+      leagues,
       selectedSeason: null,
       standings: [],
       weekends: [],
@@ -490,15 +505,21 @@ export async function getTeamPrincipalChampionshipData(
             updatedAt: true,
           },
         },
+        sessions: true,
         leagueSchedules: {
           where: { league: { active: true } },
           select: { leagueId: true },
+        },
+        resultSessions: {
+          where: { publicationStatus: ResultPublicationStatus.PUBLISHED },
+          select: { leagueId: true, session: true },
         },
       },
     }),
   ]);
   return {
     seasons,
+    leagues,
     selectedSeason,
     standings: standings.map((standing) => ({
       position: standing.position,
@@ -517,11 +538,31 @@ export async function getTeamPrincipalChampionshipData(
         teams: standing.organization.teams,
       },
     })),
-    weekends: weekends.map((race) => ({
+    weekends: weekends.map((race) => {
+      const activeLeagueIds = [
+        ...new Set(race.leagueSchedules.map(({ leagueId }) => leagueId)),
+      ];
+      const publishedSessionKeys = new Set(
+        race.resultSessions.map(
+          ({ leagueId, session }) => `${leagueId}:${session}`,
+        ),
+      );
+      return {
       id: race.id,
       name: race.name,
       round: race.round,
-      activeLeagueCount: race.leagueSchedules.length,
+      activeLeagueCount: activeLeagueIds.length,
+      countedLeagueCount: countedLeagueCount({
+        activeLeagueIds,
+        publishedSessionKeys,
+      }),
+      complete: isGlobalWeekendComplete({
+        activeLeagueIds,
+        requiredSessions: requiredResultSessions(
+          race.sessions,
+        ) as DomainResultSession[],
+        publishedSessionKeys,
+      }),
       status:
         race.globalWeekend?.status ?? GlobalWeekendStatus.PENDING,
       reason:
@@ -530,7 +571,8 @@ export async function getTeamPrincipalChampionshipData(
       version: race.globalWeekend?.version ?? 0,
       finalizedAt:
         race.globalWeekend?.finalizedAt?.toISOString() ?? null,
-    })),
+      };
+    }),
     updatedAt:
       standings.reduce<Date | null>(
         (latest, standing) =>

@@ -42,7 +42,7 @@ function successState(message: string): AutomationActionState {
 
 function safeDiscordError(error: unknown, fallback: string): string {
   if (error instanceof DiscordChannelCatalogError) return discordChannelErrorMessage(error.code);
-  if (error instanceof Error && /^(Der Bot|Der gewählte Kanal|Dieser Channeltyp|Die Discord-Testnachricht)/.test(error.message)) return error.message;
+  if (error instanceof Error && /^(Der Bot|Der gewählte Kanal|Dieser Channeltyp|Die Discord-Testnachricht|Der Ergebnis-Test|Die Fahrer-WM|TCWM)/.test(error.message)) return error.message;
   return fallback;
 }
 

@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 const routeLabels = [
   { path: "/dashboard", title: "Dashboard", context: "Persönliche Rennzentrale" },
   { path: "/calendar", title: "Rennkalender", context: "Aktuelle Saison" },
-  { path: "/championship", title: "Meisterschaft", context: "Fahrer & Teams" },
+  { path: "/championship/team-principals", title: "Gesamt-Team-WM", context: "Alle Ligen F1–F6" },
+  { path: "/championship", title: "Meisterschaft", context: "Fahrer- & Team-WM" },
   { path: "/results", title: "Ergebnisse", context: "Offizielle Klassifikationen" },
+  { path: "/admin/results", title: "Ergebnis-Center", context: "Qualifying & Rennen eintragen" },
   { path: "/drivers", title: "Fahrer", context: "Ligaübersicht" },
   { path: "/teams", title: "Teams", context: "Ligaübersicht" },
   { path: "/notifications", title: "Benachrichtigungen", context: "Deine Inbox" },
@@ -28,11 +30,11 @@ export default function RouteContext() {
 
   return (
     <div className="min-w-0">
-      <p className="truncate text-xs font-black uppercase tracking-[0.08em] text-white sm:text-sm">
+      <p className="truncate text-sm font-black uppercase tracking-[0.06em] text-white sm:text-base">
         {match?.title ?? "FRL Race Control"}
       </p>
-      <p className="mt-0.5 hidden truncate text-[0.62rem] uppercase tracking-[0.12em] text-slate-600 sm:block">
-        {match?.context ?? "Formula Realistic League"}
+      <p className="hidden truncate text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-slate-500 sm:block">
+        {match?.context ?? "F1 Realistic League"}
       </p>
     </div>
   );

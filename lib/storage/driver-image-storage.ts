@@ -3,8 +3,10 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import {
+  DRIVER_IMAGE_MAX_BYTES,
   DRIVER_IMAGE_MAX_EDGE,
   DRIVER_IMAGE_THUMB_EDGE,
+  DRIVER_RENDER_MAX_BYTES,
   DriverImageError,
   validateDriverImageFile,
 } from "./driver-image";
@@ -44,7 +46,7 @@ function client(): SupabaseClient {
 
 export async function processDriverImage(file: File, purpose: "profile" | "result" = "profile") {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  validateDriverImageFile(file.name, file.type, file.size, bytes);
+  validateDriverImageFile(file.name, file.type, file.size, bytes, purpose === "result" ? DRIVER_RENDER_MAX_BYTES : DRIVER_IMAGE_MAX_BYTES);
   try {
     const source = sharp(bytes, { failOn: "error", limitInputPixels: 40_000_000 }).rotate();
     const metadata = await source.metadata();
@@ -56,7 +58,10 @@ export async function processDriverImage(file: File, purpose: "profile" | "resul
       .resize(purpose === "result"
         ? { width: 1400, height: 1800, fit: "inside", withoutEnlargement: true }
         : { width: DRIVER_IMAGE_MAX_EDGE, height: DRIVER_IMAGE_MAX_EDGE, fit: "cover", position: "attention", withoutEnlargement: true })
-      .webp({ quality: 88, alphaQuality: 100, effort: 5 })
+      // Renders are print-quality artwork: near-lossless colour, lossless alpha edges.
+      .webp(purpose === "result"
+        ? { quality: 95, alphaQuality: 100, smartSubsample: true, effort: 5 }
+        : { quality: 88, alphaQuality: 100, effort: 5 })
       .toBuffer();
     const thumbnail = await source
       .clone()

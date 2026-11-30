@@ -53,10 +53,10 @@ export const qualifyingFormatLabels: Record<QualifyingFormat, string> = {
 };
 
 export const resultGraphicTypeLabels: Record<ResultGraphicType, string> = {
-  [ResultGraphicType.QualifyingClassification]: "Qualifying Classification",
-  [ResultGraphicType.RaceClassification]: "Race Classification",
-  [ResultGraphicType.DriverChampionship]: "Drivers’ Championship",
-  [ResultGraphicType.ConstructorChampionship]: "Constructors’ Championship",
+  [ResultGraphicType.QualifyingClassification]: "Qualifying",
+  [ResultGraphicType.RaceClassification]: "Rennergebnis",
+  [ResultGraphicType.DriverChampionship]: "Fahrer-WM",
+  [ResultGraphicType.ConstructorChampionship]: "TCWM",
 };
 
 export const resultGapModeLabels: Record<ResultGapMode, string> = {
@@ -105,15 +105,15 @@ export const championshipAuditActionLabels: Record<
   [ChampionshipAuditAction.GlobalWeekendInvalidated]:
     "Globales Rennwochenende invalidiert",
   [ChampionshipAuditAction.GlobalStandingsRebuilt]:
-    "Teamchef-WM neu berechnet",
+    "Gesamt-Team-WM neu berechnet",
 };
 
 export const globalWeekendStatusLabels: Record<
   GlobalWeekendStatus,
   string
 > = {
-  [GlobalWeekendStatus.Pending]: "Wartet auf vollständige Daten",
-  [GlobalWeekendStatus.Finalized]: "Finalisiert",
+  [GlobalWeekendStatus.Pending]: "Noch keine Ergebnisse",
+  [GlobalWeekendStatus.Finalized]: "Gezählt",
   [GlobalWeekendStatus.Invalidated]: "Neuprüfung erforderlich",
 };
 

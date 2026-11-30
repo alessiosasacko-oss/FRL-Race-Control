@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import { useLiveActionState as useActionState } from "@/components/live/useLiveActionState";
 import FormMessage from "@/components/ui/FormMessage";
+import { DiscordChannelPurpose } from "@/domain";
 import {
   reloadDiscordChannelsAction,
   saveLeagueDiscordChannelMatrixAction,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/live/data-events";
 import {
   suggestLeagueChannel,
+  type DiscordChannelTestKind,
   type DiscordChannelMatrixData,
   type DiscordChannelOption,
   type LeagueChannelMatrixRow,
@@ -46,6 +48,32 @@ function channelProblem(channelId: string | null, channels: readonly DiscordChan
   const channel = channels.find((candidate) => candidate.id === channelId);
   if (!channel) return "Channel wurde auf Discord gelöscht";
   return channel.selectable ? null : channel.unavailableReason ?? "Channel ist ungeeignet";
+}
+
+function purposeProblem(input: {
+  channelId: string | null;
+  originalChannelId: string | null;
+  channels: readonly DiscordChannelOption[];
+  configuredPurposes: readonly DiscordChannelPurpose[];
+  purpose: DiscordChannelPurpose;
+  missingLabel: string;
+  inconsistent: boolean;
+  inconsistentLabel: string;
+  normalizationConfirmed: boolean;
+}): string | null {
+  if (!input.channelId) {
+    return input.inconsistent ? input.inconsistentLabel : input.missingLabel;
+  }
+  const channel = input.channels.find((candidate) => candidate.id === input.channelId);
+  if (input.purpose === DiscordChannelPurpose.TeamStandings && channel && !channel.canSend) {
+    return "TCWM konnte nicht an Discord gesendet werden.";
+  }
+  const problem = channelProblem(input.channelId, input.channels);
+  if (problem) return problem;
+  const selectionChanged = input.channelId !== input.originalChannelId;
+  return input.normalizationConfirmed || selectionChanged || input.configuredPurposes.includes(input.purpose)
+    ? null
+    : input.missingLabel;
 }
 
 export default function DiscordChannelMatrix({ data }: { data: DiscordChannelMatrixData }) {
@@ -120,7 +148,7 @@ export default function DiscordChannelMatrix({ data }: { data: DiscordChannelMat
     });
   }
 
-  function testChannel(row: LeagueChannelMatrixRow, kind: "RESULT" | "STANDINGS") {
+  function testChannel(row: LeagueChannelMatrixRow, kind: DiscordChannelTestKind) {
     const selection = selectionsByLeague.get(row.leagueId);
     const channelId = kind === "RESULT" ? selection?.resultChannelId : selection?.standingsChannelId;
     const key = `${row.leagueId}:${kind}`;
@@ -141,33 +169,41 @@ export default function DiscordChannelMatrix({ data }: { data: DiscordChannelMat
 
   function rowContent(row: LeagueChannelMatrixRow): ReactNode[] {
     const selection = selectionsByLeague.get(row.leagueId)!;
-    const resultProblem = row.resultInconsistent && !selection.resultChannelId
-      ? "Uneinheitliche Ergebnis-Zuordnung"
-      : channelProblem(selection.resultChannelId, channels) ?? (
-          !normalizationConfirmed && selection.resultChannelId === row.resultChannelId && row.resultPurposeCount !== 3
-            ? `${3 - row.resultPurposeCount} interne Zuordnung${3 - row.resultPurposeCount === 1 ? "" : "en"} fehlt`
-            : null
-        );
-    const standingsProblem = row.standingsInconsistent && !selection.standingsChannelId
-      ? "Uneinheitliche Tabellen-Zuordnung"
-      : channelProblem(selection.standingsChannelId, channels) ?? (
-          !normalizationConfirmed && selection.standingsChannelId === row.standingsChannelId && row.standingsPurposeCount !== 2
-            ? `${2 - row.standingsPurposeCount} interne Zuordnung${2 - row.standingsPurposeCount === 1 ? "" : "en"} fehlt`
-            : null
-        );
+    const statusItems = [
+      { purpose: DiscordChannelPurpose.QualifyingResults, label: "Qualifying", channelId: selection.resultChannelId, originalChannelId: row.resultChannelId, missingLabel: "Qualifying-Zuordnung fehlt", inconsistent: row.resultInconsistent, inconsistentLabel: "Uneinheitliche Ergebnis-Zuordnung" },
+      { purpose: DiscordChannelPurpose.SprintResults, label: "Sprint", channelId: selection.resultChannelId, originalChannelId: row.resultChannelId, missingLabel: "Sprint-Zuordnung fehlt", inconsistent: row.resultInconsistent, inconsistentLabel: "Uneinheitliche Ergebnis-Zuordnung" },
+      { purpose: DiscordChannelPurpose.RaceResults, label: "Rennergebnis", channelId: selection.resultChannelId, originalChannelId: row.resultChannelId, missingLabel: "Rennergebnis-Zuordnung fehlt", inconsistent: row.resultInconsistent, inconsistentLabel: "Uneinheitliche Ergebnis-Zuordnung" },
+      { purpose: DiscordChannelPurpose.DriverStandings, label: "Fahrer-WM", channelId: selection.standingsChannelId, originalChannelId: row.standingsChannelId, missingLabel: "Fahrer-WM-Zuordnung fehlt", inconsistent: row.standingsInconsistent, inconsistentLabel: "Uneinheitliche Tabellen-Zuordnung" },
+      { purpose: DiscordChannelPurpose.TeamStandings, label: "TCWM", channelId: selection.standingsChannelId, originalChannelId: row.standingsChannelId, missingLabel: "TCWM-Zuordnung fehlt", inconsistent: row.standingsInconsistent, inconsistentLabel: "Uneinheitliche Tabellen-Zuordnung" },
+    ].map((item) => ({
+      ...item,
+      problem: purposeProblem({
+        ...item,
+        channels,
+        configuredPurposes: row.configuredPurposes,
+        normalizationConfirmed,
+      }),
+    }));
+    const resultTestProblem = channelProblem(selection.resultChannelId, channels);
+    const standingsTestProblem = channelProblem(selection.standingsChannelId, channels);
     const suggestedResult = row.suggestedResultChannelId ?? suggestLeagueChannel(channels, row.leagueCode, "RESULT");
     const suggestedStandings = row.suggestedStandingsChannelId ?? suggestLeagueChannel(channels, row.leagueCode, "STANDINGS");
     return [
-        <DiscordChannelSelect key="result" label="Ergebnis-Channel" channels={channels} value={selection.resultChannelId} onChange={(value) => updateSelection(row.leagueId, "resultChannelId", value)} suggestedChannelId={suggestedResult} disabled={!data.guildSettingsId || channelLoadError} />,
-        <DiscordChannelSelect key="standings" label="Tabellen-Channel" channels={channels} value={selection.standingsChannelId} onChange={(value) => updateSelection(row.leagueId, "standingsChannelId", value)} suggestedChannelId={suggestedStandings} disabled={!data.guildSettingsId || channelLoadError} />,
+        <DiscordChannelSelect key="result" label="Ergebnis-Channel" description="Qualifying · Sprint · Rennen" channels={channels} value={selection.resultChannelId} onChange={(value) => updateSelection(row.leagueId, "resultChannelId", value)} suggestedChannelId={suggestedResult} disabled={!data.guildSettingsId || channelLoadError} />,
+        <DiscordChannelSelect key="standings" label="Fahrer-WM & TCWM Channel" description="Fahrer-WM und TCWM / Team-WM werden in diesen Channel gesendet." channels={channels} value={selection.standingsChannelId} onChange={(value) => updateSelection(row.leagueId, "standingsChannelId", value)} suggestedChannelId={suggestedStandings} disabled={!data.guildSettingsId || channelLoadError} />,
         <div key="status" className="space-y-1 text-xs">
-          <p className={`flex items-start gap-1.5 ${resultProblem ? "text-amber-300" : "text-emerald-300"}`}>{resultProblem ? <AlertTriangle className="mt-0.5 shrink-0" size={14} /> : <CheckCircle2 className="mt-0.5 shrink-0" size={14} />}{resultProblem ?? "Ergebnisse verbunden"}</p>
-          <p className={`flex items-start gap-1.5 ${standingsProblem ? "text-amber-300" : "text-emerald-300"}`}>{standingsProblem ? <AlertTriangle className="mt-0.5 shrink-0" size={14} /> : <CheckCircle2 className="mt-0.5 shrink-0" size={14} />}{standingsProblem ?? "Tabellen verbunden"}</p>
+          {statusItems.map((item) => (
+            <p key={item.purpose} className={`flex items-start gap-1.5 ${item.problem ? "text-amber-300" : "text-emerald-300"}`}>
+              {item.problem ? <AlertTriangle className="mt-0.5 shrink-0" size={14} /> : <CheckCircle2 className="mt-0.5 shrink-0" size={14} />}
+              {item.problem ?? `${item.label} verbunden`}
+            </p>
+          ))}
         </div>,
         <div key="tests" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-          <button type="button" disabled={testPending || Boolean(resultProblem)} onClick={() => testChannel(row, "RESULT")} className="wizard-secondary-button min-h-11 w-full justify-center"><FlaskConical size={15} />Ergebnis testen</button>
-          <button type="button" disabled={testPending || Boolean(standingsProblem)} onClick={() => testChannel(row, "STANDINGS")} className="wizard-secondary-button min-h-11 w-full justify-center"><FlaskConical size={15} />Tabellen testen</button>
-          {["RESULT", "STANDINGS"].map((kind) => {
+          <button type="button" disabled={testPending || Boolean(resultTestProblem)} onClick={() => testChannel(row, "RESULT")} className="wizard-secondary-button min-h-11 w-full justify-center"><FlaskConical size={15} />Ergebnis testen</button>
+          <button type="button" disabled={testPending || Boolean(standingsTestProblem)} onClick={() => testChannel(row, "DRIVER_STANDINGS")} className="wizard-secondary-button min-h-11 w-full justify-center"><FlaskConical size={15} />Fahrer-WM testen</button>
+          <button type="button" disabled={testPending || Boolean(standingsTestProblem)} onClick={() => testChannel(row, "TEAM_STANDINGS")} className="wizard-secondary-button min-h-11 w-full justify-center"><FlaskConical size={15} />TCWM testen</button>
+          {(["RESULT", "DRIVER_STANDINGS", "TEAM_STANDINGS"] as const).map((kind) => {
             const message = testMessages[`${row.leagueId}:${kind}`];
             return message ? <p key={kind} role="status" className={`text-xs ${message.status === "success" ? "text-emerald-300" : "text-red-300"}`}>{message.message}</p> : null;
           })}
@@ -206,7 +242,7 @@ export default function DiscordChannelMatrix({ data }: { data: DiscordChannelMat
       <div className="mt-5 hidden lg:block">
         <div className="overflow-x-auto rounded-xl border border-slate-800">
           <table className="w-full min-w-[1100px] table-fixed text-left">
-            <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-500"><tr><th className="w-24 p-4">Liga</th><th className="p-4">Ergebnis-Channel</th><th className="p-4">Tabellen-Channel</th><th className="w-52 p-4">Status</th><th className="w-52 p-4">Test</th></tr></thead>
+            <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-500"><tr><th className="w-24 p-4">Liga</th><th className="p-4">Ergebnis-Channel</th><th className="p-4">Fahrer-WM & TCWM</th><th className="w-52 p-4">Status</th><th className="w-52 p-4">Test</th></tr></thead>
             <tbody>{data.rows.map((row) => <tr key={row.leagueId} className="border-t border-slate-800 align-top"><td className="p-4"><strong className="text-xl text-white">{row.leagueCode}</strong><span className="mt-1 block text-xs text-slate-500">{row.leagueName}</span></td>{rowContent(row).map((child, index) => <td key={index} className="p-4">{child}</td>)}</tr>)}</tbody>
           </table>
         </div>

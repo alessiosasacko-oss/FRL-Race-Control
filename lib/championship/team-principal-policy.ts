@@ -5,6 +5,12 @@ export type GlobalWeekendBlockReason =
   | "RESULTS_INCOMPLETE"
   | "TEAM_ORGANIZATION_MISSING";
 
+/**
+ * The cross-league team championship counts live: every published race or
+ * sprint result of any league flows into the standings immediately. A weekend
+ * is only blocked when there is nothing to count yet, or when a scoring team
+ * has no global organization (its points could not be attributed).
+ */
 export function globalWeekendBlockReason(input: {
   activeLeagueIds: readonly number[];
   requiredSessions: readonly ResultSession[];
@@ -12,16 +18,44 @@ export function globalWeekendBlockReason(input: {
   unmappedTeamIds: readonly number[];
 }): GlobalWeekendBlockReason | null {
   if (input.activeLeagueIds.length === 0) return "NO_ACTIVE_LEAGUES";
-  const complete = input.activeLeagueIds.every((leagueId) =>
-    input.requiredSessions.every((session) =>
-      input.publishedSessionKeys.has(`${leagueId}:${session}`),
-    ),
+  const hasCountableResult = [...input.publishedSessionKeys].some(
+    (key) =>
+      key.endsWith(`:${ResultSession.Race}`) ||
+      key.endsWith(`:${ResultSession.Sprint}`),
   );
-  if (!complete) return "RESULTS_INCOMPLETE";
+  if (!hasCountableResult) return "RESULTS_INCOMPLETE";
   if (input.unmappedTeamIds.length > 0) {
     return "TEAM_ORGANIZATION_MISSING";
   }
   return null;
+}
+
+/** True once every active league has published every required session. */
+export function isGlobalWeekendComplete(input: {
+  activeLeagueIds: readonly number[];
+  requiredSessions: readonly ResultSession[];
+  publishedSessionKeys: ReadonlySet<string>;
+}): boolean {
+  return (
+    input.activeLeagueIds.length > 0 &&
+    input.activeLeagueIds.every((leagueId) =>
+      input.requiredSessions.every((session) =>
+        input.publishedSessionKeys.has(`${leagueId}:${session}`),
+      ),
+    )
+  );
+}
+
+/** Number of active leagues whose race/sprint result is already published. */
+export function countedLeagueCount(input: {
+  activeLeagueIds: readonly number[];
+  publishedSessionKeys: ReadonlySet<string>;
+}): number {
+  return input.activeLeagueIds.filter(
+    (leagueId) =>
+      input.publishedSessionKeys.has(`${leagueId}:${ResultSession.Race}`) ||
+      input.publishedSessionKeys.has(`${leagueId}:${ResultSession.Sprint}`),
+  ).length;
 }
 
 export type GlobalContributionInput = {

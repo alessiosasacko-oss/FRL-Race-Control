@@ -4,8 +4,31 @@ import sharp from "sharp";
 import { logger } from "@/lib/observability/logger";
 import { getConnectedDiscordClient } from "./client";
 import { requireSelectableDiscordChannel } from "./channels";
+import type { DiscordChannelTestKind } from "./channel-matrix";
 
-export type DiscordChannelTestKind = "RESULT" | "STANDINGS";
+const testCopy: Record<
+  DiscordChannelTestKind,
+  { heading: string; channelLabel: string; fileSlug: string; failure: string }
+> = {
+  RESULT: {
+    heading: "ERGEBNISSE",
+    channelLabel: "Ergebnis-Channel",
+    fileSlug: "result",
+    failure: "Der Ergebnis-Test konnte nicht an Discord gesendet werden.",
+  },
+  DRIVER_STANDINGS: {
+    heading: "FAHRER-WM",
+    channelLabel: "Fahrer-WM-Channel",
+    fileSlug: "driver-standings",
+    failure: "Die Fahrer-WM konnte nicht an Discord gesendet werden.",
+  },
+  TEAM_STANDINGS: {
+    heading: "TCWM",
+    channelLabel: "TCWM-Channel",
+    fileSlug: "tcwm",
+    failure: "TCWM konnte nicht an Discord gesendet werden.",
+  },
+};
 
 function escapeXml(value: string): string {
   return value.replace(/[&<>'"]/g, (character) => ({
@@ -21,7 +44,7 @@ export async function renderDiscordChannelTestGraphic(
   leagueCode: string,
   kind: DiscordChannelTestKind,
 ): Promise<Buffer> {
-  const heading = kind === "RESULT" ? "ERGEBNISSE" : "FAHRER-WM & TEAM-WM";
+  const heading = testCopy[kind].heading;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
     <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07111f"/><stop offset="1" stop-color="#02060b"/></linearGradient><pattern id="p" width="56" height="56" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><rect width="24" height="56" fill="#ffffff" opacity=".025"/></pattern></defs>
     <rect width="960" height="540" fill="url(#bg)"/><rect width="960" height="540" fill="url(#p)"/>
@@ -52,13 +75,13 @@ export async function sendDiscordChannelTest(input: {
   if (!channel || !("send" in channel)) {
     throw new Error("Der gewählte Kanal ist kein unterstützter Textkanal.");
   }
-  const label = input.kind === "RESULT" ? "Ergebnis-Channel" : "Tabellen-Channel";
+  const copy = testCopy[input.kind];
   try {
     const message = await channel.send({
-      content: `FRL Race Control · ${input.leagueCode} ${label} erfolgreich verbunden.`,
+      content: `FRL Race Control · ${input.leagueCode} ${copy.channelLabel} erfolgreich verbunden.`,
       files: [{
         attachment: await renderDiscordChannelTestGraphic(input.leagueCode, input.kind),
-        name: `frl-${input.leagueCode.toLowerCase()}-${input.kind.toLowerCase()}-test.png`,
+        name: `frl-${input.leagueCode.toLowerCase()}-${copy.fileSlug}-test.png`,
       }],
     });
     return { channelName: option.name, messageId: message.id };
@@ -68,6 +91,6 @@ export async function sendDiscordChannelTest(input: {
       leagueCode: input.leagueCode,
       kind: input.kind,
     });
-    throw new Error("Die Discord-Testnachricht konnte nicht gesendet werden.");
+    throw new Error(copy.failure);
   }
 }

@@ -3,7 +3,9 @@ import test from "node:test";
 import { ResultSession } from "@/domain";
 import {
   aggregateGlobalContributions,
+  countedLeagueCount,
   globalWeekendBlockReason,
+  isGlobalWeekendComplete,
   rankGlobalStandings,
 } from "./team-principal-policy";
 
@@ -27,24 +29,33 @@ test("global weekend requires at least one active league", () => {
   );
 });
 
-test("one missing league result blocks global finalization", () => {
+test("one published league result already counts live", () => {
+  const partial = {
+    ...completeWeekend,
+    publishedSessionKeys: new Set([`1:${ResultSession.Race}`]),
+  };
+  assert.equal(globalWeekendBlockReason(partial), null);
+  assert.equal(isGlobalWeekendComplete(partial), false);
+  assert.equal(countedLeagueCount(partial), 1);
+});
+
+test("qualifying alone gives nothing to count yet", () => {
   assert.equal(
     globalWeekendBlockReason({
       ...completeWeekend,
-      publishedSessionKeys: new Set([`1:${ResultSession.Race}`]),
+      publishedSessionKeys: new Set([`1:${ResultSession.Qualifying}`]),
     }),
     "RESULTS_INCOMPLETE",
   );
 });
 
-test("sprint weekends require sprint and race per league", () => {
-  assert.equal(
-    globalWeekendBlockReason({
-      ...completeWeekend,
-      requiredSessions: [ResultSession.Sprint, ResultSession.Race],
-    }),
-    "RESULTS_INCOMPLETE",
-  );
+test("sprint weekends are complete only with sprint and race per league", () => {
+  const sprintWeekend = {
+    ...completeWeekend,
+    requiredSessions: [ResultSession.Sprint, ResultSession.Race],
+  };
+  assert.equal(globalWeekendBlockReason(sprintWeekend), null);
+  assert.equal(isGlobalWeekendComplete(sprintWeekend), false);
 });
 
 test("teams without stable organizations block aggregation", () => {
@@ -59,6 +70,8 @@ test("teams without stable organizations block aggregation", () => {
 
 test("complete league results finalize safely", () => {
   assert.equal(globalWeekendBlockReason(completeWeekend), null);
+  assert.equal(isGlobalWeekendComplete(completeWeekend), true);
+  assert.equal(countedLeagueCount(completeWeekend), 2);
 });
 
 test("organization points aggregate across leagues", () => {

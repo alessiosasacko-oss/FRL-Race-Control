@@ -4,7 +4,7 @@ import {
   type Prisma,
   type PrismaClient,
 } from "@/generated/prisma/client";
-import type { DiscordChannelPurpose } from "@/domain";
+import { DiscordChannelPurpose } from "@/domain";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { isControlledResultGraphicUrl } from "@/lib/graphics/result-graphic-storage";
 import { logger } from "@/lib/observability/logger";
@@ -15,6 +15,7 @@ import {
   type DiscordMessagePayload,
 } from "./types";
 import { RESULT_GRAPHIC_DISCORD_MAX_ATTEMPTS, resultGraphicScopeKeys } from "./result-graphic-policy";
+import { requiresExactLeagueChannel } from "./channel-matrix";
 
 type DatabaseClient = PrismaClient | Prisma.TransactionClient;
 const MAX_ATTEMPTS = 5;
@@ -167,7 +168,7 @@ export async function processDiscordOutbox(
       }
 
       const scopeKeys = delivery.leagueId
-        ? delivery.resultGraphicId
+        ? delivery.resultGraphicId || requiresExactLeagueChannel(delivery.purpose as DiscordChannelPurpose)
           ? resultGraphicScopeKeys(delivery.leagueId)
           : [`LEAGUE:${delivery.leagueId}`, "GLOBAL"]
         : ["GLOBAL"];
@@ -246,8 +247,11 @@ export async function processDiscordOutbox(
       const maxAttempts = delivery.resultGraphicId
         ? RESULT_GRAPHIC_DISCORD_MAX_ATTEMPTS
         : MAX_ATTEMPTS;
-      const lastError =
-        error instanceof Error ? error.message.slice(0, 2000) : String(error);
+      const lastError = delivery.purpose === DiscordChannelPurpose.TeamStandings
+        ? "TCWM konnte nicht an Discord gesendet werden."
+        : error instanceof Error
+          ? error.message.slice(0, 2000)
+          : String(error);
       await prisma.discordDelivery.update({
         where: { id: delivery.id },
         data: {

@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import sharp from "sharp";
-import { resultTeamRenderImage } from "./team-render-slots";
+import { resolveResultSeat, resultTeamRenderImage, seasonDriverSeat, teamSeatImage, teamSeatImages, type ResultSeatSource, type SeasonSeatAssignment } from "./team-render-slots";
 import { hydrateGraphicAssets } from "./result-graphic-storage";
 import { ownedTeamDriverRenderPaths } from "@/lib/storage/driver-image-storage";
 import { preparedTextGraphic } from "./testing/text-render-fixtures";
 import { ResultGraphicType } from "@/domain/enums";
 import { resultGraphicSvg } from "./result-graphic-renderer";
+import { graphicFixture } from "./testing/fixtures";
 
 const migration = readFileSync("prisma/migrations/20261006120000_team_driver_render_slots/migration.sql", "utf8");
 
@@ -144,4 +145,77 @@ test("team render endpoints enforce admin auth, server storage, concurrency and 
   assert.match(route, /changed.count !== 1/); assert.match(route, /ownedTeamDriverRenderPaths/); assert.match(route, /writeSystemAudit/);
   assert.match(assignment, /isolationLevel: "Serializable"/); assert.match(assignment, /lineupStatus: "PRIMARY"/);
   assert.doesNotMatch(readFileSync("components/master-data/TeamDriverRenders.tsx", "utf8"), /SERVICE_ROLE|createClient/);
+});
+
+test("seat resolution: team A/B, driver 1/2, transfers between seasons and historical races", () => {
+  const teams = [
+    { id: 10, driverOneGraphicImageUrl: "A-1", driverTwoGraphicImageUrl: "A-2" },
+    { id: 20, driverOneGraphicImageUrl: "B-1", driverTwoGraphicImageUrl: null },
+  ];
+  const row = (patch: Partial<ResultSeatSource>): ResultSeatSource => ({ driverId: 1, substitute: false, expectedDriverId: null, representedOrganizationId: 10, graphicSlot: null, graphicOrganizationId: null, ...patch });
+  // Season 7: A = drivers 1 (seat 1) and 2 (seat 2); B = driver 3 (seat 1), driver 4 without a seat.
+  const season7: SeasonSeatAssignment[] = [
+    { driverId: 1, organizationId: 10, graphicSlot: 1 }, { driverId: 2, organizationId: 10, graphicSlot: 2 },
+    { driverId: 3, organizationId: 20, graphicSlot: 1 }, { driverId: 4, organizationId: 20, graphicSlot: null },
+  ];
+  const image = (source: ResultSeatSource, seats: SeasonSeatAssignment[]) => teamSeatImage(resolveResultSeat(source, seats), teams);
+  assert.equal(image(row({ driverId: 1 }), season7), "A-1", "Team A driver 1");
+  assert.equal(image(row({ driverId: 2 }), season7), "A-2", "Team A driver 2");
+  assert.equal(image(row({ driverId: 3, representedOrganizationId: 20 }), season7), "B-1", "Team B driver 1");
+  assert.equal(image(row({ driverId: 4, representedOrganizationId: 20 }), season7), null, "Team B driver without seat -> fallback");
+
+  // Season 8: driver 1 moved to team B seat 2 (no artwork there), driver 3 moved to team A seat 1.
+  const season8: SeasonSeatAssignment[] = [{ driverId: 1, organizationId: 20, graphicSlot: 2 }, { driverId: 3, organizationId: 10, graphicSlot: 1 }];
+  assert.equal(image(row({ driverId: 1, representedOrganizationId: 20 }), season8), null, "missing team image keeps the fallback chain");
+  assert.equal(image(row({ driverId: 3, representedOrganizationId: 10 }), season8), "A-1");
+  // Graphics of season 7 keep using season 7 line-ups (queries are scoped to the race season).
+  assert.equal(image(row({ driverId: 1 }), season7), "A-1");
+
+  // Mid-season transfer: an old race for team A must never show team B artwork.
+  const afterTransfer: SeasonSeatAssignment[] = [{ driverId: 1, organizationId: 20, graphicSlot: 1 }];
+  assert.equal(image(row({ driverId: 1, representedOrganizationId: 10 }), afterTransfer), null);
+  // ...while a captured snapshot preserves the historical seat even after swaps or transfers.
+  assert.equal(image(row({ driverId: 1, representedOrganizationId: 10, graphicSlot: 2, graphicOrganizationId: 10 }), afterTransfer), "A-2");
+  assert.equal(resultTeamRenderImage({ graphicSlot: 1, graphicOrganizationId: 20 }, teams), "B-1");
+
+  // Substitutes inherit the seat of the regular driver they replaced, never their own.
+  assert.equal(image(row({ driverId: 99, substitute: true, expectedDriverId: 2 }), season7), "A-2");
+  assert.equal(image(row({ driverId: 99, substitute: true, expectedDriverId: null }), season7), null);
+  assert.equal(image(row({ driverId: 2, representedOrganizationId: null }), season7), null, "legacy team without organization");
+
+  assert.deepEqual(seasonDriverSeat(2, season7), { organizationId: 10, slot: 2 });
+  assert.equal(seasonDriverSeat(4, season7), null);
+  assert.deepEqual(teamSeatImages(10, teams), ["A-1", "A-2"]);
+  assert.deepEqual(teamSeatImages(20, teams), ["B-1"]);
+  assert.deepEqual(teamSeatImages(30, teams), []);
+});
+
+test("render artwork is never stretched or cropped, team line-ups show both seats", async () => {
+  const png = async (color: string) => `data:image/png;base64,${(await sharp({ create: { width: 20, height: 40, channels: 4, background: color } }).png().toBuffer()).toString("base64")}`;
+  const [one, two, photo] = await Promise.all([png("#ff278b"), png("#38e8e1"), png("#ffffff")]);
+  const data = graphicFixture(10);
+  data.template = ResultGraphicType.ConstructorChampionship;
+  data.leaderLabel = "LEADERS";
+  data.leader = { ...data.leader!, badge: "APX", imageDataUrl: one, secondaryImageDataUrl: two, imageKind: "render" };
+  const svg = resultGraphicSvg(data);
+  assert.ok(svg.includes(one) && svg.includes(two), "both team seat renders");
+  const tags = svg.match(/<image href="data:image\/png;base64,[^"]+"[^>]*>/g) ?? [];
+  const renders = tags.filter((tag) => tag.includes(one) || tag.includes(two));
+  assert.equal(renders.length, 2);
+  for (const tag of renders) assert.match(tag, /preserveAspectRatio="xMidYMax meet"/);
+  for (const template of ["WINNER", "POLE", "FASTEST_LAP", "PODIUM", "FRONT_ROW", "GRID", ResultGraphicType.RaceClassification, ResultGraphicType.QualifyingClassification, ResultGraphicType.DriverChampionship] as const) {
+    const session = await preparedTextGraphic(template === ResultGraphicType.DriverChampionship ? ResultGraphicType.RaceClassification : template);
+    session.template = template;
+    session.rows = session.rows.map((value) => ({ ...value, imageDataUrl: one, imageKind: "render" as const }));
+    session.highlights = session.highlights!.map((driver) => ({ ...driver, imageDataUrl: one, imageKind: "render" as const }));
+    session.leader = session.highlights[0];
+    const output = resultGraphicSvg(session);
+    const used = (output.match(/<image href="data:image\/png;base64,[^"]+"[^>]*>/g) ?? []).filter((tag) => tag.includes(one));
+    assert.ok(used.length > 0, template);
+    for (const tag of used) assert.match(tag, /xMidYMax meet/, `${template}: render stays complete and undistorted`);
+    session.leader = { ...session.leader!, imageDataUrl: photo, imageKind: "profile" };
+    session.highlights = [session.leader, ...session.highlights.slice(1)];
+    session.rows = session.rows.map((value, index) => index === 0 ? { ...value, imageDataUrl: photo, imageKind: "profile" as const } : value);
+    assert.match(resultGraphicSvg(session), /preserveAspectRatio="xMidYMin slice"/, `${template}: photos keep the head visible`);
+  }
 });
