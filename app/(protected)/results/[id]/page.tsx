@@ -394,6 +394,11 @@ function ResultMarkers({ result }: { result: SessionResult }) {
           +{result.effectivePenaltyMs / 1000}s
         </span>
       ) : null}
+      {result.licensePoints > 0 ? (
+        <span className="rounded border border-red-500/40 bg-red-500/15 px-2 py-1 text-xs font-bold text-red-100" title="Strafpunkte">
+          {result.licensePoints} SP
+        </span>
+      ) : null}
     </div>
   );
 }

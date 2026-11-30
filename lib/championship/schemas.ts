@@ -89,6 +89,7 @@ const resultRowSchema = z.object({
   manualOverride: z.boolean(),
   manualPenaltySeconds: z.coerce.number().nonnegative(),
   penaltySeconds: z.coerce.number().nonnegative().default(0),
+  licensePoints: z.coerce.number().int().min(0).max(20).default(0),
   manualDisqualified: z.boolean(),
   manualOverrideReason: z
     .preprocess(
@@ -127,6 +128,7 @@ const draftResultRowSchema = z.object({
   manualOverride: z.boolean(),
   manualPenaltySeconds: z.coerce.number().nonnegative(),
   manualDisqualified: z.boolean(),
+  licensePoints: z.coerce.number().int().min(0).max(20).default(0),
   manualOverrideReason: z
     .preprocess(
       (value) => (value === "" || value === null ? null : value),
@@ -230,18 +232,6 @@ export const resultSubmissionSchema = z
         if (result[field] && parseFastestLapInput(result[field]) === null) {
           context.addIssue({ code: "custom", path: ["results", index, field], message: "Bitte eine gültige Qualifying-Zeit eingeben." });
         }
-      }
-      if (
-        result.manualOverride &&
-        (!result.manualOverrideReason ||
-          result.manualOverrideReason.length < 3)
-      ) {
-        context.addIssue({
-          code: "custom",
-          path: ["results", index, "manualOverrideReason"],
-          message:
-            "Eine manuelle Anpassung benötigt eine kurze Begründung.",
-        });
       }
       if (
         result.substitute &&
