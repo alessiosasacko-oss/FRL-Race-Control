@@ -14,6 +14,7 @@ import {
   Map,
   Palette,
   Settings2,
+  Shield,
   Trophy,
   UserCog,
   Users,
@@ -32,6 +33,7 @@ export const leagueNavigationItems = [
   { name: "Fahrer", href: "/drivers", icon: Users, permission: Permission.ViewMasterData },
   { name: "Teams", href: "/teams", icon: Flag, permission: Permission.ViewMasterData },
   { name: "Finanzen", href: "/finance", icon: Landmark, permission: Permission.ViewFinance },
+  { name: "Mein Team", href: "/team", icon: Shield, permission: Permission.ViewRaceControl },
 ] as const;
 
 export const administrationNavigationItems = [

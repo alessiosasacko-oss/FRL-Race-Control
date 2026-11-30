@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { Download, EyeOff, Flag, Medal, Timer, Trophy } from "lucide-react";
 import { notFound } from "next/navigation";
 import AppLayout from "@/components/layout/AppLayout";
+import ResultGraphicPreview from "@/components/championship/ResultGraphicPreview";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import SectionHeader from "@/components/ui/SectionHeader";
@@ -11,7 +12,7 @@ import CountryFlag from "@/components/ui/CountryFlag";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
 import { ResultGraphicType, resultGraphicTypeLabels, resultSessionLabels, resultStatusLabels } from "@/domain";
-import { Permission } from "@/lib/auth/permissions";
+import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import {
   leagueAccentColor,
@@ -41,7 +42,8 @@ export default async function ResultPage({
   params,
   searchParams,
 }: ResultPageProps) {
-  await requirePermission(Permission.ViewChampionship);
+  const user = await requirePermission(Permission.ViewChampionship);
+  const canManageResults = hasPermission(user.roles, Permission.ManageResults);
   const parsedId = entityIdSchema.safeParse((await params).id);
   if (!parsedId.success) notFound();
 
@@ -191,6 +193,23 @@ export default async function ResultPage({
                 title="Noch keine Ergebnisse"
                 description="Für diese Sitzung wurde noch keine Klassifikation veröffentlicht."
               />
+            ) : null}
+
+            {canManageResults && session.results.length > 0 ? (
+              <details className="mt-5 rounded-[var(--radius-card)] border border-slate-800 bg-[var(--color-card)]">
+                <summary className="flex min-h-12 cursor-pointer items-center px-4 py-3 text-sm font-bold uppercase tracking-[0.06em] text-slate-300">
+                  Grafiken erzeugen · {resultSessionLabels[session.session]}
+                </summary>
+                <div className="border-t border-slate-800 p-3 sm:p-4">
+                  <ResultGraphicPreview
+                    raceId={data.race.id}
+                    leagueId={data.race.season.league.id}
+                    resultSessionId={session.id}
+                    session={session.session}
+                    revision={session.revision}
+                  />
+                </div>
+              </details>
             ) : null}
 
             {session.results.some((result) => result.notes) ? (

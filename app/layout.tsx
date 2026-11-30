@@ -1,14 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Titillium_Web } from "next/font/google";
+import { Inter } from "next/font/google";
 import PwaLifecycle from "@/components/pwa/PwaLifecycle";
 import "./globals.css";
 
-// Broadcast typeface of the FRL design system (self-hosted by next/font at build time).
-const titillium = Titillium_Web({
+// App typeface (self-hosted by next/font at build time).
+const inter = Inter({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "600", "700", "900"],
   display: "swap",
-  variable: "--font-titillium",
+  variable: "--font-inter",
 });
 
 export const metadata: Metadata = {
@@ -51,7 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="de" className={`${titillium.variable} h-full antialiased`}>
+    <html lang="de" className={`${inter.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {children}
         <PwaLifecycle />

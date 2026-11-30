@@ -51,16 +51,16 @@ export default function ThemeSurface({
         ? '"Segoe UI", Candara, Calibri, system-ui, sans-serif'
         : settings.baseFont === "SYSTEM"
           ? 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-          : 'var(--font-titillium), "Titillium Web", "Segoe UI", ui-sans-serif, system-ui, sans-serif';
+          : 'var(--font-inter), Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif';
     const headingFont =
       settings.headingFont === "CONDENSED"
-        ? 'var(--font-titillium), "Titillium Web", "Arial Narrow", sans-serif'
+        ? 'var(--font-inter), Inter, "Arial Narrow", sans-serif'
         : settings.headingFont === "TECHNICAL"
           ? 'Bahnschrift, Inter, "Segoe UI", sans-serif'
           : baseFont;
     const numberFont =
       settings.numberFont === "TABULAR"
-        ? 'var(--font-titillium), "Titillium Web", Bahnschrift, "Segoe UI", sans-serif'
+        ? 'var(--font-inter), Inter, Bahnschrift, "Segoe UI", sans-serif'
         : settings.numberFont === "SYSTEM_MONO"
           ? 'ui-monospace, SFMono-Regular, Menlo, monospace'
           : '"Cascadia Code", Consolas, ui-monospace, monospace';

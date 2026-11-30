@@ -409,6 +409,8 @@ model User {
   decisionMemberships      DecisionSteward[]
   ticketAuditEntries       FiaTicketAuditLog[]
   principalTeams           Team[]                     @relation("TeamPrincipal")
+  createdTeamSetups        TeamSetup[]                @relation("TeamSetupCreator")
+  updatedTeamSetups        TeamSetup[]                @relation("TeamSetupUpdater")
   organizationSeasons      TeamOrganizationSeason[]   @relation("OrganizationSeasonPrincipal")
   attendanceChanges        RaceAttendance[]           @relation("AttendanceSubmitter")
   attendanceAuditEntries   AttendanceAudit[]          @relation("AttendanceAuditActor")
@@ -652,9 +654,12 @@ model TeamOrganization {
   logoUrl           String?                  @db.Text
   driverOneGraphicImageUrl String?            @db.Text
   driverTwoGraphicImageUrl String?            @db.Text
+  /// Discord role whose members may open the team area (in addition to app team members).
+  discordRoleId     String?                  @db.VarChar(32)
   active            Boolean                  @default(true)
   archivedAt        DateTime?
   teams             Team[]
+  setups            TeamSetup[]
   seasons           TeamOrganizationSeason[]
   standings         GlobalTeamStanding[]
   contributions     GlobalTeamContribution[]
@@ -1768,6 +1773,7 @@ model Track {
   active                Boolean      @default(true)
   races                 Race[]
   visual                TrackVisual?
+  teamSetups            TeamSetup[]
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 
@@ -2221,4 +2227,36 @@ model SystemAuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@index([entityType, entityId])
+}
+
+/// Private setup library of a team organization (shared by all of its leagues).
+model TeamSetup {
+  id             Int              @id @default(autoincrement())
+  organizationId Int
+  trackId        Int
+  title          String           @db.VarChar(120)
+  /// RACE | QUALIFYING | ALL
+  sessionType    String           @default("RACE") @db.VarChar(16)
+  /// DRY | WET | MIXED
+  conditions     String           @default("DRY") @db.VarChar(16)
+  /// Fixed F1 setup fields as { fieldKey: value }; empty when only notes/screenshots are used.
+  values         Json             @default("{}")
+  notes          String?          @db.Text
+  /// Storage paths of screenshots in the private team setup bucket.
+  imagePaths     String[]         @default([])
+  /// [{ label, url }] – ERS plans, hotlaps, onboards …
+  videoLinks     Json             @default("[]")
+  createdById    Int?
+  updatedById    Int?
+  organization   TeamOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  track          Track            @relation(fields: [trackId], references: [id], onDelete: Restrict)
+  createdBy      User?            @relation("TeamSetupCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy      User?            @relation("TeamSetupUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([organizationId, trackId, updatedAt])
+  @@index([trackId])
+  @@index([createdById])
+  @@index([updatedById])
 }

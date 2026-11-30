@@ -64,8 +64,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-titillium), "Titillium Web", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-titillium), "Titillium Web", "Segoe UI", ui-monospace, monospace;
+  --font-sans: var(--font-inter), Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-inter), Inter, "Segoe UI", ui-monospace, monospace;
 
   /* Tighter broadcast geometry for existing rounded-* utilities. */
   --radius-xl: 0.625rem;

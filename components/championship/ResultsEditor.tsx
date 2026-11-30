@@ -75,7 +75,6 @@ import {
   type ResultAdminData,
 } from "@/lib/championship/types";
 import ActionMessage from "./ActionMessage";
-import ResultGraphicPreview from "./ResultGraphicPreview";
 import ResultsContextHeader from "./ResultsContextHeader";
 import DriverSearchCombobox from "./DriverSearchCombobox";
 
@@ -956,8 +955,6 @@ export default function ResultsEditor({
           {normalizedGaps.error}
         </div>
       ) : null}
-
-      <ResultGraphicPreview raceId={data.selected.race.id} leagueId={data.selected.race.season.league.id} resultSessionId={existingSession?.id ?? null} session={session} revision={existingSession?.revision} />
 
       <form
         id="result-editor-form"

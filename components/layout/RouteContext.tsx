@@ -11,6 +11,7 @@ const routeLabels = [
   { path: "/admin/results", title: "Ergebnis-Center", context: "Qualifying & Rennen eintragen" },
   { path: "/drivers", title: "Fahrer", context: "Ligaübersicht" },
   { path: "/teams", title: "Teams", context: "Ligaübersicht" },
+  { path: "/team", title: "Mein Team", context: "Setups & Team-Bereich" },
   { path: "/notifications", title: "Benachrichtigungen", context: "Deine Inbox" },
   { path: "/admin/design", title: "Design & Branding", context: "Globale Markensteuerung" },
   { path: "/admin/tracks", title: "Strecken", context: "Layouts & Rennstreckendaten" },
