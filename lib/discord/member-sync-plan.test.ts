@@ -59,3 +59,34 @@ test("names follow the server nickname and drop decorations", () => {
   const result = planMemberSync({ members: new Map([["1", member("1", [], "Alessio⁵⁷")]]), users: [user(1, null)], leagueRoles, teamRoles, syncNames: true });
   assert.deepEqual(result.names[0], { userId: 1, driverId: 100, displayName: "Alessio", driverName: "Alessio", avatarUrl: null });
 });
+
+test("app roles follow linked Discord roles; unlinked roles stay; league role adds Fahrer", async () => {
+  const { Role } = await import("@/domain/enums");
+  const { desiredAppRoles } = await import("./member-sync-plan");
+  const appRoles = new Map([["d-owner", Role.Admin], ["d-tables", Role.TableEditor], ["d-tp", Role.TeamPrincipal]]);
+  assert.deepEqual(desiredAppRoles({ current: [Role.Driver], memberRoles: ["d-tables"], appRoles, hasLeagueRole: false }), [Role.TableEditor, Role.Driver]);
+  assert.deepEqual(desiredAppRoles({ current: [Role.Admin, Role.SuperAdmin], memberRoles: [], appRoles, hasLeagueRole: false }), [Role.SuperAdmin], "unlinked Race-Control Staff stays, removed Inhaber goes");
+  assert.deepEqual(desiredAppRoles({ current: [Role.TableEditor], memberRoles: [], appRoles, hasLeagueRole: false }), [Role.Driver], "never without a role");
+  assert.deepEqual(desiredAppRoles({ current: [], memberRoles: ["role-f3"], appRoles, hasLeagueRole: true }), [Role.Driver]);
+});
+
+test("Teamchef role + team role makes the member principal of exactly that team", async () => {
+  const { Role } = await import("@/domain/enums");
+  const appRoles = new Map([["d-tp", Role.TeamPrincipal], ["d-ctp", Role.CoTeamPrincipal]]);
+  const users: SyncUser[] = [
+    { ...user(1, null, false), roles: [Role.Driver] },
+    { ...user(2, null, false), roles: [Role.Driver] },
+  ];
+  const result = planMemberSync({
+    members: new Map([["1", member("1", ["d-tp", "role-ferrari"])], ["2", member("2", ["d-ctp", "role-ferrari"])]]),
+    users, leagueRoles, teamRoles, syncNames: false, appRoles,
+    principals: [{ organizationId: MCLAREN, principalUserId: 9, coPrincipalUserId: null }],
+  });
+  assert.deepEqual(result.roles.map((change) => change.to), [[Role.TeamPrincipal, Role.Driver], [Role.CoTeamPrincipal, Role.Driver]], "unlinked Fahrer stays");
+  assert.deepEqual(result.principals, [
+    { organizationId: FERRARI, field: "principalUserId", userId: 1 },
+    { organizationId: MCLAREN, field: "principalUserId", userId: null },
+    { organizationId: FERRARI, field: "coPrincipalUserId", userId: 2 },
+  ]);
+  assert.equal(result.issues.length, 0, "team principals without league role are fine");
+});

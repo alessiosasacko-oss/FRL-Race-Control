@@ -1,7 +1,7 @@
 import "server-only";
 
 import { revalidatePath } from "next/cache";
-import { DriverLineupStatus } from "@/domain/enums";
+import { DriverLineupStatus, Role } from "@/domain/enums";
 import { Prisma } from "@/generated/prisma/client";
 import { writeSystemAudit } from "@/lib/audit/system";
 import { getPrismaClient } from "@/lib/db/prisma";
@@ -23,6 +23,10 @@ export type MemberSyncSummary = {
   renamed: number;
   /** New driver profiles created from Discord roles. */
   created?: number;
+  /** Users whose app roles changed. */
+  rolesChanged?: number;
+  /** Team principal / co-principal seats set from Discord. */
+  principalsChanged?: number;
   issues: SyncIssue[];
   error?: string;
 };
@@ -206,19 +210,23 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
   const prisma = getPrismaClient();
   const summary: MemberSyncSummary = { at: new Date().toISOString(), trigger, members: 0, linkedUsers: 0, assigned: 0, removed: 0, renamed: 0, issues: [] };
   try {
-    const [season, leagues, organizations, users, allMembers] = await Promise.all([
+    const [season, leagues, organizations, users, allMembers, roleMappings] = await Promise.all([
       currentSeason(),
       prisma.league.findMany({ where: { discordRoleId: { not: null } }, select: { id: true, discordRoleId: true } }),
       prisma.teamOrganization.findMany({ where: { discordRoleId: { not: null }, active: true, archivedAt: null }, select: { id: true, discordRoleId: true } }),
       prisma.user.findMany({
         where: { active: true, discordId: { not: null }, ...(onlyUserId ? { id: onlyUserId } : {}) },
         select: {
-          id: true, discordId: true, displayName: true, discordAvatarUrl: true, avatarUrl: true,
+          id: true, discordId: true, displayName: true, discordAvatarUrl: true, avatarUrl: true, roles: true,
           driver: { select: { id: true, name: true, number: true, seasonAssignments: { select: { seasonId: true, leagueId: true, organizationId: true, active: true } } } },
         },
       }),
       onlyUserId ? Promise.resolve(null) : fetchGuildMembers(),
+      prisma.discordRoleMapping.findMany({ where: { enabled: true, guildSettings: { enabled: true } }, select: { role: true, discordRoleId: true } }),
     ]);
+    const principals = season
+      ? await prisma.teamOrganizationSeason.findMany({ where: { seasonId: season.id }, select: { organizationId: true, principalUserId: true, coPrincipalUserId: true } })
+      : [];
     let members = allMembers;
     if (onlyUserId) {
       const discordId = users[0]?.discordId;
@@ -230,6 +238,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
     if (members.size === 0 && !onlyUserId) throw new Error("DISCORD_NO_MEMBERS");
     const linked: SyncUser[] = users.map((user) => ({
       userId: user.id, discordId: user.discordId!, displayName: user.displayName, avatarUrl: user.discordAvatarUrl,
+      roles: user.roles as Role[],
       driver: user.driver ? {
         id: user.driver.id, name: user.driver.name, number: user.driver.number,
         assignment: season ? user.driver.seasonAssignments.find((assignment) => assignment.seasonId === season.id) ?? null : null,
@@ -244,6 +253,9 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
       leagueRoles: new Map(leagues.map((league) => [league.discordRoleId!, league.id])),
       teamRoles: new Map(organizations.map((organization) => [organization.discordRoleId!, organization.id])),
       syncNames: true,
+      appRoles: new Map(roleMappings.map((mapping) => [mapping.discordRoleId, mapping.role as Role])),
+      // Single-user (login) runs only decide their own principal seat, never others'.
+      principals: onlyUserId ? undefined : principals,
     });
     summary.issues.push(...plan.issues);
 
@@ -268,6 +280,35 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
         ...(change.driverId && change.driverName ? [prisma.driver.update({ where: { id: change.driverId }, data: { name: change.driverName } })] : []),
       ]);
       summary.renamed += 1;
+    }
+
+    // App roles from Discord. Safety: the last active Race-Control Staff is never removed.
+    for (const change of plan.roles) {
+      if (!trustworthy && change.to.length < change.from.length) continue;
+      let next = change.to;
+      if (change.from.includes(Role.SuperAdmin) && !next.includes(Role.SuperAdmin)) {
+        const others = await prisma.user.count({ where: { active: true, roles: { has: Role.SuperAdmin }, id: { not: change.userId } } });
+        if (others === 0) {
+          next = [Role.SuperAdmin, ...next];
+          summary.issues.push({ discordName: users.find((user) => user.id === change.userId)?.displayName ?? `#${change.userId}`, message: "behält Race-Control Staff (letzter mit dieser Rolle)" });
+          if (next.length === change.from.length && next.every((role) => change.from.includes(role))) continue;
+        }
+      }
+      await prisma.user.update({ where: { id: change.userId }, data: { roles: next } });
+      await writeSystemAudit(prisma, { action: "DISCORD_SYNC_ROLES", entityType: "User", entityId: change.userId, metadata: { from: change.from, to: next } });
+      summary.rolesChanged = (summary.rolesChanged ?? 0) + 1;
+    }
+    if (season) {
+      for (const change of plan.principals) {
+        if (onlyUserId && change.userId !== onlyUserId) continue;
+        await prisma.teamOrganizationSeason.upsert({
+          where: { organizationId_seasonId: { organizationId: change.organizationId, seasonId: season.id } },
+          create: { organizationId: change.organizationId, seasonId: season.id, [change.field]: change.userId },
+          update: { [change.field]: change.userId },
+        });
+        await writeSystemAudit(prisma, { action: "DISCORD_SYNC_TEAM_PRINCIPAL", entityType: "TeamOrganization", entityId: change.organizationId, metadata: { seasonId: season.id, field: change.field, userId: change.userId } });
+        summary.principalsChanged = (summary.principalsChanged ?? 0) + 1;
+      }
     }
 
     if (season) {
@@ -296,7 +337,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
     }
     if (!trustworthy) summary.issues.push({ discordName: "Discord", message: "Mitgliederliste unvollständig – Entfernen wurde zur Sicherheit übersprungen" });
 
-    if (summary.assigned || summary.removed || summary.renamed || summary.created) {
+    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged) {
       for (const path of ["/admin/teams", "/admin/users", "/teams", "/drivers", "/championship"]) revalidatePath(path);
       await touchAppDataRevisionSafely(prisma, ["teams", "drivers", "users"]);
     }
