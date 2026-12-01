@@ -51,13 +51,10 @@ export default function Sidebar({ user, settings, teamChannels }: SidebarProps) 
             height={settings.logoSize === "SMALL" ? 34 : settings.logoSize === "LARGE" ? 50 : 42}
             className="rounded-md"
           />
-          <div className="sidebar-copy min-w-0">
-            <p className="truncate text-[1.05rem] font-black uppercase leading-none tracking-[0.02em] text-white">FRL</p>
-            <p className="mt-1 flex items-center gap-1.5 text-[0.6rem] font-bold uppercase tracking-[0.2em] text-slate-400">
-              <span aria-hidden="true" className="h-2 w-3 -skew-x-12 bg-[var(--color-primary)]" />
-              Race Control
-            </p>
-          </div>
+          <p className="sidebar-copy flex min-w-0 items-center gap-2 whitespace-nowrap text-[0.82rem] font-black uppercase leading-none tracking-[0.12em] text-white">
+            <span aria-hidden="true" className="h-3 w-1 shrink-0 -skew-x-12 bg-[var(--color-primary)]" />
+            Race Control
+          </p>
           {settings.collapsible ? (
             <button type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? "Sidebar ausklappen" : "Sidebar einklappen"} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-md text-[var(--color-text-muted)] transition hover:bg-white/5 hover:text-[var(--color-text)]">
               {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
