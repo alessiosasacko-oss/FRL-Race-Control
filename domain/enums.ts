@@ -141,6 +141,8 @@ export enum FinanceTransactionType {
   DriverTransfer = "DRIVER_TRANSFER",
   ManualAdjustment = "MANUAL_ADJUSTMENT",
   Correction = "CORRECTION",
+  ContractTermination = "CONTRACT_TERMINATION",
+  SponsorPayment = "SPONSOR_PAYMENT",
 }
 
 export enum FinanceTransactionSource {

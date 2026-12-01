@@ -14,7 +14,9 @@ export const financeTransactionTypeLabels: Record<FinanceTransactionType, string
   [FinanceTransactionType.PenaltyPointsFine]: "Penalty-Points-Bußgeld",
   [FinanceTransactionType.RuleViolationFine]: "Regelverstoß",
   [FinanceTransactionType.TeamChampionshipReward]: "Team-WM-Prämie",
-  [FinanceTransactionType.DriverTransfer]: "Fahrertransfer",
+  [FinanceTransactionType.DriverTransfer]: "Fahrertransfer / Ablöse",
   [FinanceTransactionType.ManualAdjustment]: "Manuelle Buchung",
   [FinanceTransactionType.Correction]: "Korrektur",
+  [FinanceTransactionType.ContractTermination]: "Vertragsauflösung",
+  [FinanceTransactionType.SponsorPayment]: "Sponsorengeld",
 };
