@@ -16,6 +16,7 @@ const routeLabels = [
   { path: "/admin/design", title: "Design & Branding", context: "Globale Markensteuerung" },
   { path: "/admin/tracks", title: "Strecken", context: "Layouts & Rennstreckendaten" },
   { path: "/admin/finance/sponsoren", title: "Sponsoren", context: "Verträge & Prämien" },
+  { path: "/admin/finance/marktwerte", title: "Marktwerte", context: "Fahrer-Marktwerte je Liga" },
   { path: "/admin/finance", title: "Finanzsystem", context: "Teamkonten & Buchungsjournal" },
   { path: "/finance", title: "Teamfinanzen", context: "Kontostand & Buchungsjournal" },
   { path: "/admin/users", title: "Benutzer & Rollen", context: "Zugriffe & sportliche Zuordnung" },

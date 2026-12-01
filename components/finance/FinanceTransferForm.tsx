@@ -4,13 +4,14 @@ import { useState } from "react";
 import { useLiveActionState as useActionState } from "@/components/live/useLiveActionState";
 import FormMessage from "@/components/ui/FormMessage";
 import { bookTeamTransferAction } from "@/lib/finance/actions";
+import { formatMarketValue } from "@/lib/finance/market-values";
 import { initialFinanceActionState } from "@/lib/finance/types";
 import { ArrowRightLeft, Save } from "lucide-react";
 
 type Props = {
   context: { leagueId: number; seasonId: number };
   teams: Array<{ id: number; name: string }>;
-  drivers: Array<{ id: number; name: string }>;
+  drivers: Array<{ id: number; name: string; marketValueEuro?: string | null }>;
 };
 
 const kinds = [
@@ -27,6 +28,13 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
   const [kind, setKind] = useState<(typeof kinds)[number]["value"]>("PURCHASE");
   const [payer, setPayer] = useState(String(teams[0]?.id ?? ""));
   const [amount, setAmount] = useState("");
+  const [driverId, setDriverId] = useState("");
+  const selectedDriver = drivers.find((driver) => String(driver.id) === driverId);
+  // Fahrerkauf: den hinterlegten Marktwert als Betrag übernehmen.
+  const applyMarketValue = (nextKind: string, nextDriverId: string) => {
+    const driver = drivers.find((entry) => String(entry.id) === nextDriverId);
+    if (nextKind === "PURCHASE" && driver?.marketValueEuro) setAmount(driver.marketValueEuro);
+  };
   const current = kinds.find((entry) => entry.value === kind) ?? kinds[0];
   const receiverRequired = kind === "RELEASE_FEE";
   const payerLabel = kind === "PURCHASE" ? "Kaufendes Team (zahlt)" : kind === "RELEASE_FEE" ? "Neues Team (zahlt Ablöse)" : "Zahlendes Team";
@@ -50,7 +58,7 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
         <input type="hidden" name="leagueId" value={context.leagueId} />
         <input type="hidden" name="seasonId" value={context.seasonId} />
         <label className="master-label">Art
-          <select name="kind" value={kind} onChange={(event) => setKind(event.target.value as typeof kind)} className={fieldClass}>
+          <select name="kind" value={kind} onChange={(event) => { setKind(event.target.value as typeof kind); applyMarketValue(event.target.value, driverId); }} className={fieldClass}>
             {kinds.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
           </select>
           <span className="mt-1 block normal-case text-slate-500">{current.hint}</span>
@@ -69,11 +77,12 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
           </label>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="master-label">Fahrer (optional)
-            <select name="driverId" defaultValue="" className={fieldClass}>
+          <label className="master-label">Fahrer {kind === "PURCHASE" ? "" : "(optional)"}
+            <select name="driverId" value={driverId} onChange={(event) => { setDriverId(event.target.value); applyMarketValue(kind, event.target.value); }} className={fieldClass}>
               <option value="">Kein Fahrerbezug</option>
-              {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}
+              {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}{driver.marketValueEuro ? ` · ${formatMarketValue(driver.marketValueEuro)}` : ""}</option>)}
             </select>
+            {selectedDriver ? <span className="mt-1 block normal-case text-slate-500">Marktwert: {selectedDriver.marketValueEuro ? formatMarketValue(selectedDriver.marketValueEuro) : "noch nicht festgelegt"}</span> : null}
           </label>
           <label className="master-label">Betrag in €
             <input name="amountEuro" type="number" min="1" step="1" inputMode="numeric" required value={amount} onChange={(event) => setAmount(event.target.value)} className={fieldClass} />

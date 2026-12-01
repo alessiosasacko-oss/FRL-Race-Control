@@ -170,7 +170,7 @@ export async function getFinanceAdminData(query: FinanceListQuery) {
       select: { id: true, organizationId: true, balanceEuro: true, totalIncomeEuro: true, totalExpensesEuro: true, lastTransactionAt: true, organization: { select: { name: true, shortName: true, color: true, logoUrl: true } } },
     }),
     prisma.race.findMany({ where: seasonId ? { seasonId } : { id: -1 }, orderBy: { round: "desc" }, select: { id: true, name: true, circuit: true, countryCode: true, mystery: true, scheduledAt: true, round: true } }),
-    prisma.driver.findMany({ where: leagueId ? { leagueId } : { id: -1 }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.driver.findMany({ where: leagueId ? { leagueId } : { id: -1 }, orderBy: { name: "asc" }, select: { id: true, name: true, marketValueEuro: true } }),
     prisma.teamFinanceTransaction.findMany({ where: transactionWhere, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (query.page - 1) * pageSize, take: pageSize, select: transactionSelection }),
     prisma.teamFinanceTransaction.count({ where: transactionWhere }),
     leagueId && seasonId ? prisma.financeRuleSet.findFirst({ where: { leagueId, seasonId, active: true }, orderBy: { version: "desc" } }) : null,
