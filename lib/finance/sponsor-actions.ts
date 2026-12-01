@@ -27,7 +27,7 @@ function errorMessage(error: unknown): string {
 }
 
 function revalidateSponsors(): void {
-  revalidatePath("/admin/finance/sponsoren");
+  revalidatePath("/admin/sponsoren");
   revalidatePath("/admin/finance");
   revalidatePath("/finance");
   revalidatePath("/dashboard");

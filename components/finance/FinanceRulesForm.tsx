@@ -171,7 +171,7 @@ export default function FinanceRulesForm({ context, rules, ruleVersion }: Props)
               <span className="mt-1 block normal-case text-slate-500">1,5 = 1,5 % des Kontostands vor dem Rennen</span>
             </label>
             <EuroInput name="superLicensePerPointEuro" label="Superlizenz pro erzieltem Punkt" value={rules.superLicensePerPointEuro} />
-            <p className="self-center rounded-xl border border-slate-800 p-3 text-xs text-slate-400">Fahrerkauf = Marktwert des Fahrers. Wird als manuelle Buchung „Fahrertransfer“ erfasst.</p>
+            <p className="self-center rounded-xl border border-slate-800 p-3 text-xs text-slate-400">Fahrerkauf = Marktwert des Fahrers. Gebucht wird im Transfermarkt, Marktwerte ebenfalls dort.</p>
           </div>
           <fieldset className="min-w-0 rounded-2xl border border-slate-800 p-4">
             <legend className="px-2 text-sm font-bold text-white">Erhaltene Schäden & Ausfälle</legend>

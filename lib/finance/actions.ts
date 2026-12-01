@@ -59,6 +59,7 @@ function errorMessage(error: unknown): string {
 
 function revalidateFinance(): void {
   revalidatePath("/admin/finance");
+  revalidatePath("/admin/transfers");
   revalidatePath("/admin/results");
   revalidatePath("/finance");
   revalidatePath("/dashboard");
