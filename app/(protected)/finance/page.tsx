@@ -1,5 +1,6 @@
 import { Landmark, TrendingDown, TrendingUp } from "lucide-react";
 import FinanceLedger from "@/components/finance/FinanceLedger";
+import FinanceRulesOverview from "@/components/finance/FinanceRulesOverview";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
 import { Permission } from "@/lib/auth/permissions";
@@ -49,6 +50,8 @@ export default async function TeamFinancePage({ searchParams }: Props) {
             <section className="master-card min-w-0"><h2 className="mb-1 text-lg font-bold text-white">Buchungsjournal</h2><p className="mb-5 text-sm text-slate-400">{data.selectedLeagueId ? "Gefilterte Liga; der globale Saldo oben bleibt unverändert." : "Alle Ligen und Saisons."}</p><FinanceLedger transactions={data.transactions} /></section>
           </>
         ) : <div className="master-card text-center text-slate-400">Für deinen Benutzer ist noch kein globales Teamkonto verfügbar.</div>}
+
+        <FinanceRulesOverview rules={data.rulesOverview.rules} leagueCode={data.rulesOverview.leagueCode} seasonName={data.rulesOverview.seasonName} version={data.rulesOverview.version} open={!account} />
       </div>
     </AppLayout>
   );

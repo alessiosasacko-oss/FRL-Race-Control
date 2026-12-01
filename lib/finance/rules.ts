@@ -2,6 +2,7 @@ import { ResultStatus } from "@/domain";
 
 export type FinancePositionReward = { position: number; amountEuro: bigint };
 export type FinancePenaltyThreshold = { points: number; amountEuro: bigint };
+export type FinanceViolationFine = { label: string; amountEuro: bigint };
 
 export type FinanceRules = {
   defaultStartBalanceEuro: bigint;
@@ -19,6 +20,10 @@ export type FinanceRules = {
   positionRewards: FinancePositionReward[];
   penaltyPointThresholds: FinancePenaltyThreshold[];
   teamChampionshipRewards: FinancePositionReward[];
+  /** Schnellste Runde wird nur bis zu dieser Platzierung bezahlt (Standard: Top 12). */
+  fastestLapMaxPosition: number;
+  /** Bußgeld-Katalog für Regelverstöße laut FIA-Regelwerk; wird bei manuellen Buchungen angeboten. */
+  ruleViolationFines: FinanceViolationFine[];
 };
 
 export const DEFAULT_POSITION_REWARDS: FinancePositionReward[] = [
@@ -52,9 +57,11 @@ export const DEFAULT_FINANCE_RULES: FinanceRules = {
     { points: 20, amountEuro: BigInt(10_000_000) },
   ],
   teamChampionshipRewards: DEFAULT_TEAM_CHAMPIONSHIP_REWARDS,
+  fastestLapMaxPosition: 12,
+  ruleViolationFines: [],
 };
 
-export type StoredMoneyRule = { position?: number; points?: number; amountEuro: string };
+export type StoredMoneyRule = { position?: number; points?: number; label?: string; amountEuro: string };
 
 export function serializePositionRules(rules: readonly FinancePositionReward[]): StoredMoneyRule[] {
   return rules.map((rule) => ({ position: rule.position, amountEuro: rule.amountEuro.toString() }));
@@ -62,6 +69,37 @@ export function serializePositionRules(rules: readonly FinancePositionReward[]):
 
 export function serializeThresholdRules(rules: readonly FinancePenaltyThreshold[]): StoredMoneyRule[] {
   return rules.map((rule) => ({ points: rule.points, amountEuro: rule.amountEuro.toString() }));
+}
+
+export function serializeViolationFines(rules: readonly FinanceViolationFine[]): StoredMoneyRule[] {
+  return rules.map((rule) => ({ label: rule.label, amountEuro: rule.amountEuro.toString() }));
+}
+
+export function parseViolationFines(value: unknown): FinanceViolationFine[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const label = String((item as { label?: unknown }).label ?? "").trim();
+    const amount = (item as { amountEuro?: unknown }).amountEuro;
+    if (!label || (typeof amount !== "string" && typeof amount !== "number")) return [];
+    try {
+      const amountEuro = BigInt(amount);
+      return amountEuro >= 0 ? [{ label: label.slice(0, 120), amountEuro }] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export function parseFastestLapMaxPosition(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 99 ? parsed : DEFAULT_FINANCE_RULES.fastestLapMaxPosition;
+}
+
+/** 0 = schnellste Runde zählt unabhängig von der Platzierung. */
+export function fastestLapQualifies(finalPosition: number | null, maxPosition: number): boolean {
+  if (!finalPosition) return false;
+  return maxPosition <= 0 || finalPosition <= maxPosition;
 }
 
 export function parsePositionRules(value: unknown, fallback: readonly FinancePositionReward[]): FinancePositionReward[] {
@@ -83,6 +121,8 @@ export function parsePositionRules(value: unknown, fallback: readonly FinancePos
 
 export function parseThresholdRules(value: unknown): FinancePenaltyThreshold[] {
   if (!Array.isArray(value)) return [...DEFAULT_FINANCE_RULES.penaltyPointThresholds];
+  // Bewusst leer gespeichert = keine PP-Bußgelder.
+  if (value.length === 0) return [];
   const parsed = value.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
     const points = Number((item as { points?: unknown }).points);

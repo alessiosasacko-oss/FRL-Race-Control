@@ -18,6 +18,7 @@ import { reconcileSeasonFinances } from "./season-settlement";
 import {
   financeDamageSchema,
   financePublishSettingSchema,
+  FINANCE_RULE_MESSAGES,
   financeRuleSchema,
   manualFinanceTransactionSchema,
   raceFinanceSchema,
@@ -44,6 +45,7 @@ function errorMessage(error: unknown): string {
     TEAM_ORGANIZATION_NOT_FOUND: "Das technische Team ist keiner globalen Teamorganisation zugeordnet.",
     DISCORD_CHANNEL_INVALID: "Der ausgewählte Discord-Kanal ist nicht verfügbar oder dem Bot fehlen Rechte.",
     DISCORD_ROLE_INVALID: "Die ausgewählte Discord-Rolle ist nicht konfiguriert.",
+    SEASON_LEAGUE_MISMATCH: "Diese Liga nimmt an der gewählten Saison nicht teil.",
   };
   return messages[error.message] ?? "Die Finanzaktion konnte nicht abgeschlossen werden.";
 }
@@ -81,22 +83,42 @@ export async function createManualFinanceTransactionAction(_previous: FinanceAct
   }
 }
 
+function pairedRows(formData: FormData, first: string, second: string): Array<Record<string, FormDataEntryValue>> {
+  const left = formData.getAll(first);
+  const right = formData.getAll(second);
+  return left.flatMap((value, index) => {
+    const other = right[index] ?? "";
+    if (String(value).trim() === "" && String(other).trim() === "") return [];
+    return [{ [first]: value, [second]: other }];
+  });
+}
+
 export async function saveFinanceRulesAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
   const actor = await requirePermission(Permission.ManageFinance);
   const parsed = financeRuleSchema.safeParse({
     ...Object.fromEntries(formData),
-    positionRewards: formData.getAll("positionRewards"),
-    teamChampionshipRewards: formData.getAll("teamChampionshipRewards"),
+    positionRewards: formData.getAll("positionRewards").filter((value) => String(value).trim() !== ""),
+    teamChampionshipRewards: formData.getAll("teamChampionshipRewards").filter((value) => String(value).trim() !== ""),
+    penaltyPointThresholds: pairedRows(formData, "ppPoints", "ppAmountEuro").map((row) => ({ points: row.ppPoints, amountEuro: row.ppAmountEuro })),
+    ruleViolationFines: pairedRows(formData, "fineLabel", "fineAmountEuro").map((row) => ({ label: row.fineLabel, amountEuro: row.fineAmountEuro })),
   });
-  if (!parsed.success) return errorState("Die Finanzregeln enthalten ungültige Werte.");
+  if (!parsed.success) {
+    const known = new Set<string>(Object.values(FINANCE_RULE_MESSAGES));
+    const message = parsed.error.issues.map((issue) => issue.message).find((text) => known.has(text));
+    return errorState(message ?? "Die Finanzregeln enthalten ungültige Werte.");
+  }
   try {
-    await createFinanceRuleVersion({
-      ...parsed.data,
+    const created = await createFinanceRuleVersion({
+      leagueId: parsed.data.leagueId,
+      seasonId: parsed.data.seasonId,
+      applyToAllLeagues: parsed.data.applyToAllLeagues,
       actorUserId: actor.id,
       defaultStartBalanceEuro: BigInt(parsed.data.defaultStartBalanceEuro),
+      participationFeeBps: parsed.data.participationFeeBps,
       superLicensePerPointEuro: BigInt(parsed.data.superLicensePerPointEuro),
       poleRewardEuro: BigInt(parsed.data.poleRewardEuro),
       fastestLapRewardEuro: BigInt(parsed.data.fastestLapRewardEuro),
+      fastestLapMaxPosition: parsed.data.fastestLapMaxPosition,
       dnfFeeEuro: BigInt(parsed.data.dnfFeeEuro),
       dsqFeeEuro: BigInt(parsed.data.dsqFeeEuro),
       pitRetirementFeeEuro: BigInt(parsed.data.pitRetirementFeeEuro),
@@ -105,12 +127,13 @@ export async function saveFinanceRulesAction(_previous: FinanceActionState, form
       sidepodDamageFeeEuro: BigInt(parsed.data.sidepodDamageFeeEuro),
       rearWingDamageFeeEuro: BigInt(parsed.data.rearWingDamageFeeEuro),
       positionRewards: parsed.data.positionRewards.map((value) => BigInt(value)),
-      penaltyPoint8Euro: BigInt(parsed.data.penaltyPoint8Euro),
-      penaltyPoint20Euro: BigInt(parsed.data.penaltyPoint20Euro),
+      penaltyPointThresholds: parsed.data.penaltyPointThresholds.map((row) => ({ points: row.points, amountEuro: BigInt(row.amountEuro) })),
       teamChampionshipRewards: parsed.data.teamChampionshipRewards.map((value) => BigInt(value)),
+      ruleViolationFines: parsed.data.ruleViolationFines.map((row) => ({ label: row.label, amountEuro: BigInt(row.amountEuro) })),
     });
     revalidateFinance();
-    return successState("Neue Regelversion wurde aktiviert. Alte Abrechnungen behalten ihre Regelversion.");
+    const scope = created.length > 1 ? `für ${created.length} Ligen` : "für diese Liga";
+    return successState(`Neues Regelwerk ${scope} aktiviert. Bereits abgerechnete Rennen behalten ihre alten Regeln, bis du sie bewusst neu abgleichst.`);
   } catch (error: unknown) {
     return errorState(errorMessage(error));
   }

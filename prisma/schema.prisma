@@ -1855,6 +1855,8 @@ model FinanceRuleSet {
   positionRewards          Json
   penaltyPointThresholds   Json
   teamChampionshipRewards  Json
+  fastestLapMaxPosition    Int                       @default(12)
+  ruleViolationFines       Json                      @default("[]")
   createdByUserId          Int?
   league                   League                    @relation(fields: [leagueId], references: [id], onDelete: Restrict)
   season                   Season                    @relation(fields: [seasonId], references: [id], onDelete: Restrict)

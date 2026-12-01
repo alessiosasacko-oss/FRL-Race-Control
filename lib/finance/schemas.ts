@@ -32,6 +32,14 @@ export const manualFinanceTransactionSchema = financeSelectionSchema.extend({
   driverId: z.preprocess((value) => value === "" || value === null ? null : value, entityId.nullable()),
 });
 
+export const FINANCE_RULE_MESSAGES = {
+  positionMin: "Mindestens eine Rennplatzierung braucht eine Prämie.",
+  teamMin: "Mindestens eine Team-WM-Platzierung braucht eine Prämie.",
+  ppMin: "PP-Grenzen müssen mindestens 1 sein.",
+  ppUnique: "Jede PP-Grenze darf nur einmal vorkommen.",
+  fineLabel: "Jeder Regelverstoß braucht eine Bezeichnung.",
+} as const;
+
 export const financeRuleSchema = financeSelectionSchema.extend({
   defaultStartBalanceEuro: nonNegativeEuro,
   participationFeeBps: z.coerce.number().int().min(0).max(10_000),
@@ -45,10 +53,19 @@ export const financeRuleSchema = financeSelectionSchema.extend({
   underfloorDamageFeeEuro: nonNegativeEuro,
   sidepodDamageFeeEuro: nonNegativeEuro,
   rearWingDamageFeeEuro: nonNegativeEuro,
-  positionRewards: z.array(nonNegativeEuro).length(12),
-  penaltyPoint8Euro: nonNegativeEuro,
-  penaltyPoint20Euro: nonNegativeEuro,
-  teamChampionshipRewards: z.array(nonNegativeEuro).length(11),
+  positionRewards: z.array(nonNegativeEuro).min(1, FINANCE_RULE_MESSAGES.positionMin).max(40),
+  teamChampionshipRewards: z.array(nonNegativeEuro).min(1, FINANCE_RULE_MESSAGES.teamMin).max(40),
+  fastestLapMaxPosition: z.coerce.number().int().min(0).max(99),
+  penaltyPointThresholds: z.array(z.object({
+    points: z.coerce.number().int().min(1, FINANCE_RULE_MESSAGES.ppMin).max(999),
+    amountEuro: nonNegativeEuro,
+  })).max(10)
+    .refine((rows) => new Set(rows.map((row) => row.points)).size === rows.length, FINANCE_RULE_MESSAGES.ppUnique),
+  ruleViolationFines: z.array(z.object({
+    label: z.string().trim().min(2, FINANCE_RULE_MESSAGES.fineLabel).max(120),
+    amountEuro: nonNegativeEuro,
+  })).max(60),
+  applyToAllLeagues: z.preprocess((value) => value === "on" || value === true, z.boolean()),
 });
 
 export const raceFinanceSchema = z.object({
