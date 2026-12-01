@@ -94,7 +94,7 @@ export default function DiscordSyncPanel({
           <p className="eyebrow">Automatisch</p>
           <h2 id="discord-sync-title" className="mt-1 text-xl font-black uppercase text-white">Discord-Abgleich</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-            Discord bestimmt Konten, Fahrer, Liga, Team und App-Rollen. Wer auf Discord z. B. <strong className="text-slate-200">F2</strong> und <strong className="text-slate-200">Ferrari</strong> hat, wird automatisch als Fahrer angelegt – mit Konto, Liga und Team – auch wenn er sich noch nie eingeloggt hat. Wird eine Rolle entfernt, verschwindet sie auch hier. Der Abgleich läuft alle paar Minuten automatisch.
+            Discord bestimmt Konten, Fahrer, Liga, Team und App-Rollen. Wer auf Discord z. B. <strong className="text-slate-200">F2</strong> und <strong className="text-slate-200">Ferrari</strong> hat, wird bei seiner Anmeldung mit Discord automatisch als Fahrer angelegt – mit Liga und Team. Wer sich nie in der App anmeldet, wird nicht angelegt. Wird eine Rolle entfernt, verschwindet sie auch hier. Der Abgleich läuft alle paar Minuten automatisch.
           </p>
         </div>
         <form action={sync}>
