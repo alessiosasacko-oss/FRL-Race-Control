@@ -15,7 +15,7 @@ import {
 } from "@/lib/finance/actions";
 import { initialFinanceActionState, type RaceFinancePreview, type SeasonFinancePreview } from "@/lib/finance/types";
 import type { DiscordChannelOption } from "@/lib/discord/channel-matrix";
-import { Banknote, Bot, Calculator, Handshake, Save, Scale, Trophy } from "lucide-react";
+import { BadgeEuro, Banknote, Bot, Calculator, Handshake, Save, Scale, Trophy } from "lucide-react";
 import Link from "next/link";
 import FinanceRulesForm, { type EditableFinanceRules } from "@/components/finance/FinanceRulesForm";
 import FinanceTransferForm from "@/components/finance/FinanceTransferForm";
@@ -26,7 +26,7 @@ type Props = {
   context: { leagueId: number; seasonId: number; leagueCode: string; seasonName: string };
   teams: Array<{ id: number; name: string }>;
   races: Array<{ id: number; name: string; round: number }>;
-  drivers: Array<{ id: number; name: string }>;
+  drivers: Array<{ id: number; name: string; marketValueEuro?: string | null }>;
   rules: MoneyRules;
   ruleVersion: number;
   racePreview: RaceFinancePreview | null;
@@ -78,7 +78,7 @@ export default function FinanceAdminForms({ context, teams, races, drivers, rule
 
       <FinanceTransferForm context={context} teams={teams} drivers={drivers} />
 
-      <section className="master-card flex min-w-0 flex-col"><div className="flex items-start gap-3"><Handshake className="mt-1 text-sky-400" /><div><h2 className="text-lg font-bold text-white">Sponsoren</h2><p className="mt-1 text-sm text-slate-400">Haupt- und Nebensponsoren anlegen, Teams zuweisen und Prämien für Rennsiege, Podien, Fahrer-WM, Team-WM oder Gesamt-TCWM festlegen. Fällige Sponsorgelder werden dort mit einem Klick gebucht.</p></div></div><Link href={`/admin/finance/sponsoren?seasonId=${context.seasonId}`} className="wizard-primary-button mt-5 min-h-11 w-full justify-center sm:mt-auto"><Handshake size={17} />Sponsoren verwalten</Link></section>
+      <section className="master-card flex min-w-0 flex-col"><div className="flex items-start gap-3"><Handshake className="mt-1 text-sky-400" /><div><h2 className="text-lg font-bold text-white">Sponsoren</h2><p className="mt-1 text-sm text-slate-400">Haupt- und Nebensponsoren anlegen, Teams zuweisen und Prämien für Rennsiege, Podien, Fahrer-WM, Team-WM oder Gesamt-TCWM festlegen. Fällige Sponsorgelder werden dort mit einem Klick gebucht.</p></div></div><div className="mt-5 grid gap-2 sm:mt-auto sm:grid-cols-2"><Link href={`/admin/finance/sponsoren?seasonId=${context.seasonId}`} className="wizard-primary-button min-h-11 w-full justify-center"><Handshake size={17} />Sponsoren verwalten</Link><Link href="/admin/finance/marktwerte" className="wizard-secondary-button min-h-11 w-full justify-center"><BadgeEuro size={17} />Marktwerte F1–F6</Link></div></section>
 
       <FinanceRulesForm key={`${context.leagueId}-${context.seasonId}-${ruleVersion}`} context={context} rules={rules} ruleVersion={ruleVersion} />
 

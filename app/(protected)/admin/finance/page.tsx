@@ -92,7 +92,7 @@ export default async function FinanceAdminPage({ searchParams }: Props) {
               context={{ leagueId: data.selectedLeague.id, seasonId: data.selectedSeason.id, leagueCode: data.selectedLeague.code, seasonName: data.selectedSeason.name }}
               teams={data.teams}
               races={data.races}
-              drivers={data.drivers}
+              drivers={data.drivers.map((driver) => ({ id: driver.id, name: driver.name, marketValueEuro: driver.marketValueEuro?.toString() ?? null }))}
               rules={serialRules}
               ruleVersion={data.ruleSet?.version ?? 0}
               racePreview={data.racePreview}
