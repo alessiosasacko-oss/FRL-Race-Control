@@ -279,17 +279,6 @@ body::before {
   background: transparent;
 }
 
-/* Broadcast bar: thin brand line across the very top of the app. */
-.app-shell::before {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 60;
-  height: 3px;
-  pointer-events: none;
-  content: "";
-  background: linear-gradient(90deg, var(--color-primary) 0 62%, color-mix(in srgb, var(--color-primary) 40%, transparent) 62% 66%, transparent 66%);
-}
-
 .app-sidebar {
   border-color: color-mix(in srgb, var(--color-border) 80%, transparent);
   background: var(--color-sidebar);
