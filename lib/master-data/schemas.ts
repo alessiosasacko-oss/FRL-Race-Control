@@ -208,6 +208,11 @@ export const teamOrganizationSchema = z
     active: checkbox,
     principalUserId: optionalId,
     coPrincipalUserId: optionalId,
+    /** Discord team role; undefined = field not on the form = leave unchanged. */
+    discordRoleId: z.preprocess(
+      (value) => (value === undefined ? undefined : value === "" || value === null ? null : String(value).trim()),
+      z.string().regex(/^\d{17,20}$/, "Ungültige Discord-Rollen-ID.").nullable().optional(),
+    ),
   })
   .refine((value) => !value.coPrincipalUserId || value.coPrincipalUserId !== value.principalUserId, {
     path: ["coPrincipalUserId"],

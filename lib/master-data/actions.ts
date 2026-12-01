@@ -1747,6 +1747,7 @@ function teamOrganizationPayload(formData: FormData) {
     active: formData.get("active"),
     principalUserId: formData.get("principalUserId"),
     coPrincipalUserId: formData.get("coPrincipalUserId"),
+    discordRoleId: formData.has("discordRoleId") ? formData.get("discordRoleId") : undefined,
   };
 }
 

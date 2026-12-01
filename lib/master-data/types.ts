@@ -98,6 +98,7 @@ export type TeamOrganizationItem = TeamOrganizationOption & {
     id: number;
     displayName: string;
   } | null;
+  discordRoleId: string | null;
   seasons: Array<{
     seasonId: number;
     seasonName: string;

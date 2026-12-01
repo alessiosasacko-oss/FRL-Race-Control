@@ -17,7 +17,10 @@ import ActionMessage from "./ActionMessage";
 export default function TeamOrganizationForm({
   options,
   organization,
+  discordRoles,
 }: {
+  /** Discord server roles; when given, the team's Discord role can be picked here. */
+  discordRoles?: Array<{ id: string; name: string }> | null;
   options: MasterDataOptions;
   organization?: TeamOrganizationItem;
 }) {
@@ -97,6 +100,22 @@ export default function TeamOrganizationForm({
             ))}
           </select>
         </label>
+        {discordRoles !== undefined ? (
+          <label className="master-label sm:col-span-2">
+            Discord-Rolle des Teams
+            {discordRoles ? (
+              <select name="discordRoleId" defaultValue={organization?.discordRoleId ?? ""} className="form-control mt-2">
+                <option value="">— keine Rolle —</option>
+                {organization?.discordRoleId && !discordRoles.some((role) => role.id === organization.discordRoleId)
+                  ? <option value={organization.discordRoleId}>Unbekannte Rolle ({organization.discordRoleId})</option> : null}
+                {discordRoles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
+              </select>
+            ) : (
+              <input name="discordRoleId" defaultValue={organization?.discordRoleId ?? ""} inputMode="numeric" placeholder="Rollen-ID (Rechtsklick auf Rolle → ID kopieren)" className="form-control mt-2" />
+            )}
+            <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-slate-500">Wer diese Rolle auf Discord hat (plus eine Liga-Rolle), wird automatisch Fahrer dieses Teams.</span>
+          </label>
+        ) : null}
         <label className="master-label sm:col-span-2">
           Co-Teamchef {currentSeasonName ? `· ${currentSeasonName}` : "· aktuelle Saison"}
           <select

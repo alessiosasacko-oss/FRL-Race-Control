@@ -6,7 +6,10 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { isDiscordSnowflake } from "@/lib/teams/team-access";
+import { getDiscordGuildRoles } from "@/lib/teams/discord-roles";
+import { writeSystemAudit } from "@/lib/audit/system";
 import { runMemberSync } from "./member-sync";
+import { DEFAULT_FRL_TEAMS, matchTeamRole } from "./role-matching";
 
 export type DiscordSyncActionState = { status: "idle" | "success" | "error"; message: string };
 
@@ -93,4 +96,44 @@ export async function runDiscordSyncAction(
     status: "success",
     message: `Abgleich fertig: ${summary.created ? `${summary.created} neue Fahrer, ` : ""}${summary.rolesChanged ? `${summary.rolesChanged} Rollen geändert, ` : ""}${summary.principalsChanged ? `${summary.principalsChanged} Teamchefs eingetragen, ` : ""}${summary.assigned} zugeordnet, ${summary.removed} entfernt, ${summary.renamed} Namen aktualisiert${summary.issues.length ? `, ${summary.issues.length} Hinweise` : ""}.`,
   };
+}
+
+/** Creates the F1 teams that do not exist yet, each with its matching Discord role. */
+export async function createDefaultTeamsAction(
+  _previous: DiscordSyncActionState,
+  _formData: FormData,
+): Promise<DiscordSyncActionState> {
+  const user = await getCurrentUser();
+  if (!user || !hasPermission(user.roles, Permission.ManageMasterData)) {
+    return { status: "error", message: "Keine Berechtigung, Teams anzulegen." };
+  }
+  const prisma = getPrismaClient();
+  const [existing, roles] = await Promise.all([
+    prisma.teamOrganization.findMany({ where: { archivedAt: null }, select: { name: true, shortName: true, discordRoleId: true } }),
+    getDiscordGuildRoles(),
+  ]);
+  const normalize = (value: string) => value.trim().toLowerCase();
+  const takenNames = new Set(existing.flatMap((team) => [normalize(team.name), normalize(team.shortName)]));
+  const takenRoles = new Set([
+    ...existing.flatMap((team) => team.discordRoleId ? [team.discordRoleId] : []),
+    ...(await prisma.league.findMany({ where: { discordRoleId: { not: null } }, select: { discordRoleId: true } })).map((league) => league.discordRoleId!),
+  ]);
+  let created = 0;
+  let linked = 0;
+  for (const team of DEFAULT_FRL_TEAMS) {
+    if (takenNames.has(normalize(team.name)) || takenNames.has(normalize(team.shortName))) continue;
+    const match = roles ? matchTeamRole(team, roles) : null;
+    const discordRoleId = match && !takenRoles.has(match) ? match : null;
+    if (discordRoleId) { takenRoles.add(discordRoleId); linked += 1; }
+    const organization = await prisma.teamOrganization.create({
+      data: { name: team.name, shortName: team.shortName, color: team.color, contrastColor: "#FFFFFF", discordRoleId, active: true },
+      select: { id: true },
+    });
+    await writeSystemAudit(prisma, { actorId: user.id, action: "TEAM_CREATED", entityType: "TeamOrganization", entityId: organization.id, metadata: { name: team.name, shortName: team.shortName, source: "default-teams" } });
+    created += 1;
+  }
+  revalidatePath("/admin/teams");
+  revalidatePath("/teams");
+  if (!created) return { status: "success", message: "Alle F1-Teams sind schon angelegt." };
+  return { status: "success", message: `${created} Teams angelegt${linked ? `, ${linked} davon direkt mit ihrer Discord-Rolle verknüpft` : ""}. Fehlende Rollen kannst du oben zuordnen.` };
 }
