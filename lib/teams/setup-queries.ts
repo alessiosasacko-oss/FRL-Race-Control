@@ -100,6 +100,25 @@ export type AccessibleTeam = {
   reason: TeamAccessReason;
 };
 
+export type TeamChannel = { id: number; name: string; shortName: string; color: string };
+
+/**
+ * Team channels for the navigation – one per team. Team members only get their own team,
+ * owners and admins get every team. Uses app data only (no Discord API) so navigation stays fast.
+ */
+export const getTeamChannels = cache(async (user: AuthenticatedUser): Promise<{ seeAll: boolean; channels: TeamChannel[] }> => {
+  const seeAll = hasPermission(user.roles, Permission.ManageAdministration);
+  const base = await loadMembershipBase(user.id, seeAll);
+  const ownIds = [...new Set([...base.driverOrganizationIds, ...base.principalOrganizationIds])];
+  if (!seeAll && ownIds.length === 0) return { seeAll, channels: [] };
+  const channels = await getPrismaClient().teamOrganization.findMany({
+    where: { active: true, archivedAt: null, ...(seeAll ? {} : { id: { in: ownIds } }) },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, shortName: true, color: true },
+  });
+  return { seeAll, channels };
+});
+
 export async function getAccessibleTeams(user: AuthenticatedUser): Promise<AccessibleTeam[]> {
   const organizations = await getPrismaClient().teamOrganization.findMany({
     where: { active: true, archivedAt: null },
