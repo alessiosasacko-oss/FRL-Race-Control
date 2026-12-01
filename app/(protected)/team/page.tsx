@@ -22,9 +22,9 @@ export default async function TeamAreaIndexPage() {
     <AppLayout>
       <div className="page-stack">
         <PageHeader
-          title="Mein Team"
+          title={teams.some((team) => team.reason === "ADMIN") ? "Team-Channels" : "Mein Team"}
           eyebrow="Team-Bereich"
-          subtitle="Private Setups, Screenshots und Videos – nur für Fahrer und Teamchef des jeweiligen Teams."
+          subtitle="Jedes Team hat seinen eigenen Channel mit Setups, Screenshots und Videos. Fahrer und Teamchefs sehen nur ihr eigenes Team, Inhaber sehen alle."
           icon={Shield}
         />
         {teams.length > 0 ? (

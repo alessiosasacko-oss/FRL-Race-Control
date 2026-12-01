@@ -10,11 +10,13 @@ import RouteContext from "./RouteContext";
 type TopbarProps = {
   user: AuthenticatedUser;
   unreadNotifications: number;
+  teamChannels?: ReadonlyArray<{ id: number; name: string }>;
 };
 
 export default function Topbar({
   user,
   unreadNotifications,
+  teamChannels = [],
 }: TopbarProps) {
   const canEnterResults = hasPermission(user.roles, Permission.ManageResults);
 
@@ -28,7 +30,7 @@ export default function Topbar({
           height={34}
           className="rounded-md lg:hidden"
         />
-        <RouteContext />
+        <RouteContext teamChannels={teamChannels} />
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         {canEnterResults ? (
