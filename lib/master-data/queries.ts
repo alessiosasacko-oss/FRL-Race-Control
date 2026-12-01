@@ -817,6 +817,7 @@ export async function getTeamOrganizationItems(
       currentSeasonName: currentSeason?.name ?? null,
       principal: currentSeasonAssignment?.principal ?? null,
       coPrincipal: currentSeasonAssignment?.coPrincipal ?? null,
+      discordRoleId: organization.discordRoleId,
       driverOneGraphicImageUrl: organization.driverOneGraphicImageUrl,
       driverTwoGraphicImageUrl: organization.driverTwoGraphicImageUrl,
       seasons: organization.seasons.map((season) => ({

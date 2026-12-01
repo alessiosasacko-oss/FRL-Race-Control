@@ -9,7 +9,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --conditions=react-server --import tsx --test lib/mobile-api/mobile-api.test.ts lib/mobile-api/auth/mobile-auth.test.ts lib/discord/channel-matrix.test.ts lib/discord/result-graphic-policy.test.ts lib/discord/member-sync-plan.test.ts lib/auth/logging.test.ts lib/auth/adapter.test.ts lib/db/pool-config.test.ts lib/db/prisma-source.test.ts lib/design/theme.test.ts lib/design/background.test.ts lib/dashboard/layout.test.ts lib/live/data-events.test.ts lib/live/revision-client.test.ts lib/mobile/responsive.test.ts lib/performance/navigation-performance.test.ts lib/pwa/pwa.test.ts lib/users/management.test.ts lib/users/country-flags.test.ts lib/users/role-loading.test.ts lib/users/driver-lifecycle.test.ts lib/tracks/track-simplification.test.ts lib/races/visibility.test.ts lib/master-data/team-lifecycle.test.ts lib/master-data/driver-assignment.test.ts lib/master-data/global-season.test.ts lib/drivers/career-stats.test.ts lib/drivers/driver-profile.test.ts lib/drivers/license-points.test.ts lib/championship/result-engine.test.ts lib/championship/result-workspace.test.ts lib/championship/qualifying.test.ts lib/championship/team-principal-policy.test.ts lib/championship/league-colors.test.ts lib/teams/team-setups.test.ts lib/graphics/result-graphic-renderer.test.ts lib/graphics/standings-stats.test.ts lib/graphics/media-package.test.ts lib/storage/team-logo-image.test.ts lib/storage/driver-image.test.ts lib/storage/race-hero-image.test.ts lib/finance/finance-core.test.ts lib/finance/finance-automation.test.ts",
+    "test": "node --conditions=react-server --import tsx --test lib/mobile-api/mobile-api.test.ts lib/mobile-api/auth/mobile-auth.test.ts lib/discord/channel-matrix.test.ts lib/discord/result-graphic-policy.test.ts lib/discord/member-sync-plan.test.ts lib/discord/role-matching.test.ts lib/auth/logging.test.ts lib/auth/adapter.test.ts lib/db/pool-config.test.ts lib/db/prisma-source.test.ts lib/design/theme.test.ts lib/design/background.test.ts lib/dashboard/layout.test.ts lib/live/data-events.test.ts lib/live/revision-client.test.ts lib/mobile/responsive.test.ts lib/performance/navigation-performance.test.ts lib/pwa/pwa.test.ts lib/users/management.test.ts lib/users/country-flags.test.ts lib/users/role-loading.test.ts lib/users/driver-lifecycle.test.ts lib/tracks/track-simplification.test.ts lib/races/visibility.test.ts lib/master-data/team-lifecycle.test.ts lib/master-data/driver-assignment.test.ts lib/master-data/global-season.test.ts lib/drivers/career-stats.test.ts lib/drivers/driver-profile.test.ts lib/drivers/license-points.test.ts lib/championship/result-engine.test.ts lib/championship/result-workspace.test.ts lib/championship/qualifying.test.ts lib/championship/team-principal-policy.test.ts lib/championship/league-colors.test.ts lib/teams/team-setups.test.ts lib/graphics/result-graphic-renderer.test.ts lib/graphics/standings-stats.test.ts lib/graphics/media-package.test.ts lib/storage/team-logo-image.test.ts lib/storage/driver-image.test.ts lib/storage/race-hero-image.test.ts lib/finance/finance-core.test.ts lib/finance/finance-automation.test.ts",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
@@ -62,5 +62,12 @@
   "overrides": {
     "postcss": "8.5.22",
     "nodemailer": "9.0.3"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.9.0": true,
+    "esbuild@0.28.1": true,
+    "prisma@7.9.0": true,
+    "sharp@0.34.5": true,
+    "unrs-resolver@1.12.2": true
   }
 }

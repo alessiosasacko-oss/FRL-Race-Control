@@ -44,14 +44,14 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
           getDiscordGuildRoles(),
           getMemberSyncState(),
           getPrismaClient().league.findMany({
-            where: { code: { in: ["F1", "F2", "F3", "F4", "F5", "F6"] } },
+            where: { active: true },
             orderBy: { displayOrder: "asc" },
             select: { id: true, code: true, name: true, discordRoleId: true },
           }),
           getPrismaClient().teamOrganization.findMany({
             where: { active: true, archivedAt: null },
             orderBy: { name: "asc" },
-            select: { id: true, name: true, discordRoleId: true },
+            select: { id: true, name: true, shortName: true, discordRoleId: true },
           }),
           getPrismaClient().discordRoleMapping.findMany({
             where: { enabled: true },
@@ -87,8 +87,8 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
           <DiscordSyncPanel
             roles={discord[0]}
             lastRun={discord[1]}
-            leagues={discord[2].map((league) => ({ id: league.id, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId }))}
-            teams={discord[3].map((team) => ({ id: team.id, label: team.name, discordRoleId: team.discordRoleId }))}
+            leagues={discord[2].map((league) => ({ id: league.id, code: league.code, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId }))}
+            teams={discord[3].map((team) => ({ id: team.id, label: team.name, shortName: team.shortName, discordRoleId: team.discordRoleId }))}
             appRoles={[Role.SuperAdmin, Role.Admin, Role.CoOwner, Role.TableEditor, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.Driver].map((role) => ({
               role,
               label: roleLabels[role],
@@ -105,7 +105,7 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
               <p className="mt-1 text-sm text-slate-400">Ohne Liga-, Saison- oder Fahrer-Auswahl.</p>
             </div>
           </div>
-          <TeamOrganizationForm options={options} />
+          <TeamOrganizationForm options={options} discordRoles={discord ? discord[0] : undefined} />
         </section>
 
         <nav aria-label="Teamfilter" className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-slate-950/35 p-2 sm:flex sm:w-fit">
@@ -122,7 +122,7 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
 
         <div className="space-y-5">
           {teams.map((team) => (
-            <TeamCard key={team.id} team={team} options={options} />
+            <TeamCard key={team.id} team={team} options={options} discordRoles={discord ? discord[0] : undefined} />
           ))}
         </div>
         {teams.length === 0 ? (
@@ -138,9 +138,11 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
 function TeamCard({
   team,
   options,
+  discordRoles,
 }: {
   team: TeamOrganizationItem;
   options: Awaited<ReturnType<typeof getMasterDataOptions>>;
+  discordRoles?: Array<{ id: string; name: string }> | null;
 }) {
   return (
     <article id={`team-${team.id}`} className="master-card overflow-hidden p-0">
@@ -199,7 +201,7 @@ function TeamCard({
         {!team.archivedAt ? (
           <details id={`team-${team.id}-editor`} className="mt-6 border-t border-slate-800 pt-5">
             <summary className="flex min-h-11 cursor-pointer items-center font-bold text-blue-200">Team bearbeiten</summary>
-            <div className="mt-4"><TeamOrganizationForm options={options} organization={team} /></div>
+            <div className="mt-4"><TeamOrganizationForm options={options} organization={team} discordRoles={discordRoles} /></div>
           </details>
         ) : null}
       </div>

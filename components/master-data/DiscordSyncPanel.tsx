@@ -1,33 +1,39 @@
 "use client";
 
-import { RefreshCw, Save } from "lucide-react";
+import { Plus, RefreshCw, Save, Wand2 } from "lucide-react";
+import { useState } from "react";
 import { useLiveActionState as useActionState } from "@/components/live/useLiveActionState";
 import FormMessage from "@/components/ui/FormMessage";
+import type { Role } from "@/domain/enums";
 import {
+  createDefaultTeamsAction,
   runDiscordSyncAction,
   saveDiscordRoleLinksAction,
   type DiscordSyncActionState,
 } from "@/lib/discord/member-sync-actions";
 import type { MemberSyncSummary } from "@/lib/discord/member-sync";
+import { matchAppRole, matchLeagueRole, matchTeamRole } from "@/lib/discord/role-matching";
 
 const initialState: DiscordSyncActionState = { status: "idle", message: "" };
 
 type RoleOption = { id: string; name: string };
-type Linkable = { id: number; label: string; discordRoleId: string | null };
+type LeagueLink = { id: number; code: string; label: string; discordRoleId: string | null };
+type TeamLink = { id: number; label: string; shortName: string; discordRoleId: string | null };
+type AppRoleLink = { role: string; label: string; discordRoleId: string | null };
 
-function RoleSelect({ name, value, roles, label }: { name: string; value: string | null; roles: RoleOption[] | null; label: string }) {
+function RoleSelect({ name, value, roles, label, onChange }: { name: string; value: string; roles: RoleOption[] | null; label: string; onChange: (value: string) => void }) {
   const known = !value || roles?.some((role) => role.id === value);
   return (
     <label className="master-label min-w-0">
       {label}
       {roles ? (
-        <select name={name} defaultValue={value ?? ""} className="form-control mt-1.5 min-h-11">
+        <select name={name} value={value} onChange={(event) => onChange(event.target.value)} className={`form-control mt-1.5 min-h-11 ${value ? "" : "text-slate-500"}`}>
           <option value="">— keine Rolle —</option>
           {!known && value ? <option value={value}>Unbekannte Rolle ({value})</option> : null}
           {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
         </select>
       ) : (
-        <input name={name} defaultValue={value ?? ""} inputMode="numeric" placeholder="Rollen-ID" className="form-control mt-1.5 min-h-11" />
+        <input name={name} value={value} onChange={(event) => onChange(event.target.value)} inputMode="numeric" placeholder="Rollen-ID" className="form-control mt-1.5 min-h-11" />
       )}
     </label>
   );
@@ -40,18 +46,46 @@ export default function DiscordSyncPanel({
   roles,
   lastRun,
 }: {
-  leagues: Linkable[];
-  teams: Linkable[];
-  appRoles: Array<{ role: string; label: string; discordRoleId: string | null }>;
+  leagues: LeagueLink[];
+  teams: TeamLink[];
+  appRoles: AppRoleLink[];
   roles: RoleOption[] | null;
   lastRun: { finishedAt: string | null; summary: MemberSyncSummary | null } | null;
 }) {
   const [saveState, save, saving] = useActionState(saveDiscordRoleLinksAction, initialState);
   const [syncState, sync, syncing] = useActionState(runDiscordSyncAction, initialState);
+  const [teamsState, createTeams, creatingTeams] = useActionState(createDefaultTeamsAction, initialState);
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries([
+    ...appRoles.map((link) => [`app-${link.role}`, link.discordRoleId ?? ""]),
+    ...leagues.map((link) => [`league-${link.id}`, link.discordRoleId ?? ""]),
+    ...teams.map((link) => [`team-${link.id}`, link.discordRoleId ?? ""]),
+  ]));
+  const [matchNote, setMatchNote] = useState("");
+  const set = (name: string) => (value: string) => setValues((current) => ({ ...current, [name]: value }));
+
+  function autoMatch() {
+    if (!roles) return;
+    let found = 0;
+    const next = { ...values };
+    const fill = (name: string, match: string | null) => { if (!next[name] && match) { next[name] = match; found += 1; } };
+    for (const link of appRoles) fill(`app-${link.role}`, matchAppRole(link.role as Role, roles));
+    for (const link of leagues) fill(`league-${link.id}`, matchLeagueRole(link.code, roles));
+    for (const link of teams) fill(`team-${link.id}`, matchTeamRole({ name: link.label, shortName: link.shortName }, roles));
+    setValues(next);
+    setMatchNote(found ? `${found} Rollen anhand des Namens zugeordnet – bitte prüfen und dann „Rollen speichern“.` : "Keine weiteren passenden Rollen gefunden.");
+  }
+
   const summary = lastRun?.summary;
   const when = lastRun?.finishedAt
     ? new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(lastRun.finishedAt))
     : null;
+  const counts = summary ? [
+    summary.accountsCreated ? `${summary.accountsCreated} neue Konten` : null,
+    summary.created ? `${summary.created} neue Fahrer` : null,
+    summary.rolesChanged ? `${summary.rolesChanged} Rollen` : null,
+    summary.principalsChanged ? `${summary.principalsChanged} Teamchefs` : null,
+    `${summary.assigned} zugeordnet`, `${summary.removed} entfernt`, `${summary.renamed} Namen`,
+  ].filter(Boolean).join(" · ") : "";
 
   return (
     <section className="surface-panel min-w-0 p-4 sm:p-6" aria-labelledby="discord-sync-title">
@@ -60,7 +94,7 @@ export default function DiscordSyncPanel({
           <p className="eyebrow">Automatisch</p>
           <h2 id="discord-sync-title" className="mt-1 text-xl font-black uppercase text-white">Discord-Abgleich</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-            Discord bestimmt die App-Rollen (Inhaber, Tabellen, Teamchef …). Wer auf Discord eine <strong className="text-slate-200">Liga-Rolle</strong> (z. B. F3) und eine <strong className="text-slate-200">Team-Rolle</strong> (z. B. Ferrari) hat, wird automatisch diesem Team in dieser Liga zugeordnet. Wird die Rolle entfernt, wird auch die Zuordnung entfernt. Namen und Profilbilder kommen ebenfalls aus Discord (Server-Spitzname). Wer sich mit Discord einloggt und eine Liga-Rolle hat, bekommt sofort automatisch ein Fahrerprofil. Der Abgleich läuft außerdem alle paar Minuten, während die App genutzt wird.
+            Discord bestimmt Konten, Fahrer, Liga, Team und App-Rollen. Wer auf Discord z. B. <strong className="text-slate-200">F2</strong> und <strong className="text-slate-200">Ferrari</strong> hat, wird automatisch als Fahrer angelegt – mit Konto, Liga und Team – auch wenn er sich noch nie eingeloggt hat. Wird eine Rolle entfernt, verschwindet sie auch hier. Der Abgleich läuft alle paar Minuten automatisch.
           </p>
         </div>
         <form action={sync}>
@@ -75,8 +109,7 @@ export default function DiscordSyncPanel({
         <div className="mt-4 rounded-md border border-slate-800 bg-black/20 p-3 text-sm">
           <p className="text-slate-300">
             Letzter Abgleich{when ? ` ${when}` : ""}:{" "}
-            {summary.error ? <span className="font-bold text-red-300">fehlgeschlagen</span>
-              : <span className="font-bold text-white">{summary.created ? `${summary.created} neue Fahrer · ` : ""}{summary.rolesChanged ? `${summary.rolesChanged} Rollen · ` : ""}{summary.assigned} zugeordnet · {summary.removed} entfernt · {summary.renamed} Namen</span>}
+            {summary.error ? <span className="font-bold text-red-300">fehlgeschlagen</span> : <span className="font-bold text-white">{counts}</span>}
             <span className="text-slate-500"> · {summary.members} Discord-Mitglieder, {summary.linkedUsers} mit App-Konto</span>
           </p>
           {summary.issues.length ? (
@@ -90,31 +123,46 @@ export default function DiscordSyncPanel({
         </div>
       ) : null}
 
-      <form action={save} className="mt-5 space-y-5">
-        {!roles ? <p className="text-sm text-amber-200">Discord-Rollen konnten nicht geladen werden – du kannst die Rollen-IDs auch direkt eintragen (Discord → Rolle → Rechtsklick → ID kopieren).</p> : null}
+      <form action={save} className="mt-5 space-y-6">
+        {!roles ? <p className="text-sm text-amber-200">Discord-Rollen konnten nicht geladen werden – du kannst die Rollen-IDs auch direkt eintragen (Discord → Rolle → Rechtsklick → ID kopieren).</p> : (
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={autoMatch} className="wizard-secondary-button"><Wand2 size={16} /> Automatisch zuordnen</button>
+            {matchNote ? <p role="status" className="text-sm text-slate-300">{matchNote}</p> : <p className="text-xs text-slate-500">Erkennt Rollen wie „F2“, „Ferrari“, „Tabellen“ oder „Teamchef“ am Namen.</p>}
+          </div>
+        )}
         <div>
           <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">App-Rollen</h3>
-          <p className="mt-1 text-xs text-slate-500">Wer die Discord-Rolle hat, bekommt die App-Rolle – wird sie entfernt, verschwindet sie auch in der App. App-Rollen ohne Discord-Rolle bleiben unverändert. Teamchef/Co-Teamchef mit einer Team-Rolle werden automatisch als Chef dieses Teams eingetragen.</p>
+          <p className="mt-1 text-xs text-slate-500">Wer die Discord-Rolle hat, bekommt die App-Rolle. App-Rollen ohne Discord-Rolle bleiben unverändert. Teamchef/Co-Teamchef mit einer Team-Rolle werden Chef dieses Teams.</p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {appRoles.map((role) => <RoleSelect key={role.role} name={`app-${role.role}`} value={role.discordRoleId} roles={roles} label={role.label} />)}
+            {appRoles.map((link) => <RoleSelect key={link.role} name={`app-${link.role}`} value={values[`app-${link.role}`] ?? ""} onChange={set(`app-${link.role}`)} roles={roles} label={link.label} />)}
           </div>
         </div>
         <div>
           <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">Liga-Rollen</h3>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {leagues.map((league) => <RoleSelect key={league.id} name={`league-${league.id}`} value={league.discordRoleId} roles={roles} label={league.label} />)}
+            {leagues.map((link) => <RoleSelect key={link.id} name={`league-${link.id}`} value={values[`league-${link.id}`] ?? ""} onChange={set(`league-${link.id}`)} roles={roles} label={link.label} />)}
           </div>
         </div>
         <div>
-          <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">Team-Rollen</h3>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {teams.map((team) => <RoleSelect key={team.id} name={`team-${team.id}`} value={team.discordRoleId} roles={roles} label={team.label} />)}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">Team-Rollen</h3>
           </div>
+          {teams.length ? (
+            <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {teams.map((link) => <RoleSelect key={link.id} name={`team-${link.id}`} value={values[`team-${link.id}`] ?? ""} onChange={set(`team-${link.id}`)} roles={roles} label={link.label} />)}
+            </div>
+          ) : <p className="mt-2 text-sm text-slate-400">Noch keine Teams angelegt – unten mit einem Klick alle F1-Teams anlegen.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={saving} className="wizard-secondary-button"><Save size={16} /> Rollen speichern</button>
+          <button type="submit" disabled={saving} className="wizard-primary-button"><Save size={16} /> Rollen speichern</button>
           <FormMessage state={saveState} />
         </div>
+      </form>
+
+      <form action={createTeams} className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-5">
+        <button type="submit" disabled={creatingTeams} className="wizard-secondary-button"><Plus size={16} /> {creatingTeams ? "Legt an …" : "Alle F1-Teams anlegen"}</button>
+        <p className="text-xs text-slate-500">McLaren, Ferrari, Mercedes, Red Bull Racing, Racing Bulls, Williams, Alpine, Audi, Haas, Aston Martin, Cadillac – mit Farben und passender Discord-Rolle. Vorhandene Teams werden übersprungen.</p>
+        <FormMessage state={teamsState} />
       </form>
     </section>
   );
