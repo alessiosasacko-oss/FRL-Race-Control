@@ -8,12 +8,16 @@ import {
   DEFAULT_FINANCE_RULES,
   amountForPoints,
   damageFees,
+  fastestLapQualifies,
+  parseFastestLapMaxPosition,
+  parseThresholdRules,
+  parseViolationFines,
   reconciliationDelta,
   resultStatusFee,
   rewardForPosition,
   roundBasisPoints,
 } from "./rules";
-import { financePublishSettingSchema, manualFinanceTransactionSchema } from "./schemas";
+import { financePublishSettingSchema, financeRuleSchema, manualFinanceTransactionSchema } from "./schemas";
 
 const source = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
 
@@ -35,9 +39,50 @@ test("pole and fastest lap defaults are configured centrally", () => {
   assert.equal(DEFAULT_FINANCE_RULES.fastestLapRewardEuro, BigInt(500_000));
 });
 
-test("fastest lap requires top 12 in reconciliation", () => {
+test("fastest lap requires the configured top N in reconciliation", () => {
   const reconciliation = source("./reconciliation.ts");
-  assert.match(reconciliation, /result\.fastestLap && result\.finalPosition && result\.finalPosition <= 12/);
+  assert.match(reconciliation, /result\.fastestLap && fastestLapQualifies\(result\.finalPosition, rules\.fastestLapMaxPosition\)/);
+  assert.equal(DEFAULT_FINANCE_RULES.fastestLapMaxPosition, 12);
+  assert.equal(fastestLapQualifies(12, 12), true);
+  assert.equal(fastestLapQualifies(13, 12), false);
+  assert.equal(fastestLapQualifies(18, 0), true);
+  assert.equal(fastestLapQualifies(null, 0), false);
+});
+
+test("admin-editable rule lists are parsed safely", () => {
+  assert.equal(parseFastestLapMaxPosition(undefined), 12);
+  assert.equal(parseFastestLapMaxPosition(10), 10);
+  assert.equal(parseFastestLapMaxPosition(-1), 12);
+  assert.deepEqual(parseThresholdRules([]), []);
+  assert.deepEqual(parseThresholdRules(undefined).map((rule) => rule.points), [8, 20]);
+  assert.deepEqual(parseThresholdRules([{ points: 20, amountEuro: "1" }, { points: 10, amountEuro: "2" }]).map((rule) => rule.points), [10, 20]);
+  assert.deepEqual(parseViolationFines([{ label: " Ghosting ", amountEuro: "2000000" }, { label: "", amountEuro: "1" }, { label: "x", amountEuro: "-5" }]), [{ label: "Ghosting", amountEuro: BigInt(2_000_000) }]);
+  assert.deepEqual(parseViolationFines(null), []);
+});
+
+const ruleForm = {
+  leagueId: "1", seasonId: "1", defaultStartBalanceEuro: "100000000", participationFeeBps: "150", superLicensePerPointEuro: "30000",
+  poleRewardEuro: "2000000", fastestLapRewardEuro: "500000", fastestLapMaxPosition: "12", dnfFeeEuro: "3000000", dsqFeeEuro: "5000000",
+  pitRetirementFeeEuro: "6000000", frontWingDamageFeeEuro: "500000", underfloorDamageFeeEuro: "1000000", sidepodDamageFeeEuro: "1000000",
+  rearWingDamageFeeEuro: "1000000", positionRewards: ["4500000", "4000000"], teamChampionshipRewards: ["30000000"],
+  penaltyPointThresholds: [{ points: "8", amountEuro: "1000000" }, { points: "20", amountEuro: "10000000" }],
+  ruleViolationFines: [{ label: "Unentschuldigt gefehlt", amountEuro: "2000000" }], applyToAllLeagues: "on",
+};
+
+test("finance rule form accepts flexible placements, thresholds and violation fines", () => {
+  const parsed = financeRuleSchema.parse(ruleForm);
+  assert.equal(parsed.positionRewards.length, 2);
+  assert.equal(parsed.applyToAllLeagues, true);
+  assert.equal(parsed.penaltyPointThresholds[1]?.points, 20);
+  assert.equal(parsed.ruleViolationFines[0]?.label, "Unentschuldigt gefehlt");
+  assert.equal(financeRuleSchema.parse({ ...ruleForm, penaltyPointThresholds: [], ruleViolationFines: [], applyToAllLeagues: undefined }).applyToAllLeagues, false);
+});
+
+test("finance rule form rejects duplicate PP limits, empty placements and nameless fines", () => {
+  assert.equal(financeRuleSchema.safeParse({ ...ruleForm, penaltyPointThresholds: [{ points: "8", amountEuro: "1" }, { points: "8", amountEuro: "2" }] }).success, false);
+  assert.equal(financeRuleSchema.safeParse({ ...ruleForm, positionRewards: [] }).success, false);
+  assert.equal(financeRuleSchema.safeParse({ ...ruleForm, ruleViolationFines: [{ label: " ", amountEuro: "1" }] }).success, false);
+  assert.equal(financeRuleSchema.safeParse({ ...ruleForm, fastestLapRewardEuro: "-1" }).success, false);
 });
 
 test("DNF, DSQ, and pit retirement are mutually selected status fees", () => {

@@ -8,6 +8,7 @@ import { getDiscordChannelCatalogState } from "@/lib/discord/channels";
 import { publicRaceTrack } from "@/lib/races/visibility";
 import { previewRaceFinance } from "./reconciliation";
 import { buildFinanceDiscordPreview } from "./discord";
+import { persistedRules } from "./ledger";
 import { previewSeasonFinance } from "./season-settlement";
 import { DEFAULT_FINANCE_RULES, formatEuro } from "./rules";
 import type { FinanceAccountView, FinanceTransactionView } from "./types";
@@ -250,13 +251,22 @@ export async function getAuthorizedTeamFinanceData(user: AuthenticatedUser, requ
           select: transactionSelection,
         })
       : [],
-    prisma.league.findMany({ orderBy: [{ displayOrder: "asc" }, { code: "asc" }], select: { id: true, code: true, name: true } }),
+    prisma.league.findMany({ orderBy: [{ displayOrder: "asc" }, { code: "asc" }], select: { id: true, code: true, name: true, currentSeasonId: true, currentSeason: { select: { id: true, name: true } } } }),
   ]);
+  const rulesLeague = leagues.find((league) => league.id === leagueId && league.currentSeasonId)
+    ?? leagues.find((league) => league.currentSeasonId)
+    ?? null;
+  const rulesSet = rulesLeague?.currentSeasonId
+    ? await prisma.financeRuleSet.findFirst({ where: { leagueId: rulesLeague.id, seasonId: rulesLeague.currentSeasonId, active: true }, orderBy: { version: "desc" } })
+    : null;
   return {
+    rulesOverview: rulesLeague?.currentSeason
+      ? { leagueCode: rulesLeague.code, seasonName: rulesLeague.currentSeason.name, version: rulesSet?.version ?? 0, rules: rulesSet ? persistedRules(rulesSet) : DEFAULT_FINANCE_RULES }
+      : { leagueCode: null, seasonName: null, version: 0, rules: DEFAULT_FINANCE_RULES },
     canManageAll,
     teams: organizations.map((organization) => ({ id: organization.id, name: organization.name, shortName: organization.shortName })),
     selected: selectedOrganization?.financeAccount ? accountView({ ...selectedOrganization.financeAccount, organization: { name: selectedOrganization.name, shortName: selectedOrganization.shortName, color: selectedOrganization.color, logoUrl: selectedOrganization.logoUrl } }) : null,
-    leagues,
+    leagues: leagues.map((league) => ({ id: league.id, code: league.code, name: league.name })),
     selectedLeagueId: leagueId,
     transactions: transactions.map(transactionView),
   };

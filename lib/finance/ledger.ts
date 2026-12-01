@@ -7,8 +7,10 @@ import {
 } from "@/generated/prisma/client";
 import {
   DEFAULT_FINANCE_RULES,
+  parseFastestLapMaxPosition,
   parsePositionRules,
   parseThresholdRules,
+  parseViolationFines,
   serializePositionRules,
   serializeThresholdRules,
   type FinanceRules,
@@ -218,11 +220,26 @@ export function persistedRules(ruleSet: {
   positionRewards: unknown;
   penaltyPointThresholds: unknown;
   teamChampionshipRewards: unknown;
+  fastestLapMaxPosition?: unknown;
+  ruleViolationFines?: unknown;
 }): FinanceRules {
   return {
-    ...ruleSet,
+    defaultStartBalanceEuro: ruleSet.defaultStartBalanceEuro,
+    participationFeeBps: ruleSet.participationFeeBps,
+    superLicensePerPointEuro: ruleSet.superLicensePerPointEuro,
+    poleRewardEuro: ruleSet.poleRewardEuro,
+    fastestLapRewardEuro: ruleSet.fastestLapRewardEuro,
+    dnfFeeEuro: ruleSet.dnfFeeEuro,
+    dsqFeeEuro: ruleSet.dsqFeeEuro,
+    pitRetirementFeeEuro: ruleSet.pitRetirementFeeEuro,
+    frontWingDamageFeeEuro: ruleSet.frontWingDamageFeeEuro,
+    underfloorDamageFeeEuro: ruleSet.underfloorDamageFeeEuro,
+    sidepodDamageFeeEuro: ruleSet.sidepodDamageFeeEuro,
+    rearWingDamageFeeEuro: ruleSet.rearWingDamageFeeEuro,
     positionRewards: parsePositionRules(ruleSet.positionRewards, DEFAULT_FINANCE_RULES.positionRewards),
     penaltyPointThresholds: parseThresholdRules(ruleSet.penaltyPointThresholds),
     teamChampionshipRewards: parsePositionRules(ruleSet.teamChampionshipRewards, DEFAULT_FINANCE_RULES.teamChampionshipRewards),
+    fastestLapMaxPosition: parseFastestLapMaxPosition(ruleSet.fastestLapMaxPosition),
+    ruleViolationFines: parseViolationFines(ruleSet.ruleViolationFines),
   };
 }

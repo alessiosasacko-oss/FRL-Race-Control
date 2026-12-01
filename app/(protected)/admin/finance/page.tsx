@@ -40,6 +40,7 @@ export default async function FinanceAdminPage({ searchParams }: Props) {
     superLicensePerPointEuro: rules.superLicensePerPointEuro.toString(),
     poleRewardEuro: rules.poleRewardEuro.toString(),
     fastestLapRewardEuro: rules.fastestLapRewardEuro.toString(),
+    fastestLapMaxPosition: rules.fastestLapMaxPosition,
     dnfFeeEuro: rules.dnfFeeEuro.toString(),
     dsqFeeEuro: rules.dsqFeeEuro.toString(),
     pitRetirementFeeEuro: rules.pitRetirementFeeEuro.toString(),
@@ -48,8 +49,9 @@ export default async function FinanceAdminPage({ searchParams }: Props) {
     sidepodDamageFeeEuro: rules.sidepodDamageFeeEuro.toString(),
     rearWingDamageFeeEuro: rules.rearWingDamageFeeEuro.toString(),
     positionRewards: rules.positionRewards.map((rule) => rule.amountEuro.toString()),
-    penaltyPointThresholds: rules.penaltyPointThresholds.map((rule) => rule.amountEuro.toString()),
+    penaltyPointThresholds: rules.penaltyPointThresholds.map((rule) => ({ points: rule.points, amountEuro: rule.amountEuro.toString() })),
     teamChampionshipRewards: rules.teamChampionshipRewards.map((rule) => rule.amountEuro.toString()),
+    ruleViolationFines: rules.ruleViolationFines.map((rule) => ({ label: rule.label, amountEuro: rule.amountEuro.toString() })),
   };
 
   return (

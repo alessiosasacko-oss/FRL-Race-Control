@@ -18,7 +18,7 @@ import {
   toFinanceTeamIdentity,
 } from "./ledger";
 import { reconcilePublishedResultFinance } from "./automation";
-import { serializePositionRules, serializeThresholdRules } from "./rules";
+import { serializePositionRules, serializeThresholdRules, serializeViolationFines } from "./rules";
 import { markRaceFinanceDirty } from "./reconciliation";
 
 export async function setTeamStartBalance(input: {
@@ -165,12 +165,15 @@ export async function bookDriverTransfer(input: {
 export async function createFinanceRuleVersion(input: {
   leagueId: number;
   seasonId: number;
+  /** Übernimmt das Regelwerk für alle Ligen, die an dieser Saison teilnehmen. */
+  applyToAllLeagues?: boolean;
   actorUserId: number;
   defaultStartBalanceEuro: bigint;
   participationFeeBps: number;
   superLicensePerPointEuro: bigint;
   poleRewardEuro: bigint;
   fastestLapRewardEuro: bigint;
+  fastestLapMaxPosition: number;
   dnfFeeEuro: bigint;
   dsqFeeEuro: bigint;
   pitRetirementFeeEuro: bigint;
@@ -179,46 +182,56 @@ export async function createFinanceRuleVersion(input: {
   sidepodDamageFeeEuro: bigint;
   rearWingDamageFeeEuro: bigint;
   positionRewards: bigint[];
-  penaltyPoint8Euro: bigint;
-  penaltyPoint20Euro: bigint;
+  penaltyPointThresholds: Array<{ points: number; amountEuro: bigint }>;
   teamChampionshipRewards: bigint[];
+  ruleViolationFines: Array<{ label: string; amountEuro: bigint }>;
 }) {
   return runSerializable(async (transaction) => {
     const season = await transaction.season.findFirst({
       where: { id: input.seasonId, participatingLeagues: { some: { id: input.leagueId } } },
-      select: { id: true },
+      select: { id: true, participatingLeagues: { select: { id: true } } },
     });
     if (!season) throw new Error("SEASON_LEAGUE_MISMATCH");
-    const previous = await transaction.financeRuleSet.findFirst({ where: { leagueId: input.leagueId, seasonId: input.seasonId }, orderBy: { version: "desc" }, select: { version: true } });
-    await transaction.financeRuleSet.updateMany({ where: { leagueId: input.leagueId, seasonId: input.seasonId, active: true }, data: { active: false } });
-    const ruleSet = await transaction.financeRuleSet.create({
-      data: {
-        leagueId: input.leagueId,
-        seasonId: input.seasonId,
-        version: (previous?.version ?? 0) + 1,
-        active: true,
-        defaultStartBalanceEuro: input.defaultStartBalanceEuro,
-        participationFeeBps: input.participationFeeBps,
-        superLicensePerPointEuro: input.superLicensePerPointEuro,
-        poleRewardEuro: input.poleRewardEuro,
-        fastestLapRewardEuro: input.fastestLapRewardEuro,
-        dnfFeeEuro: input.dnfFeeEuro,
-        dsqFeeEuro: input.dsqFeeEuro,
-        pitRetirementFeeEuro: input.pitRetirementFeeEuro,
-        frontWingDamageFeeEuro: input.frontWingDamageFeeEuro,
-        underfloorDamageFeeEuro: input.underfloorDamageFeeEuro,
-        sidepodDamageFeeEuro: input.sidepodDamageFeeEuro,
-        rearWingDamageFeeEuro: input.rearWingDamageFeeEuro,
-        positionRewards: serializePositionRules(input.positionRewards.map((amountEuro, index) => ({ position: index + 1, amountEuro }))),
-        penaltyPointThresholds: serializeThresholdRules([{ points: 8, amountEuro: input.penaltyPoint8Euro }, { points: 20, amountEuro: input.penaltyPoint20Euro }]),
-        teamChampionshipRewards: serializePositionRules(input.teamChampionshipRewards.map((amountEuro, index) => ({ position: index + 1, amountEuro }))),
-        createdByUserId: input.actorUserId,
-      },
-    });
-    await transaction.systemAuditLog.create({
-      data: { actorId: input.actorUserId, action: "FINANCE_RULE_VERSION_CREATED", entityType: "FinanceRuleSet", entityId: ruleSet.id, metadata: { leagueId: input.leagueId, seasonId: input.seasonId, version: ruleSet.version } },
-    });
-    return ruleSet;
+    const leagueIds = input.applyToAllLeagues
+      ? [...new Set([input.leagueId, ...season.participatingLeagues.map((league) => league.id)])]
+      : [input.leagueId];
+    const sortedThresholds = [...input.penaltyPointThresholds].sort((left, right) => left.points - right.points);
+    const created = [];
+    for (const leagueId of leagueIds) {
+      const previous = await transaction.financeRuleSet.findFirst({ where: { leagueId, seasonId: input.seasonId }, orderBy: { version: "desc" }, select: { version: true } });
+      await transaction.financeRuleSet.updateMany({ where: { leagueId, seasonId: input.seasonId, active: true }, data: { active: false } });
+      const ruleSet = await transaction.financeRuleSet.create({
+        data: {
+          leagueId,
+          seasonId: input.seasonId,
+          version: (previous?.version ?? 0) + 1,
+          active: true,
+          defaultStartBalanceEuro: input.defaultStartBalanceEuro,
+          participationFeeBps: input.participationFeeBps,
+          superLicensePerPointEuro: input.superLicensePerPointEuro,
+          poleRewardEuro: input.poleRewardEuro,
+          fastestLapRewardEuro: input.fastestLapRewardEuro,
+          fastestLapMaxPosition: input.fastestLapMaxPosition,
+          dnfFeeEuro: input.dnfFeeEuro,
+          dsqFeeEuro: input.dsqFeeEuro,
+          pitRetirementFeeEuro: input.pitRetirementFeeEuro,
+          frontWingDamageFeeEuro: input.frontWingDamageFeeEuro,
+          underfloorDamageFeeEuro: input.underfloorDamageFeeEuro,
+          sidepodDamageFeeEuro: input.sidepodDamageFeeEuro,
+          rearWingDamageFeeEuro: input.rearWingDamageFeeEuro,
+          positionRewards: serializePositionRules(input.positionRewards.map((amountEuro, index) => ({ position: index + 1, amountEuro }))),
+          penaltyPointThresholds: serializeThresholdRules(sortedThresholds),
+          teamChampionshipRewards: serializePositionRules(input.teamChampionshipRewards.map((amountEuro, index) => ({ position: index + 1, amountEuro }))),
+          ruleViolationFines: serializeViolationFines(input.ruleViolationFines),
+          createdByUserId: input.actorUserId,
+        },
+      });
+      await transaction.systemAuditLog.create({
+        data: { actorId: input.actorUserId, action: "FINANCE_RULE_VERSION_CREATED", entityType: "FinanceRuleSet", entityId: ruleSet.id, metadata: { leagueId, seasonId: input.seasonId, version: ruleSet.version, appliedToAllLeagues: Boolean(input.applyToAllLeagues) } },
+      });
+      created.push(ruleSet);
+    }
+    return created;
   });
 }
 

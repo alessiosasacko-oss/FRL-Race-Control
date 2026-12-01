@@ -27,6 +27,7 @@ import {
   amountForPoints,
   damageFees,
   resultStatusFee,
+  fastestLapQualifies,
   rewardForPosition,
   roundBasisPoints,
   type FinanceRules,
@@ -283,7 +284,7 @@ async function calculateRaceFinance(
         amountEuro: positionReward,
         description: `Rennplatzierung P${result.finalPosition}`,
       });
-      if (result.fastestLap && result.finalPosition && result.finalPosition <= 12) add({
+      if (result.fastestLap && fastestLapQualifies(result.finalPosition, rules.fastestLapMaxPosition)) add({
         logicalKey: `race:${raceId}:league:${leagueId}:driver:${result.driverId}:fastest-lap`,
         team: resultTeam,
         driverId: result.driverId,
@@ -292,7 +293,7 @@ async function calculateRaceFinance(
         raceResultId: result.id,
         type: FinanceTransactionType.FASTEST_LAP_REWARD,
         amountEuro: rules.fastestLapRewardEuro,
-        description: "Schnellste Rennrunde · Top 12",
+        description: rules.fastestLapMaxPosition > 0 ? `Schnellste Rennrunde · Top ${rules.fastestLapMaxPosition}` : "Schnellste Rennrunde",
       });
       const statusFee = resultStatusFee(result.status as DomainResultStatus, rules);
       if (statusFee) add({
