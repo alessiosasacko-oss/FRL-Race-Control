@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { parseMillions } from "./market-values";
-import { bookSponsorPayouts, removeSponsorContract, saveSponsorDeal } from "./sponsor-server";
-import { SPONSOR_DEAL_MESSAGES, sponsorDealSchema, sponsorPayoutSchema } from "./schemas";
+import { assignSponsor, bookSponsorPayouts, removeSponsor, saveSponsor } from "./sponsor-server";
+import { SPONSOR_DEAL_MESSAGES, sponsorAssignSchema, sponsorPayoutSchema, sponsorSchema } from "./schemas";
 import { sponsorConditionInfo, type SponsorCondition } from "./sponsors";
 import type { FinanceActionState } from "./types";
 
@@ -18,7 +18,7 @@ function successState(message: string): FinanceActionState {
 }
 
 const errorMessages: Record<string, string> = {
-  SPONSOR_CONTRACT_EXISTS: "Dieser Sponsor ist dem Team in dieser Saison schon zugewiesen – bearbeite die bestehende Karte.",
+  SPONSOR_EXISTS: "Einen Sponsor mit diesem Namen gibt es schon.",
   SPONSOR_CONTEXT_NOT_FOUND: "Sponsor, Team oder Saison wurden nicht gefunden.",
 };
 
@@ -43,44 +43,52 @@ function goalRows(formData: FormData) {
   return ids.map((id, index) => ({ id, kind: kinds[index], amountMillions: amounts[index], maxPosition: positions[index], leagueId: leagues[index] }));
 }
 
-/** Sponsor hinzufügen / bearbeiten – nur Inhaber, Co-Inhaber und Race-Control Staff. */
-export async function saveSponsorDealAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
+/** Sponsor hinzufügen / bearbeiten (ohne Team) – nur Inhaber, Co-Inhaber und Race-Control Staff. */
+export async function saveSponsorAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
   const actor = await requirePermission(Permission.ManageSponsors);
-  const parsed = sponsorDealSchema.safeParse({ ...Object.fromEntries(formData), goals: goalRows(formData) });
+  const parsed = sponsorSchema.safeParse({ ...Object.fromEntries(formData), goals: goalRows(formData) });
   if (!parsed.success) {
     const known = new Set<string>(Object.values(SPONSOR_DEAL_MESSAGES));
-    return errorState(parsed.error.issues.map((issue) => issue.message).find((message) => known.has(message)) ?? "Bitte Name, Team und Ziele prüfen.");
+    return errorState(parsed.error.issues.map((issue) => issue.message).find((message) => known.has(message)) ?? "Bitte Name, Art und Ziele prüfen.");
   }
   const conditions: SponsorCondition[] = [];
   for (const goal of parsed.data.goals) {
     const amountEuro = parseMillions(goal.amountMillions);
     if (amountEuro === null || amountEuro === "invalid") return errorState(SPONSOR_DEAL_MESSAGES.amount);
     const info = sponsorConditionInfo[goal.kind];
-    conditions.push({
-      id: goal.id,
-      kind: goal.kind,
-      amountEuro,
-      maxPosition: info.needsPosition ? goal.maxPosition ?? 1 : null,
-      leagueId: info.perLeague ? goal.leagueId : null,
-    });
+    conditions.push({ id: goal.id, kind: goal.kind, amountEuro, maxPosition: info.needsPosition ? goal.maxPosition ?? 1 : null, leagueId: info.perLeague ? goal.leagueId : null });
   }
   try {
-    await saveSponsorDeal({ ...parsed.data, conditions, actorUserId: actor.id });
+    await saveSponsor({ sponsorId: parsed.data.sponsorId, name: parsed.data.name, tier: parsed.data.tier, notes: parsed.data.notes, conditions, actorUserId: actor.id });
     revalidateSponsors();
-    return successState(parsed.data.contractId ? `${parsed.data.sponsorName} wurde gespeichert.` : `${parsed.data.sponsorName} wurde hinzugefügt.`);
+    return successState(parsed.data.sponsorId ? `${parsed.data.name} wurde gespeichert.` : `${parsed.data.name} wurde angelegt.`);
   } catch (error: unknown) {
     return errorState(errorMessage(error));
   }
 }
 
-export async function removeSponsorContractAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
+/** Team zuweisen, wechseln oder Sponsor wieder freigeben. */
+export async function assignSponsorAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
   const actor = await requirePermission(Permission.ManageSponsors);
-  const contractId = Number(formData.get("contractId"));
-  if (!Number.isInteger(contractId) || contractId <= 0) return errorState("Sponsor nicht gefunden.");
+  const parsed = sponsorAssignSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return errorState("Bitte ein Team wählen.");
   try {
-    const result = await removeSponsorContract(contractId, actor.id);
+    const result = await assignSponsor({ ...parsed.data, actorUserId: actor.id });
     revalidateSponsors();
-    return successState(result === "deleted" ? "Sponsor wurde entfernt." : "Es wurde schon Geld ausgezahlt – der Sponsor ist jetzt beendet, die Buchungen bleiben erhalten.");
+    return successState(result.teamName ? `Zugewiesen an ${result.teamName}.` : "Sponsor ist wieder frei.");
+  } catch (error: unknown) {
+    return errorState(errorMessage(error));
+  }
+}
+
+export async function removeSponsorAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
+  const actor = await requirePermission(Permission.ManageSponsors);
+  const sponsorId = Number(formData.get("sponsorId"));
+  if (!Number.isInteger(sponsorId) || sponsorId <= 0) return errorState("Sponsor nicht gefunden.");
+  try {
+    const result = await removeSponsor(sponsorId, actor.id);
+    revalidateSponsors();
+    return successState(result === "deleted" ? "Sponsor wurde gelöscht." : "Es wurde schon Geld ausgezahlt – der Sponsor ist ausgeblendet, die Buchungen bleiben erhalten.");
   } catch (error: unknown) {
     return errorState(errorMessage(error));
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sponsorContractSchema, teamTransferSchema } from "./schemas";
+import { sponsorAssignSchema, sponsorSchema, teamTransferSchema } from "./schemas";
 import {
   describeSponsorCondition,
   parseSponsorConditions,
@@ -125,16 +125,23 @@ test("transfer form: release fee needs a receiving team, teams must differ", () 
   assert.equal(teamTransferSchema.safeParse({ ...base, amountEuro: "0" }).success, false);
 });
 
-test("sponsor contract form parses condition rows from the editor", () => {
-  const parsed = sponsorContractSchema.parse({
-    contractId: "", sponsorId: "1", organizationId: "2", seasonId: "3", tier: "MAIN", notes: "", active: "on",
-    conditions: [
-      { id: "abc", kind: "BASE", amountEuro: "5000000", maxPosition: "", leagueId: "" },
-      { id: "def", kind: "RACE_FINISH", amountEuro: "1000000", maxPosition: "1", leagueId: "10" },
+test("sponsor form needs a name and at least one goal, but no team", () => {
+  const parsed = sponsorSchema.parse({
+    sponsorId: "", name: " META ", tier: "MAIN", notes: "",
+    goals: [
+      { id: "abc", kind: "TEAM_CHAMPIONSHIP", amountMillions: "30", maxPosition: "2", leagueId: "" },
+      { id: "def", kind: "BASE", amountMillions: "2,5", maxPosition: "", leagueId: "" },
     ],
   });
-  assert.equal(parsed.contractId, null);
+  assert.equal(parsed.sponsorId, null);
+  assert.equal(parsed.name, "META");
   assert.equal(parsed.notes, null);
-  assert.equal(parsed.active, true);
-  assert.deepEqual(parsed.conditions.map((condition) => [condition.maxPosition, condition.leagueId]), [[null, null], [1, 10]]);
+  assert.deepEqual(parsed.goals.map((goal) => [goal.kind, goal.maxPosition]), [["TEAM_CHAMPIONSHIP", 2], ["BASE", null]]);
+  assert.equal(sponsorSchema.safeParse({ ...parsed, sponsorId: "", notes: "", goals: [] }).success, false);
+  assert.equal(sponsorSchema.safeParse({ ...parsed, sponsorId: "", notes: "", name: "M" }).success, false);
+});
+
+test("assigning a team is optional – empty frees the sponsor", () => {
+  assert.equal(sponsorAssignSchema.parse({ sponsorId: "1", seasonId: "8", organizationId: "3" }).organizationId, 3);
+  assert.equal(sponsorAssignSchema.parse({ sponsorId: "1", seasonId: "8", organizationId: "" }).organizationId, null);
 });

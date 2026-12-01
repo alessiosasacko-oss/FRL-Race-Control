@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLiveActionState as useActionState } from "@/components/live/useLiveActionState";
 import FormMessage from "@/components/ui/FormMessage";
-import { bookSponsorPayoutsAction, removeSponsorContractAction, saveSponsorDealAction } from "@/lib/finance/sponsor-actions";
+import { assignSponsorAction, bookSponsorPayoutsAction, removeSponsorAction, saveSponsorAction } from "@/lib/finance/sponsor-actions";
 import { formatMarketValue, toMillionsInput } from "@/lib/finance/market-values";
 import {
   describeSponsorCondition,
@@ -13,7 +13,7 @@ import {
   type SponsorConditionKind,
 } from "@/lib/finance/sponsors";
 import { initialFinanceActionState } from "@/lib/finance/types";
-import { BadgeEuro, CheckCircle2, Clock3, Crown, Handshake, Pencil, Plus, Trash2, Trophy, X } from "lucide-react";
+import { BadgeEuro, CheckCircle2, Clock3, Crown, Handshake, Pencil, Plus, Star, Trash2, Trophy, Unlink, X } from "lucide-react";
 
 const fieldClass = "form-control mt-2 min-h-11 w-full";
 
@@ -29,14 +29,13 @@ export type GoalView = {
   dueEuro: string;
   current: string | null;
 };
-export type DealView = {
+export type SponsorView = {
   id: number;
-  sponsorName: string;
-  organizationId: number;
+  name: string;
   tier: "MAIN" | "SECONDARY";
   notes: string | null;
-  active: boolean;
   goals: GoalView[];
+  organizationId: number | null;
   paidEuro: string;
 };
 export type PayoutView = { key: string; organizationId: number; amountEuro: string; description: string; seasonEnd: boolean };
@@ -81,20 +80,17 @@ function newGoal(kind: SponsorConditionKind, maxPosition: number | null): GoalRo
   return { key: id, id, kind, maxPosition: maxPosition ? String(maxPosition) : "", leagueId: "", amount: "" };
 }
 
-function SponsorDialog({ seasonId, teams, leagues, sponsorNames, deal, defaultTeamId, onClose }: {
-  seasonId: number;
-  teams: Team[];
+function SponsorDialog({ leagues, sponsor, defaultTier, onClose }: {
   leagues: League[];
-  sponsorNames: string[];
-  deal?: DealView;
-  defaultTeamId?: number;
+  sponsor?: SponsorView;
+  defaultTier: "MAIN" | "SECONDARY";
   onClose: () => void;
 }) {
-  const [state, action, pending] = useActionState(saveSponsorDealAction, initialFinanceActionState);
+  const [state, action, pending] = useActionState(saveSponsorAction, initialFinanceActionState);
   useCloseOnSuccess(state, onClose);
-  const [tier, setTier] = useState<"MAIN" | "SECONDARY">(deal?.tier ?? "MAIN");
-  const [goals, setGoals] = useState<GoalRow[]>(() => deal
-    ? deal.goals.map((goal) => ({ key: goal.id, id: goal.id, kind: goal.kind, maxPosition: goal.maxPosition ? String(goal.maxPosition) : "", leagueId: goal.leagueId ? String(goal.leagueId) : "", amount: toMillionsInput(goal.amountEuro) }))
+  const [tier, setTier] = useState<"MAIN" | "SECONDARY">(sponsor?.tier ?? defaultTier);
+  const [goals, setGoals] = useState<GoalRow[]>(() => sponsor
+    ? sponsor.goals.map((goal) => ({ key: goal.id, id: goal.id, kind: goal.kind, maxPosition: goal.maxPosition ? String(goal.maxPosition) : "", leagueId: goal.leagueId ? String(goal.leagueId) : "", amount: toMillionsInput(goal.amountEuro) }))
     : [newGoal("TEAM_CHAMPIONSHIP", 1)]);
 
   useEffect(() => {
@@ -109,33 +105,24 @@ function SponsorDialog({ seasonId, teams, leagues, sponsorNames, deal, defaultTe
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 p-3 backdrop-blur-sm sm:p-8" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="sponsor-dialog-title" className="mx-auto w-full max-w-2xl rounded-3xl border border-slate-700 bg-[var(--color-card)] p-5 shadow-2xl sm:p-7">
         <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-xl bg-sky-500/15 text-sky-300"><Handshake size={22} /></span><h2 id="sponsor-dialog-title" className="text-xl font-black text-white">{deal ? "Sponsor bearbeiten" : "Sponsor hinzufügen"}</h2></div>
-          <button type="button" onClick={onClose} aria-label="Schließen" className="grid size-11 place-items-center rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800"><X size={18} /></button>
+          <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-xl bg-sky-500/15 text-sky-300"><Handshake size={22} /></span><div><h2 id="sponsor-dialog-title" className="text-xl font-black text-white">{sponsor ? "Sponsor bearbeiten" : "Sponsor hinzufügen"}</h2><p className="text-xs text-slate-400">Das Team wird später zugewiesen, wenn ein Teamchef ihn ausgesucht hat.</p></div></div>
+          <button type="button" onClick={onClose} aria-label="Schließen" className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800"><X size={18} /></button>
         </div>
 
         <form action={action} className="mt-6 space-y-5">
-          {deal ? <input type="hidden" name="contractId" value={deal.id} /> : null}
-          <input type="hidden" name="seasonId" value={seasonId} />
+          {sponsor ? <input type="hidden" name="sponsorId" value={sponsor.id} /> : null}
           <input type="hidden" name="tier" value={tier} />
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="master-label">Sponsor
-              <input name="sponsorName" required minLength={2} maxLength={120} list="sponsor-names" defaultValue={deal?.sponsorName ?? ""} placeholder="z. B. META" autoFocus className={fieldClass} />
-              <datalist id="sponsor-names">{sponsorNames.map((name) => <option key={name} value={name} />)}</datalist>
-            </label>
-            <label className="master-label">Team
-              <select name="organizationId" required defaultValue={deal?.organizationId ?? defaultTeamId ?? teams[0]?.id} className={fieldClass}>
-                {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-              </select>
-            </label>
-          </div>
+          <label className="master-label block">Sponsor
+            <input name="name" required minLength={2} maxLength={120} defaultValue={sponsor?.name ?? ""} placeholder="z. B. META" autoFocus className={fieldClass} />
+          </label>
 
           <fieldset>
             <legend className="master-label">Art</legend>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {([["MAIN", "Hauptsponsor"], ["SECONDARY", "Nebensponsor"]] as const).map(([value, label]) => (
                 <button key={value} type="button" onClick={() => setTier(value)} aria-pressed={tier === value} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold ${tier === value ? "border-amber-400/60 bg-amber-500/15 text-amber-200" : "border-slate-700 text-slate-300 hover:bg-slate-800"}`}>
-                  {value === "MAIN" ? <Crown size={15} /> : null}{label}
+                  {value === "MAIN" ? <Crown size={15} /> : <Star size={15} />}{label}
                 </button>
               ))}
             </div>
@@ -188,12 +175,12 @@ function SponsorDialog({ seasonId, teams, leagues, sponsorNames, deal, defaultTe
             </div>
           </fieldset>
 
-          <label className="master-label">Notiz (optional)<input name="notes" maxLength={500} defaultValue={deal?.notes ?? ""} placeholder="z. B. Vertrag über 2 Saisons" className={fieldClass} /></label>
+          <label className="master-label block">Notiz (optional)<input name="notes" maxLength={500} defaultValue={sponsor?.notes ?? ""} placeholder="z. B. nur für F1-Teams" className={fieldClass} /></label>
 
           <FormMessage state={state} />
           <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
             <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-slate-700 px-5 font-bold text-slate-300 hover:bg-slate-800">Abbrechen</button>
-            <button disabled={pending || teams.length === 0} className="wizard-primary-button min-h-11 w-full"><Handshake size={17} />{deal ? "Speichern" : "Sponsor hinzufügen"}</button>
+            <button disabled={pending} className="wizard-primary-button min-h-11 w-full"><Handshake size={17} />{sponsor ? "Speichern" : "Sponsor anlegen"}</button>
           </div>
         </form>
       </div>
@@ -203,7 +190,8 @@ function SponsorDialog({ seasonId, teams, leagues, sponsorNames, deal, defaultTe
 
 /* -------------------------------------------------------------------- Card */
 
-function GoalStatus({ goal }: { goal: GoalView }) {
+function GoalStatus({ goal, assigned }: { goal: GoalView; assigned: boolean }) {
+  if (!assigned) return <span className="text-slate-500">{sponsorConditionInfo[goal.kind].seasonEnd ? "Saisonende" : goal.kind === "BASE" ? "einmalig" : "pro Treffer"}</span>;
   const info = sponsorConditionInfo[goal.kind];
   const once = goal.kind === "BASE" || info.seasonEnd;
   if (once && goal.paidCount > 0) return <span className="inline-flex items-center gap-1 text-emerald-300"><CheckCircle2 size={13} />ausgezahlt</span>;
@@ -215,16 +203,16 @@ function GoalStatus({ goal }: { goal: GoalView }) {
   return <span className="inline-flex items-center gap-1 text-slate-400"><Clock3 size={13} />{goal.current ?? "offen"}</span>;
 }
 
-function RemoveButton({ deal }: { deal: DealView }) {
-  const [state, action, pending] = useActionState(removeSponsorContractAction, initialFinanceActionState);
+function RemoveButton({ sponsor }: { sponsor: SponsorView }) {
+  const [state, action, pending] = useActionState(removeSponsorAction, initialFinanceActionState);
   const [confirming, setConfirming] = useState(false);
-  if (!confirming) return <button type="button" onClick={() => setConfirming(true)} aria-label={`${deal.sponsorName} entfernen`} className="grid size-10 place-items-center rounded-xl border border-slate-700 text-slate-400 hover:border-rose-500/50 hover:text-rose-300"><Trash2 size={15} /></button>;
+  if (!confirming) return <button type="button" onClick={() => setConfirming(true)} aria-label={`${sponsor.name} löschen`} className="grid size-10 place-items-center rounded-xl border border-slate-700 text-slate-400 hover:border-rose-500/50 hover:text-rose-300"><Trash2 size={15} /></button>;
   return (
     <form action={action} className="absolute inset-x-3 top-3 z-10 space-y-2 rounded-2xl border border-rose-500/40 bg-slate-950 p-3 shadow-xl">
-      <input type="hidden" name="contractId" value={deal.id} />
-      <p className="text-sm font-bold text-white">{deal.sponsorName} wirklich entfernen?</p>
+      <input type="hidden" name="sponsorId" value={sponsor.id} />
+      <p className="text-sm font-bold text-white">{sponsor.name} wirklich löschen?</p>
       <div className="flex gap-2">
-        <button disabled={pending} className="min-h-10 flex-1 rounded-xl bg-rose-600 px-3 text-sm font-bold text-white hover:bg-rose-500">Entfernen</button>
+        <button disabled={pending} className="min-h-10 flex-1 rounded-xl bg-rose-600 px-3 text-sm font-bold text-white hover:bg-rose-500">Löschen</button>
         <button type="button" onClick={() => setConfirming(false)} className="min-h-10 flex-1 rounded-xl border border-slate-700 px-3 text-sm text-slate-300">Abbrechen</button>
       </div>
       <FormMessage state={state} />
@@ -232,38 +220,83 @@ function RemoveButton({ deal }: { deal: DealView }) {
   );
 }
 
-function SponsorCard({ deal, team, leagueCodes, canEdit, onEdit }: { deal: DealView; team?: Team; leagueCodes: Map<number, string>; canEdit: boolean; onEdit: () => void }) {
-  const color = team?.color ?? "#64748b";
+function AssignTeam({ sponsor, seasonId, teams, takenBy }: { sponsor: SponsorView; seasonId: number; teams: Team[]; takenBy: Team | undefined }) {
+  const [state, action, pending] = useActionState(assignSponsorAction, initialFinanceActionState);
+  const [open, setOpen] = useState(false);
+  const close = useMemo(() => () => setOpen(false), []);
+  useCloseOnSuccess(state, close);
+  if (!open) {
+    return takenBy
+      ? <button type="button" onClick={() => setOpen(true)} className="text-xs font-bold text-slate-400 underline-offset-2 hover:text-white hover:underline">Team ändern</button>
+      : <button type="button" onClick={() => setOpen(true)} disabled={teams.length === 0} className="wizard-primary-button min-h-10 w-full px-4 text-sm"><Plus size={15} />Team zuweisen</button>;
+  }
   return (
-    <article className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-[var(--color-card)] ${deal.tier === "MAIN" ? "border-amber-500/30" : "border-slate-800"} ${deal.active ? "" : "opacity-55"}`}>
-      <div className="h-1.5" style={{ backgroundColor: color }} />
+    <form action={action} className="w-full space-y-2">
+      <input type="hidden" name="sponsorId" value={sponsor.id} />
+      <input type="hidden" name="seasonId" value={seasonId} />
+      <div className="flex gap-2">
+        <select name="organizationId" defaultValue={takenBy?.id ?? teams[0]?.id} autoFocus className="form-control min-h-10 min-w-0 flex-1">
+          {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+        </select>
+        <button disabled={pending} className="wizard-primary-button min-h-10 px-4 text-sm">OK</button>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Abbrechen" className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-700 text-slate-400"><X size={15} /></button>
+      </div>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+function ReleaseTeam({ sponsor, seasonId }: { sponsor: SponsorView; seasonId: number }) {
+  const [state, action, pending] = useActionState(assignSponsorAction, initialFinanceActionState);
+  return (
+    <form action={action} className="contents">
+      <input type="hidden" name="sponsorId" value={sponsor.id} />
+      <input type="hidden" name="seasonId" value={seasonId} />
+      <input type="hidden" name="organizationId" value="" />
+      <button disabled={pending} title="Sponsor wieder freigeben" className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-300"><Unlink size={13} />lösen</button>
+      {state.status === "error" ? <span className="text-xs text-rose-300">{state.message}</span> : null}
+    </form>
+  );
+}
+
+function SponsorCard({ sponsor, team, teams, seasonId, leagueCodes, canEdit, onEdit }: { sponsor: SponsorView; team?: Team; teams: Team[]; seasonId: number; leagueCodes: Map<number, string>; canEdit: boolean; onEdit: () => void }) {
+  const main = sponsor.tier === "MAIN";
+  const accent = team?.color ?? (main ? "#f59e0b" : "#64748b");
+  return (
+    <article className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-[var(--color-card)] ${main ? "border-amber-500/30" : "border-slate-800"}`}>
+      <div className="h-1.5" style={{ backgroundColor: accent }} />
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            {deal.tier === "MAIN"
-              ? <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-amber-300"><Crown size={12} />Hauptsponsor</span>
-              : <span className="inline-flex rounded-md bg-slate-700/50 px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-slate-300">Nebensponsor</span>}
-            <h3 className="mt-2 truncate text-2xl font-black uppercase tracking-tight text-white">{deal.sponsorName}</h3>
-            <p className="mt-1 flex items-center gap-2 text-sm text-slate-300"><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} /><span className="truncate">{team?.name ?? "Team"}</span>{deal.active ? null : <span className="text-xs text-slate-500">· beendet</span>}</p>
-          </div>
-          {canEdit ? <div className="flex shrink-0 gap-2"><button type="button" onClick={onEdit} aria-label={`${deal.sponsorName} bearbeiten`} className="grid size-10 place-items-center rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800"><Pencil size={15} /></button><RemoveButton deal={deal} /></div> : null}
+          <h3 className="min-w-0 truncate text-2xl font-black uppercase tracking-tight text-white">{sponsor.name}</h3>
+          {canEdit ? <div className="flex shrink-0 gap-2"><button type="button" onClick={onEdit} aria-label={`${sponsor.name} bearbeiten`} className="grid size-10 place-items-center rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800"><Pencil size={15} /></button><RemoveButton sponsor={sponsor} /></div> : null}
         </div>
 
-        <ul className="mt-4 space-y-2">
-          {deal.goals.map((goal) => (
+        <ul className="mt-3 space-y-2">
+          {sponsor.goals.map((goal) => (
             <li key={goal.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-slate-950/50 px-3 py-2.5">
               <div className="min-w-0">
                 <p className="truncate font-black text-white">{describeSponsorCondition({ id: goal.id, kind: goal.kind, amountEuro: BigInt(goal.amountEuro), maxPosition: goal.maxPosition, leagueId: goal.leagueId }, leagueCodes)}</p>
-                <p className="mt-0.5 text-xs"><GoalStatus goal={goal} /></p>
+                <p className="mt-0.5 text-xs"><GoalStatus goal={goal} assigned={Boolean(team)} /></p>
               </div>
               <p className="shrink-0 text-lg font-black tabular-nums text-emerald-300">{money(goal.amountEuro)}</p>
             </li>
           ))}
         </ul>
+        {sponsor.notes ? <p className="mt-2 text-xs text-slate-500">{sponsor.notes}</p> : null}
 
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-800 pt-3 text-sm">
-          <span className="text-slate-500">{deal.notes ?? "Ausgezahlt"}</span>
-          <span className="font-bold tabular-nums text-slate-200">{deal.notes ? `Ausgezahlt ${money(deal.paidEuro)}` : money(deal.paidEuro)}</span>
+        <div className="mt-auto space-y-2 border-t border-slate-800 pt-3">
+          {team ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="flex min-w-0 items-center gap-2 font-bold text-white"><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: team.color }} /><span className="truncate">{team.name}</span></span>
+              <span className="text-xs tabular-nums text-slate-400">ausgezahlt {money(sponsor.paidEuro)}</span>
+            </div>
+          ) : <p className="text-sm font-bold text-sky-300">Noch frei – kein Team</p>}
+          {canEdit ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <AssignTeam sponsor={sponsor} seasonId={seasonId} teams={teams} takenBy={team} />
+              {team ? <ReleaseTeam sponsor={sponsor} seasonId={seasonId} /> : null}
+            </div>
+          ) : null}
         </div>
       </div>
     </article>
@@ -272,39 +305,48 @@ function SponsorCard({ deal, team, leagueCodes, canEdit, onEdit }: { deal: DealV
 
 /* ------------------------------------------------------------------ Board */
 
-export function SponsorBoard({ seasonId, seasonName, deals, teams, leagues, sponsorNames, summary, canEdit }: {
+function TierSection({ title, icon, sponsors, empty, children }: { title: string; icon: ReactNode; sponsors: SponsorView[]; empty: string; children: ReactNode }) {
+  return (
+    <section className="min-w-0 space-y-3">
+      <h3 className="flex items-center gap-2 text-base font-black uppercase tracking-wider text-white">{icon}{title}<span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{sponsors.length}</span></h3>
+      {sponsors.length > 0 ? <div className="grid min-w-0 gap-4 md:grid-cols-2 2xl:grid-cols-3">{children}</div> : <p className="rounded-2xl border border-dashed border-slate-700 p-5 text-sm text-slate-400">{empty}</p>}
+    </section>
+  );
+}
+
+export function SponsorBoard({ seasonId, seasonName, sponsors, teams, leagues, summary, canEdit }: {
   seasonId: number;
   seasonName: string;
-  deals: DealView[];
+  sponsors: SponsorView[];
   teams: Team[];
   leagues: League[];
-  sponsorNames: string[];
-  summary: { deals: number; main: number; paidEuro: string; dueEuro: string };
+  summary: { main: number; secondary: number; assigned: number; paidEuro: string; dueEuro: string };
   canEdit: boolean;
 }) {
-  const [dialog, setDialog] = useState<{ deal?: DealView; teamId?: number } | null>(null);
-  const [filter, setFilter] = useState<number | "all">("all");
+  const [dialog, setDialog] = useState<{ sponsor?: SponsorView; tier: "MAIN" | "SECONDARY" } | null>(null);
   const leagueCodes = useMemo(() => new Map(leagues.map((league) => [league.id, league.code])), [leagues]);
   const teamById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
-  const visible = deals
-    .filter((deal) => filter === "all" || deal.organizationId === filter)
-    .sort((left, right) => Number(right.active) - Number(left.active) || (left.tier === right.tier ? 0 : left.tier === "MAIN" ? -1 : 1) || (teamById.get(left.organizationId)?.name ?? "").localeCompare(teamById.get(right.organizationId)?.name ?? "", "de"));
-  const withoutSponsor = teams.filter((team) => !deals.some((deal) => deal.active && deal.organizationId === team.id));
   const closeDialog = useMemo(() => () => setDialog(null), []);
+  const order = (left: SponsorView, right: SponsorView) => Number(left.organizationId !== null) - Number(right.organizationId !== null) || left.name.localeCompare(right.name, "de");
+  const main = sponsors.filter((sponsor) => sponsor.tier === "MAIN").sort(order);
+  const secondary = sponsors.filter((sponsor) => sponsor.tier === "SECONDARY").sort(order);
+  const card = (sponsor: SponsorView) => (
+    <SponsorCard key={sponsor.id} sponsor={sponsor} team={sponsor.organizationId ? teamById.get(sponsor.organizationId) : undefined} teams={teams} seasonId={seasonId} leagueCodes={leagueCodes} canEdit={canEdit} onEdit={() => setDialog({ sponsor, tier: sponsor.tier })} />
+  );
 
   return (
-    <section className="min-w-0 space-y-5">
+    <section className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-black uppercase tracking-wide text-white">Sponsoren · {seasonName}</h2>
-        {canEdit ? <button type="button" onClick={() => setDialog({})} disabled={teams.length === 0} className="wizard-primary-button min-h-11 px-5"><Plus size={18} />Sponsor hinzufügen</button> : null}
+        {canEdit ? <button type="button" onClick={() => setDialog({ tier: "MAIN" })} className="wizard-primary-button min-h-11 px-5"><Plus size={18} />Sponsor hinzufügen</button> : null}
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { label: "Aktive Sponsoren", value: String(summary.deals), tone: "text-white" },
           { label: "Hauptsponsoren", value: String(summary.main), tone: "text-amber-300" },
+          { label: "Nebensponsoren", value: String(summary.secondary), tone: "text-white" },
+          { label: "Vergeben", value: `${summary.assigned} / ${summary.main + summary.secondary}`, tone: "text-sky-300" },
           { label: "Ausgezahlt", value: money(summary.paidEuro), tone: "text-emerald-300" },
-          { label: "Jetzt fällig", value: money(summary.dueEuro), tone: BigInt(summary.dueEuro) > BigInt(0) ? "text-amber-300" : "text-slate-400" },
         ].map((tile) => (
           <div key={tile.label} className="rounded-2xl border border-slate-800 bg-[var(--color-card)] p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{tile.label}</p>
@@ -313,34 +355,15 @@ export function SponsorBoard({ seasonId, seasonName, deals, teams, leagues, spon
         ))}
       </div>
 
-      {deals.length > 0 ? (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button type="button" onClick={() => setFilter("all")} className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-bold ${filter === "all" ? "border-blue-500/60 bg-blue-500/15 text-white" : "border-slate-800 text-slate-400"}`}>Alle Teams</button>
-          {teams.filter((team) => deals.some((deal) => deal.organizationId === team.id)).map((team) => (
-            <button key={team.id} type="button" onClick={() => setFilter(team.id)} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-bold ${filter === team.id ? "border-blue-500/60 bg-blue-500/15 text-white" : "border-slate-800 text-slate-400"}`}><span className="size-2.5 rounded-full" style={{ backgroundColor: team.color }} />{team.shortName}</button>
-          ))}
-        </div>
-      ) : null}
+      <TierSection title="Hauptsponsoren" icon={<Crown size={18} className="text-amber-300" />} sponsors={main} empty={canEdit ? "Noch keine Hauptsponsoren – oben mit „Sponsor hinzufügen“ anlegen." : "Noch keine Hauptsponsoren."}>
+        {main.map(card)}
+      </TierSection>
 
-      {visible.length > 0 ? (
-        <div className="grid min-w-0 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          {visible.map((deal) => <SponsorCard key={deal.id} deal={deal} team={teamById.get(deal.organizationId)} leagueCodes={leagueCodes} canEdit={canEdit} onEdit={() => setDialog({ deal })} />)}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center">
-          <Handshake className="mx-auto text-slate-500" size={32} />
-          <p className="mt-3 font-bold text-white">Noch keine Sponsoren in {seasonName}</p>
-          <p className="mt-1 text-sm text-slate-400">{canEdit ? "Lege oben mit „Sponsor hinzufügen“ den ersten Sponsor an – z. B. META, Ziel KWM P2, 30 Mio. €." : "Sponsoren legen Inhaber und Co-Inhaber an."}</p>
-        </div>
-      )}
+      <TierSection title="Nebensponsoren" icon={<Star size={18} className="text-slate-300" />} sponsors={secondary} empty={canEdit ? "Noch keine Nebensponsoren – oben mit „Sponsor hinzufügen“ anlegen." : "Noch keine Nebensponsoren."}>
+        {secondary.map(card)}
+      </TierSection>
 
-      {withoutSponsor.length > 0 && deals.length > 0 ? (
-        <p className="text-sm text-slate-500">Ohne Sponsor: {withoutSponsor.map((team, index) => (
-          <span key={team.id}>{index > 0 ? ", " : ""}{canEdit ? <button type="button" onClick={() => setDialog({ teamId: team.id })} className="font-semibold text-slate-300 underline-offset-2 hover:underline">{team.name}</button> : team.name}</span>
-        ))}</p>
-      ) : null}
-
-      {dialog ? <SponsorDialog seasonId={seasonId} teams={teams} leagues={leagues} sponsorNames={sponsorNames} deal={dialog.deal} defaultTeamId={dialog.teamId} onClose={closeDialog} /> : null}
+      {dialog ? <SponsorDialog leagues={leagues} sponsor={dialog.sponsor} defaultTier={dialog.tier} onClose={closeDialog} /> : null}
     </section>
   );
 }
