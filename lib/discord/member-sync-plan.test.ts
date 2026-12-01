@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanDiscordName, planMemberSync, type DiscordMember, type SyncUser } from "./member-sync-plan";
+import { cleanDiscordName, freeCockpit, planMemberSync, type DiscordMember, type SyncUser } from "./member-sync-plan";
 
 const F3 = 3, F2 = 2, FERRARI = 10, MCLAREN = 11, LEGACY = 12;
 const leagueRoles = new Map([["role-f3", F3], ["role-f2", F2]]);
@@ -89,4 +89,12 @@ test("Teamchef role + team role makes the member principal of exactly that team"
     { organizationId: FERRARI, field: "coPrincipalUserId", userId: 2 },
   ]);
   assert.equal(result.issues.length, 0, "team principals without league role are fine");
+});
+
+test("new team drivers get the next free cockpit, none when both are taken", () => {
+  assert.equal(freeCockpit([]), 1);
+  assert.equal(freeCockpit([1]), 2);
+  assert.equal(freeCockpit([2]), 1);
+  assert.equal(freeCockpit([null, 2]), 1);
+  assert.equal(freeCockpit([1, 2]), null);
 });

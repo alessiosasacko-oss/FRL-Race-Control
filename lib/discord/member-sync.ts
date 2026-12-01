@@ -8,7 +8,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
 import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { logger } from "@/lib/observability/logger";
-import { planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
+import { freeCockpit, planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
 
 /** Automatic runs happen at most this often (page visits and the daily cron trigger them). */
 export const MEMBER_SYNC_INTERVAL_MS = 10 * 60 * 1000;
@@ -29,6 +29,8 @@ export type MemberSyncSummary = {
   accountsCreated?: number;
   /** Team principal / co-principal seats set from Discord. */
   principalsChanged?: number;
+  /** Team drivers put into a free cockpit (Fahrer 1 / 2) that had none. */
+  cockpitsFilled?: number;
   issues: SyncIssue[];
   error?: string;
 };
@@ -155,6 +157,67 @@ async function currentSeason() {
   });
 }
 
+type SeatClient = Pick<Prisma.TransactionClient, "driverSeasonAssignment">;
+
+/**
+ * Puts the driver into the next free cockpit (Fahrer 1 / 2) of his team.
+ * Done as its own update because the database guard clears the cockpit whenever team/league change in the same write.
+ */
+async function claimCockpit(transaction: SeatClient, input: { driverId: number; seasonId: number; leagueId: number; organizationId: number }): Promise<boolean> {
+  const where = { driverId_seasonId: { driverId: input.driverId, seasonId: input.seasonId } };
+  const seat = await transaction.driverSeasonAssignment.findUnique({ where, select: { graphicSlot: true, lineupStatus: true, active: true } });
+  if (!seat || !seat.active || seat.lineupStatus !== DriverLineupStatus.Primary || seat.graphicSlot !== null) return false;
+  const taken = await transaction.driverSeasonAssignment.findMany({
+    where: { seasonId: input.seasonId, leagueId: input.leagueId, organizationId: input.organizationId, active: true, lineupStatus: DriverLineupStatus.Primary, graphicSlot: { not: null }, driverId: { not: input.driverId } },
+    select: { graphicSlot: true },
+  });
+  const cockpit = freeCockpit(taken.map((row) => row.graphicSlot));
+  if (cockpit === null) return false;
+  await transaction.driverSeasonAssignment.update({ where, data: { graphicSlot: cockpit } });
+  return true;
+}
+
+/** A primary driver left the team: the longest-serving substitute moves up into the free cockpit. */
+async function promoteSubstitute(transaction: SeatClient, input: { seasonId: number; leagueId: number; organizationId: number }): Promise<number | null> {
+  const primaries = await transaction.driverSeasonAssignment.count({
+    where: { seasonId: input.seasonId, leagueId: input.leagueId, organizationId: input.organizationId, active: true, lineupStatus: DriverLineupStatus.Primary },
+  });
+  if (primaries >= 2) return null;
+  const substitute = await transaction.driverSeasonAssignment.findFirst({
+    where: { seasonId: input.seasonId, leagueId: input.leagueId, organizationId: input.organizationId, active: true, lineupStatus: DriverLineupStatus.Substitute },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { driverId: true },
+  });
+  if (!substitute) return null;
+  await transaction.driverSeasonAssignment.update({
+    where: { driverId_seasonId: { driverId: substitute.driverId, seasonId: input.seasonId } },
+    data: { lineupStatus: DriverLineupStatus.Primary },
+  });
+  await claimCockpit(transaction, { ...input, driverId: substitute.driverId });
+  return substitute.driverId;
+}
+
+/** Gives every team driver of the season without a cockpit the next free one (e.g. drivers placed before cockpits were automatic). */
+async function fillFreeCockpits(seasonId: number): Promise<number> {
+  const prisma = getPrismaClient();
+  const open = await prisma.driverSeasonAssignment.findMany({
+    where: { seasonId, active: true, lineupStatus: DriverLineupStatus.Primary, organizationId: { not: null }, graphicSlot: null },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { driverId: true, leagueId: true, organizationId: true },
+  });
+  let filled = 0;
+  for (const row of open) {
+    if (row.organizationId === null) continue;
+    try {
+      const organizationId = row.organizationId;
+      if (await prisma.$transaction((transaction) => claimCockpit(transaction, { driverId: row.driverId, seasonId, leagueId: row.leagueId, organizationId }))) filled += 1;
+    } catch (error: unknown) {
+      logger.error("Discord sync could not fill cockpit", error, { driverId: row.driverId, seasonId });
+    }
+  }
+  return filled;
+}
+
 async function applyLineup(change: Exclude<LineupChange, { kind: "create" }>, seasonId: number): Promise<string | null> {
   const prisma = getPrismaClient();
   try {
@@ -169,6 +232,10 @@ async function applyLineup(change: Exclude<LineupChange, { kind: "create" }>, se
             where: { driverId_seasonId: { driverId: change.driverId, seasonId } },
             data: { active: false, organizationId: null, graphicSlot: null },
           });
+          // Free cockpit → the substitute of that team moves up.
+          if (existing.active && existing.organizationId !== null && existing.lineupStatus === DriverLineupStatus.Primary) {
+            await promoteSubstitute(transaction, { seasonId, leagueId: existing.leagueId, organizationId: existing.organizationId });
+          }
         }
         await transaction.driver.update({ where: { id: change.driverId }, data: { teamId: null } });
       } else {
@@ -190,6 +257,14 @@ async function applyLineup(change: Exclude<LineupChange, { kind: "create" }>, se
           create: { driverId: change.driverId, seasonId, leagueId: change.leagueId, organizationId: change.organizationId, lineupStatus, active: true },
           update: { leagueId: change.leagueId, organizationId: change.organizationId, lineupStatus, active: true, ...(keepSlot ? {} : { graphicSlot: null }) },
         });
+        // Left the old team: its substitute may move up.
+        if (existing?.active && existing.organizationId !== null && existing.lineupStatus === DriverLineupStatus.Primary && !sameSeat) {
+          await promoteSubstitute(transaction, { seasonId, leagueId: existing.leagueId, organizationId: existing.organizationId });
+        }
+        // New team: straight into the next free cockpit (Fahrer 1 / Fahrer 2).
+        if (change.organizationId !== null) {
+          await claimCockpit(transaction, { driverId: change.driverId, seasonId, leagueId: change.leagueId, organizationId: change.organizationId });
+        }
       }
       await writeSystemAudit(transaction, {
         action: change.kind === "remove" ? "DISCORD_SYNC_LINEUP_REMOVED" : "DISCORD_SYNC_LINEUP_ASSIGNED",
@@ -341,9 +416,14 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
     } else if (plan.lineup.length) {
       summary.issues.push({ discordName: "Saison", message: "Keine aktive Saison – Team-Zuordnungen wurden nicht geändert" });
     }
+    // Full sync: team drivers still without a cockpit get the next free one.
+    if (season && !onlyUserId) {
+      const filled = await fillFreeCockpits(season.id);
+      if (filled) summary.cockpitsFilled = filled;
+    }
     if (!trustworthy) summary.issues.push({ discordName: "Discord", message: "Mitgliederliste unvollständig – Entfernen wurde zur Sicherheit übersprungen" });
 
-    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated) {
+    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled) {
       for (const path of ["/admin/teams", "/admin/users", "/teams", "/drivers", "/championship"]) revalidatePath(path);
       await touchAppDataRevisionSafely(prisma, ["teams", "drivers", "users"]);
     }
