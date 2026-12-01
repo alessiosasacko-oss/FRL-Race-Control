@@ -19,7 +19,7 @@ export default async function SponsorAdminPage({ searchParams }: Props) {
   return (
     <AppLayout>
       <div className="page-stack min-w-0">
-        <PageHeader title="Sponsoren" subtitle="Haupt- und Nebensponsoren der Teams mit ihren Zielen und Prämien – alles auf einen Blick. Ausgezahltes Sponsorgeld landet direkt auf dem Teamkonto." eyebrow="Sponsoren" icon={Handshake} backHref="/admin" backLabel="Zurück zur Administration" />
+        <PageHeader title="Sponsoren" subtitle="Haupt- und Nebensponsoren mit ihren Zielen und Prämien – alles auf einen Blick. Hat ein Teamchef einen Sponsor ausgesucht, wird er dem Team zugewiesen; das Sponsorgeld landet dann direkt auf dem Teamkonto." eyebrow="Sponsoren" icon={Handshake} backHref="/admin" backLabel="Zurück zur Administration" />
 
         {data.seasons.length > 1 ? (
           <form action="/admin/sponsoren" className="flex flex-wrap items-end gap-3">
@@ -33,10 +33,9 @@ export default async function SponsorAdminPage({ searchParams }: Props) {
             <SponsorBoard
               seasonId={data.season.id}
               seasonName={data.season.name}
-              deals={data.contracts}
+              sponsors={data.sponsors}
               teams={data.organizations}
               leagues={data.leagues}
-              sponsorNames={data.sponsorNames}
               summary={data.summary}
               canEdit={canEdit}
             />

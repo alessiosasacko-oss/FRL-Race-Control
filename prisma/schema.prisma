@@ -2298,16 +2298,20 @@ model DiscordMemberSync {
   updatedAt  DateTime  @updatedAt
 }
 
-/// Sponsor (z. B. Petronas). Wird Teams pro Saison als Haupt- oder Nebensponsor zugewiesen.
+/// Sponsor (z. B. META): Haupt- oder Nebensponsor mit Zielen und Prämien.
+/// Wird erst später einem Team zugewiesen, sobald ein Teamchef ihn ausgesucht hat.
 model Sponsor {
-  id        Int               @id @default(autoincrement())
-  name      String            @unique @db.VarChar(120)
-  logoUrl   String?           @db.Text
-  notes     String?           @db.VarChar(500)
-  active    Boolean           @default(true)
-  contracts SponsorContract[]
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  id         Int               @id @default(autoincrement())
+  name       String            @unique @db.VarChar(120)
+  tier       SponsorTier       @default(SECONDARY)
+  /// Ziele mit Betrag, z. B. KWM P2 → 30 Mio. € (gleiches Format wie früher am Vertrag).
+  conditions Json              @default("[]")
+  logoUrl    String?           @db.Text
+  notes      String?           @db.VarChar(500)
+  active     Boolean           @default(true)
+  contracts  SponsorContract[]
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
 
   @@index([active, name])
 }

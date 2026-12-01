@@ -56,12 +56,18 @@ async function bookedSponsorKeys(database: FinanceDatabase, seasonId: number) {
   return { keys, amounts, totals };
 }
 
+/** Goals live on the sponsor; older contracts may still carry their own list. */
+function sponsorGoals(sponsorConditions: unknown, contractConditions?: unknown): SponsorCondition[] {
+  const goals = parseSponsorConditions(sponsorConditions);
+  return goals.length > 0 ? goals : parseSponsorConditions(contractConditions);
+}
+
 /** Loads contracts, published results and standings of a season once. */
 async function loadSponsorSeason(database: FinanceDatabase, seasonId: number) {
   const [contracts, sessions, championships, globalStandings, leagues, booked] = await Promise.all([
     database.sponsorContract.findMany({
       where: { seasonId, active: true, sponsor: { active: true } },
-      select: { id: true, organizationId: true, conditions: true, sponsor: { select: { name: true } } },
+      select: { id: true, organizationId: true, conditions: true, sponsor: { select: { name: true, conditions: true } } },
     }),
     database.raceResultSession.findMany({
       where: { publicationStatus: ResultPublicationStatus.PUBLISHED, session: { in: [ResultSession.RACE, ResultSession.QUALIFYING] }, race: { seasonId } },
@@ -117,7 +123,7 @@ async function loadSponsorSeason(database: FinanceDatabase, seasonId: number) {
   }));
   const teamStandings = championships.flatMap((championship) => championship.teamStandings.map((standing) => ({ leagueId: championship.leagueId, organizationId: standing.team.organizationId, teamId: standing.teamId, position: standing.position })));
   const leagueCodes = new Map<number, string>(leagues.map((league): [number, string] => [league.id, league.code]));
-  const planContracts = contracts.map((contract) => ({ id: contract.id, sponsorName: contract.sponsor.name, organizationId: contract.organizationId, conditions: parseSponsorConditions(contract.conditions) }));
+  const planContracts = contracts.map((contract) => ({ id: contract.id, sponsorName: contract.sponsor.name, organizationId: contract.organizationId, conditions: sponsorGoals(contract.sponsor.conditions, contract.conditions) }));
   return { planContracts, raceResults, driverStandings, teamStandings, globalStandings, leagueCodes, booked };
 }
 
@@ -178,15 +184,11 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
     prisma.league.findMany({ where: { active: true }, orderBy: [{ displayOrder: "asc" }, { code: "asc" }], select: { id: true, code: true } }),
   ]);
   const season = seasons.find((entry) => entry.id === requestedSeasonId) ?? seasons.find((entry) => entry.isCurrent) ?? seasons[0] ?? null;
-  const [sponsorNames, organizations, contracts, loaded] = await Promise.all([
-    prisma.sponsor.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { name: true } }),
+  const [sponsors, organizations, contracts, loaded] = await Promise.all([
+    prisma.sponsor.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, tier: true, conditions: true, notes: true } }),
     prisma.teamOrganization.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, shortName: true, color: true, logoUrl: true } }),
     season
-      ? prisma.sponsorContract.findMany({
-          where: { seasonId: season.id },
-          orderBy: [{ tier: "asc" }, { sponsor: { name: "asc" } }],
-          select: { id: true, sponsorId: true, organizationId: true, tier: true, conditions: true, notes: true, active: true, sponsor: { select: { name: true } } },
-        })
+      ? prisma.sponsorContract.findMany({ where: { seasonId: season.id, active: true }, select: { id: true, sponsorId: true, organizationId: true, conditions: true } })
       : Promise.resolve([]),
     season ? loadSponsorSeason(prisma, season.id) : Promise.resolve(null),
   ]);
@@ -197,18 +199,23 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
     const entry = dueByGoal.get(key) ?? { count: 0, euro: BigInt(0) };
     dueByGoal.set(key, { count: entry.count + 1, euro: entry.euro + payout.amountEuro });
   }
-  const contractViews = contracts.map((contract) => {
-    const conditions = parseSponsorConditions(contract.conditions);
-    const goals: SponsorGoalView[] = conditions.map((condition) => {
-      const prefix = `${contractKeyPrefix(contract.id)}k${condition.id}:`;
+  type SeasonContract = { id: number; sponsorId: number; organizationId: number; conditions: unknown };
+  const contractBySponsor = new Map<number, SeasonContract>((contracts as SeasonContract[]).map((contract): [number, SeasonContract] => [contract.sponsorId, contract]));
+
+  const sponsorViews = sponsors.map((sponsor) => {
+    const contract = contractBySponsor.get(sponsor.id) ?? null;
+    const goals: SponsorGoalView[] = sponsorGoals(sponsor.conditions, contract?.conditions).map((condition) => {
       let paidCount = 0;
       let paidEuro = BigInt(0);
-      for (const [key, amount] of loaded?.booked.amounts ?? []) {
-        if (!key.startsWith(prefix)) continue;
-        paidCount += 1;
-        paidEuro += amount;
+      if (contract) {
+        const prefix = `${contractKeyPrefix(contract.id)}k${condition.id}:`;
+        for (const [key, amount] of loaded?.booked.amounts ?? []) {
+          if (!key.startsWith(prefix)) continue;
+          paidCount += 1;
+          paidEuro += amount;
+        }
       }
-      const pending = dueByGoal.get(`${contract.id}:${condition.id}`);
+      const pending = contract ? dueByGoal.get(`${contract.id}:${condition.id}`) : undefined;
       return {
         id: condition.id,
         kind: condition.kind,
@@ -217,20 +224,19 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
         leagueId: condition.leagueId,
         paidCount,
         paidEuro: paidEuro.toString(),
-        dueCount: contract.active ? pending?.count ?? 0 : 0,
-        dueEuro: (contract.active ? pending?.euro ?? BigInt(0) : BigInt(0)).toString(),
-        current: loaded ? currentStanding(condition, contract.organizationId, loaded) : null,
+        dueCount: pending?.count ?? 0,
+        dueEuro: (pending?.euro ?? BigInt(0)).toString(),
+        current: contract && loaded ? currentStanding(condition, contract.organizationId, loaded) : null,
       };
     });
     return {
-      id: contract.id,
-      sponsorName: contract.sponsor.name,
-      organizationId: contract.organizationId,
-      tier: contract.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
-      notes: contract.notes,
-      active: contract.active,
+      id: sponsor.id,
+      name: sponsor.name,
+      tier: sponsor.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
+      notes: sponsor.notes,
       goals,
-      paidEuro: (loaded?.booked.totals.get(contract.id) ?? BigInt(0)).toString(),
+      organizationId: contract?.organizationId ?? null,
+      paidEuro: (contract ? loaded?.booked.totals.get(contract.id) ?? BigInt(0) : BigInt(0)).toString(),
     };
   });
   const toView = (payout: SponsorPayout) => ({ key: payout.key, organizationId: payout.organizationId, amountEuro: payout.amountEuro.toString(), description: payout.description, seasonEnd: payout.seasonEnd });
@@ -239,13 +245,13 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
     seasons,
     season,
     leagues,
-    sponsorNames: sponsorNames.map((sponsor) => sponsor.name),
     organizations,
-    contracts: contractViews,
+    sponsors: sponsorViews,
     summary: {
-      deals: contractViews.filter((contract) => contract.active).length,
-      main: contractViews.filter((contract) => contract.active && contract.tier === "MAIN").length,
-      paidEuro: sum(contractViews.map((contract) => BigInt(contract.paidEuro))),
+      main: sponsorViews.filter((sponsor) => sponsor.tier === "MAIN").length,
+      secondary: sponsorViews.filter((sponsor) => sponsor.tier === "SECONDARY").length,
+      assigned: sponsorViews.filter((sponsor) => sponsor.organizationId !== null).length,
+      paidEuro: sum(sponsorViews.map((sponsor) => BigInt(sponsor.paidEuro))),
       dueEuro: sum(due.filter((payout) => !payout.seasonEnd).map((payout) => payout.amountEuro)),
     },
     due: due.filter((payout) => !payout.seasonEnd).map(toView),
@@ -258,8 +264,8 @@ export async function getTeamSponsorContracts(organizationId: number) {
   const prisma = getPrismaClient();
   const contracts = await prisma.sponsorContract.findMany({
     where: { organizationId, active: true, sponsor: { active: true }, season: { isCurrent: true } },
-    orderBy: [{ tier: "asc" }, { sponsor: { name: "asc" } }],
-    select: { id: true, tier: true, conditions: true, seasonId: true, season: { select: { name: true } }, sponsor: { select: { name: true } } },
+    orderBy: [{ sponsor: { tier: "asc" } }, { sponsor: { name: "asc" } }],
+    select: { id: true, conditions: true, seasonId: true, season: { select: { name: true } }, sponsor: { select: { name: true, tier: true, conditions: true } } },
   });
   if (contracts.length === 0) return [];
   const seasonIds = [...new Set<number>(contracts.map((contract) => contract.seasonId))];
@@ -271,88 +277,94 @@ export async function getTeamSponsorContracts(organizationId: number) {
     id: contract.id,
     sponsorName: contract.sponsor.name,
     seasonName: contract.season.name,
-    tier: contract.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
-    conditions: parseSponsorConditions(contract.conditions),
+    tier: contract.sponsor.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
+    conditions: sponsorGoals(contract.sponsor.conditions, contract.conditions),
     paidEuro: totals.get(contract.id) ?? BigInt(0),
   }));
 }
 
-/** Creates or finds the sponsor by name and saves its contract with a team in one step. */
-export async function saveSponsorDeal(input: {
-  contractId: number | null;
-  sponsorName: string;
-  organizationId: number;
-  seasonId: number;
+/** Creates or edits a sponsor with its tier and goals – no team yet. */
+export async function saveSponsor(input: {
+  sponsorId: number | null;
+  name: string;
   tier: "MAIN" | "SECONDARY";
   notes: string | null;
   conditions: SponsorCondition[];
   actorUserId: number;
 }) {
   const prisma = getPrismaClient();
-  const existing = await prisma.sponsor.findFirst({ where: { name: { equals: input.sponsorName, mode: "insensitive" } }, select: { id: true, active: true } });
-  const sponsor = existing
-    ? (existing.active ? existing : await prisma.sponsor.update({ where: { id: existing.id }, data: { active: true }, select: { id: true, active: true } }))
-    : await prisma.sponsor.create({ data: { name: input.sponsorName }, select: { id: true, active: true } });
-  return saveSponsorContract({
-    contractId: input.contractId,
-    sponsorId: sponsor.id,
-    organizationId: input.organizationId,
-    seasonId: input.seasonId,
-    tier: input.tier,
-    notes: input.notes,
-    active: true,
-    conditions: input.conditions,
-    actorUserId: input.actorUserId,
-  });
-}
-
-export async function saveSponsorContract(input: {
-  contractId: number | null;
-  sponsorId: number;
-  organizationId: number;
-  seasonId: number;
-  tier: "MAIN" | "SECONDARY";
-  notes: string | null;
-  active: boolean;
-  conditions: SponsorCondition[];
-  actorUserId: number;
-}) {
-  const prisma = getPrismaClient();
-  const [sponsor, organization, season, duplicate] = await Promise.all([
-    prisma.sponsor.findUnique({ where: { id: input.sponsorId }, select: { id: true } }),
-    prisma.teamOrganization.findUnique({ where: { id: input.organizationId }, select: { id: true } }),
-    prisma.season.findUnique({ where: { id: input.seasonId }, select: { id: true } }),
-    prisma.sponsorContract.findFirst({ where: { sponsorId: input.sponsorId, organizationId: input.organizationId, seasonId: input.seasonId, ...(input.contractId ? { id: { not: input.contractId } } : {}) }, select: { id: true } }),
-  ]);
-  if (!sponsor || !organization || !season) throw new Error("SPONSOR_CONTEXT_NOT_FOUND");
-  if (duplicate) throw new Error("SPONSOR_CONTRACT_EXISTS");
+  const duplicate = await prisma.sponsor.findFirst({ where: { name: { equals: input.name, mode: "insensitive" }, ...(input.sponsorId ? { id: { not: input.sponsorId } } : {}) }, select: { id: true, active: true } });
+  if (duplicate && (duplicate.active || input.sponsorId)) throw new Error("SPONSOR_EXISTS");
   const data = {
-    sponsorId: input.sponsorId,
-    organizationId: input.organizationId,
-    seasonId: input.seasonId,
+    name: input.name,
     tier: input.tier === "MAIN" ? SponsorTier.MAIN : SponsorTier.SECONDARY,
     notes: input.notes,
-    active: input.active,
     conditions: serializeSponsorConditions(input.conditions),
+    active: true,
   };
-  const contract = input.contractId
-    ? await prisma.sponsorContract.update({ where: { id: input.contractId }, data })
-    : await prisma.sponsorContract.create({ data: { ...data, createdByUserId: input.actorUserId } });
-  await prisma.systemAuditLog.create({ data: { actorId: input.actorUserId, action: input.contractId ? "SPONSOR_CONTRACT_UPDATED" : "SPONSOR_CONTRACT_CREATED", entityType: "SponsorContract", entityId: contract.id, metadata: { ...data, conditions: data.conditions } } });
-  return contract;
+  // A removed sponsor with the same name is brought back instead of failing on the unique name.
+  const targetId = input.sponsorId ?? duplicate?.id ?? null;
+  const sponsor = targetId
+    ? await prisma.sponsor.update({ where: { id: targetId }, data })
+    : await prisma.sponsor.create({ data });
+  await prisma.systemAuditLog.create({ data: { actorId: input.actorUserId, action: targetId ? "SPONSOR_UPDATED" : "SPONSOR_CREATED", entityType: "Sponsor", entityId: sponsor.id, metadata: { ...data, conditions: data.conditions } } });
+  return sponsor;
 }
 
-/** Removes a contract; once money was paid it is only deactivated so the ledger stays traceable. */
-export async function removeSponsorContract(contractId: number, actorUserId: number): Promise<"deleted" | "deactivated"> {
+async function contractHasPayments(contractId: number): Promise<boolean> {
   const prisma = getPrismaClient();
-  const paid = await prisma.teamFinanceTransaction.count({ where: { type: FinanceTransactionType.SPONSOR_PAYMENT, logicalKey: { startsWith: contractKeyPrefix(contractId) } } });
-  if (paid > 0) {
-    await prisma.sponsorContract.update({ where: { id: contractId }, data: { active: false } });
-  } else {
-    await prisma.sponsorContract.delete({ where: { id: contractId } });
+  return (await prisma.teamFinanceTransaction.count({ where: { type: FinanceTransactionType.SPONSOR_PAYMENT, logicalKey: { startsWith: contractKeyPrefix(contractId) } } })) > 0;
+}
+
+/**
+ * Gives the sponsor to a team for a season (one team per sponsor and season), or frees it again (organizationId null).
+ * Contracts that already paid money are only deactivated so the ledger stays traceable.
+ */
+export async function assignSponsor(input: { sponsorId: number; seasonId: number; organizationId: number | null; actorUserId: number }) {
+  const prisma = getPrismaClient();
+  const [sponsor, season, organization, contracts] = await Promise.all([
+    prisma.sponsor.findUnique({ where: { id: input.sponsorId }, select: { id: true, tier: true, conditions: true } }),
+    prisma.season.findUnique({ where: { id: input.seasonId }, select: { id: true } }),
+    input.organizationId ? prisma.teamOrganization.findUnique({ where: { id: input.organizationId }, select: { id: true, name: true } }) : Promise.resolve(null),
+    prisma.sponsorContract.findMany({ where: { sponsorId: input.sponsorId, seasonId: input.seasonId }, select: { id: true, organizationId: true, active: true } }),
+  ]);
+  if (!sponsor || !season || (input.organizationId && !organization)) throw new Error("SPONSOR_CONTEXT_NOT_FOUND");
+  for (const contract of contracts) {
+    if (contract.organizationId === input.organizationId) continue;
+    if (await contractHasPayments(contract.id)) {
+      if (contract.active) await prisma.sponsorContract.update({ where: { id: contract.id }, data: { active: false } });
+    } else {
+      await prisma.sponsorContract.delete({ where: { id: contract.id } });
+    }
   }
-  await prisma.systemAuditLog.create({ data: { actorId: actorUserId, action: paid > 0 ? "SPONSOR_CONTRACT_DEACTIVATED" : "SPONSOR_CONTRACT_DELETED", entityType: "SponsorContract", entityId: contractId, metadata: { paidTransactions: paid } } });
-  return paid > 0 ? "deactivated" : "deleted";
+  let contractId: number | null = null;
+  if (input.organizationId) {
+    const existing = contracts.find((contract) => contract.organizationId === input.organizationId);
+    const data = { active: true, tier: sponsor.tier };
+    const contract = existing
+      ? await prisma.sponsorContract.update({ where: { id: existing.id }, data })
+      : await prisma.sponsorContract.create({ data: { ...data, sponsorId: sponsor.id, organizationId: input.organizationId, seasonId: input.seasonId, createdByUserId: input.actorUserId } });
+    contractId = contract.id;
+  }
+  await prisma.systemAuditLog.create({ data: { actorId: input.actorUserId, action: input.organizationId ? "SPONSOR_ASSIGNED" : "SPONSOR_UNASSIGNED", entityType: "Sponsor", entityId: sponsor.id, metadata: { seasonId: input.seasonId, organizationId: input.organizationId, contractId } } });
+  return { teamName: organization?.name ?? null };
+}
+
+/** Removes a sponsor entirely. With paid money it is only hidden so the ledger stays traceable. */
+export async function removeSponsor(sponsorId: number, actorUserId: number): Promise<"deleted" | "hidden"> {
+  const prisma = getPrismaClient();
+  const contracts = await prisma.sponsorContract.findMany({ where: { sponsorId }, select: { id: true } });
+  let paid = false;
+  for (const contract of contracts) if (await contractHasPayments(contract.id)) paid = true;
+  if (paid) {
+    await prisma.sponsor.update({ where: { id: sponsorId }, data: { active: false } });
+    await prisma.sponsorContract.updateMany({ where: { sponsorId }, data: { active: false } });
+  } else {
+    await prisma.sponsorContract.deleteMany({ where: { sponsorId } });
+    await prisma.sponsor.delete({ where: { id: sponsorId } });
+  }
+  await prisma.systemAuditLog.create({ data: { actorId: actorUserId, action: paid ? "SPONSOR_HIDDEN" : "SPONSOR_DELETED", entityType: "Sponsor", entityId: sponsorId, metadata: { contracts: contracts.length } } });
+  return paid ? "hidden" : "deleted";
 }
 
 /** Books every due sponsor payment of the season exactly once (idempotent via the logical key). */
