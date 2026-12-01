@@ -90,11 +90,11 @@ export async function runDiscordSyncAction(
 ): Promise<DiscordSyncActionState> {
   if (!(await requireAdmin())) return { status: "error", message: "Nur Admins können den Abgleich starten." };
   const summary = await runMemberSync("manual");
-  revalidatePath("/admin/teams");
+  revalidatePath("/", "layout");
   if (summary.error) return { status: "error", message: errorMessages[summary.error] ?? "Abgleich fehlgeschlagen. Bitte später erneut versuchen." };
   return {
     status: "success",
-    message: `Abgleich fertig: ${summary.created ? `${summary.created} neue Fahrer, ` : ""}${summary.rolesChanged ? `${summary.rolesChanged} Rollen geändert, ` : ""}${summary.principalsChanged ? `${summary.principalsChanged} Teamchefs eingetragen, ` : ""}${summary.assigned} zugeordnet, ${summary.removed} entfernt, ${summary.renamed} Namen aktualisiert${summary.issues.length ? `, ${summary.issues.length} Hinweise` : ""}.`,
+    message: `Abgleich fertig: ${summary.created ? `${summary.created} neue Fahrer, ` : ""}${summary.rolesChanged ? `${summary.rolesChanged} Rollen geändert, ` : ""}${summary.principalsChanged ? `${summary.principalsChanged} Teamchefs eingetragen, ` : ""}${summary.cockpitsFilled ? `${summary.cockpitsFilled} Cockpits besetzt, ` : ""}${summary.assigned} zugeordnet, ${summary.removed} entfernt, ${summary.renamed} Namen aktualisiert${summary.issues.length ? `, ${summary.issues.length} Hinweise` : ""}.`,
   };
 }
 

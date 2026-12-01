@@ -5,6 +5,7 @@ import GlobalSearch from "@/components/search/GlobalSearch";
 import { roleLabels } from "@/domain";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import type { AuthenticatedUser } from "@/lib/auth/session";
+import DiscordRefreshButton from "./DiscordRefreshButton";
 import RouteContext from "./RouteContext";
 
 type TopbarProps = {
@@ -19,6 +20,7 @@ export default function Topbar({
   teamChannels = [],
 }: TopbarProps) {
   const canEnterResults = hasPermission(user.roles, Permission.ManageResults);
+  const canRefreshDiscord = hasPermission(user.roles, Permission.ManageAdministration);
 
   return (
     <header className="app-topbar sticky top-0 z-40 flex min-h-16 min-w-0 items-center justify-between gap-2 border-b px-3 py-2 sm:gap-3 sm:px-6 lg:px-8">
@@ -43,6 +45,7 @@ export default function Topbar({
           </Link>
         ) : null}
         <GlobalSearch />
+        {canRefreshDiscord ? <DiscordRefreshButton /> : null}
         <Link
           href="/notifications"
           aria-label="Benachrichtigungen öffnen"

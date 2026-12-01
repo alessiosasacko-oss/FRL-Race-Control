@@ -14,6 +14,8 @@ import { Role } from "@/domain/enums";
  * - App roles follow linked Discord roles (Inhaber, Tabellen, Teamchef …). Roles
  *   without a linked Discord role are never touched; a league role adds "Fahrer".
  * - Teamchef / Co-Teamchef + team role make the member principal of that team.
+ * - A new team member gets the next free cockpit (Fahrer 1 / Fahrer 2); if both are
+ *   taken he becomes substitute. Leaving the team frees the cockpit for the substitute.
  */
 
 export type DiscordMember = {
@@ -56,6 +58,13 @@ export type PrincipalSlot = { organizationId: number; principalUserId: number | 
 export type PrincipalChange = { organizationId: number; field: "principalUserId" | "coPrincipalUserId"; userId: number | null };
 
 export type SyncPlan = { lineup: LineupChange[]; names: NameChange[]; issues: SyncIssue[]; roles: RoleChange[]; principals: PrincipalChange[] };
+
+/** Free cockpit of a team (Fahrer 1 or Fahrer 2), or null when both are taken. */
+export function freeCockpit(taken: ReadonlyArray<number | null>): 1 | 2 | null {
+  if (!taken.includes(1)) return 1;
+  if (!taken.includes(2)) return 2;
+  return null;
+}
 
 const ROLE_ORDER = [Role.SuperAdmin, Role.Admin, Role.CoOwner, Role.TableEditor, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.Driver, Role.FiaPresident, Role.Steward];
 
