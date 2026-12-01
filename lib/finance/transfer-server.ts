@@ -10,30 +10,30 @@ const transferKindLabels: Record<string, string> = {
   OTHER: "Transfergebühr",
 };
 
-/** Everything the transfer market page needs for one season and league. */
-export async function getTransferMarketData(requested: { seasonId?: number; leagueId?: number }) {
+/** Everything the transfer market page needs for one season (all leagues). */
+export async function getTransferMarketData(requested: { seasonId?: number }) {
   const prisma = getPrismaClient();
   const [seasons, leagues] = await Promise.all([
     prisma.season.findMany({ orderBy: [{ startsOn: "desc" }, { name: "asc" }], select: { id: true, name: true, isCurrent: true, participatingLeagues: { select: { id: true } } } }),
-    prisma.league.findMany({ where: { active: true }, orderBy: [{ displayOrder: "asc" }, { code: "asc" }], select: { id: true, code: true, name: true, color: true, currentSeasonId: true } }),
+    prisma.league.findMany({ where: { active: true }, orderBy: [{ displayOrder: "asc" }, { code: "asc" }], select: { id: true, code: true, name: true, color: true } }),
   ]);
   const season = seasons.find((entry) => entry.id === requested.seasonId) ?? seasons.find((entry) => entry.isCurrent) ?? seasons[0] ?? null;
-  const seasonLeagues = season ? leagues.filter((league) => season.participatingLeagues.some((entry) => entry.id === league.id)) : [];
-  const league = seasonLeagues.find((entry) => entry.id === requested.leagueId) ?? seasonLeagues[0] ?? null;
-  if (!season || !league) {
-    return { seasons: seasons.map(({ id, name, isCurrent }) => ({ id, name, isCurrent })), season: season ? { id: season.id, name: season.name } : null, leagues: seasonLeagues, league: null, teams: [], drivers: [], history: [] };
-  }
+  const participating = season ? leagues.filter((league) => season.participatingLeagues.some((entry) => entry.id === league.id)) : [];
+  const seasonLeagues = participating.length > 0 ? participating : leagues;
+  const seasonList = seasons.map(({ id, name, isCurrent }) => ({ id, name, isCurrent }));
+  if (!season) return { seasons: seasonList, season: null, leagues: seasonLeagues, teams: [], drivers: [], history: [] };
 
   const [organizations, drivers, rows] = await Promise.all([
+    // Every team that has a place in any league of this season.
     prisma.teamOrganization.findMany({
-      where: { teams: { some: { leagueId: league.id, seasonId: season.id } } },
+      where: { active: true, teams: { some: { seasonId: season.id } } },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
     prisma.driver.findMany({
-      where: { leagueId: league.id, active: true },
+      where: { active: true, leagueId: { in: seasonLeagues.map((league) => league.id) } },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, marketValueEuro: true, team: { select: { name: true, organization: { select: { name: true } } } } },
+      select: { id: true, name: true, leagueId: true, marketValueEuro: true, team: { select: { name: true, organization: { select: { name: true } } } } },
     }),
     prisma.teamFinanceTransaction.findMany({
       where: { seasonId: season.id, type: { in: [FinanceTransactionType.DRIVER_TRANSFER, FinanceTransactionType.CONTRACT_TERMINATION] }, logicalKey: { startsWith: "transfer:" } },
@@ -86,15 +86,17 @@ export async function getTransferMarketData(requested: { seasonId?: number; leag
     groups.set(row.logicalKey, group);
   }
 
+  const codeById = new Map(seasonLeagues.map((league) => [league.id, league.code]));
   return {
-    seasons: seasons.map(({ id, name, isCurrent }) => ({ id, name, isCurrent })),
+    seasons: seasonList,
     season: { id: season.id, name: season.name },
     leagues: seasonLeagues,
-    league,
     teams: organizations,
     drivers: drivers.map((driver) => ({
       id: driver.id,
       name: driver.name,
+      leagueId: driver.leagueId,
+      leagueCode: driver.leagueId ? codeById.get(driver.leagueId) ?? null : null,
       teamName: driver.team?.organization?.name ?? driver.team?.name ?? null,
       marketValueEuro: driver.marketValueEuro?.toString() ?? null,
     })),

@@ -7,7 +7,6 @@ import PageHeader from "@/components/ui/PageHeader";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getMarketValueData } from "@/lib/finance/market-value-server";
-import { formatMarketValue } from "@/lib/finance/market-values";
 import { getTransferMarketData } from "@/lib/finance/transfer-server";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -46,7 +45,7 @@ export default async function TransferMarketPage({ searchParams }: Props) {
           })}
         </nav>
 
-        {tab === "marktwerte" ? <MarketValuesTab /> : <TransfersTab seasonId={positiveInteger(raw.seasonId)} leagueId={positiveInteger(raw.leagueId)} />}
+        {tab === "marktwerte" ? <MarketValuesTab /> : <TransfersTab seasonId={positiveInteger(raw.seasonId)} />}
       </div>
     </AppLayout>
   );
@@ -62,20 +61,21 @@ async function MarketValuesTab() {
   );
 }
 
-async function TransfersTab({ seasonId, leagueId }: { seasonId?: number; leagueId?: number }) {
-  const data = await getTransferMarketData({ seasonId, leagueId });
+async function TransfersTab({ seasonId }: { seasonId?: number }) {
+  const data = await getTransferMarketData({ seasonId });
   const leagueCodes = new Map(data.leagues.map((league) => [league.id, league.code]));
   return (
     <>
-      <form action="/admin/transfers" className="master-card grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-        <label className="master-label">Saison<select name="seasonId" defaultValue={data.season?.id ?? ""} className="form-control mt-2 min-h-11">{data.seasons.map((season) => <option key={season.id} value={season.id}>{season.name}{season.isCurrent ? " (aktuell)" : ""}</option>)}</select></label>
-        <label className="master-label">Liga<select name="leagueId" defaultValue={data.league?.id ?? ""} className="form-control mt-2 min-h-11">{data.leagues.map((league) => <option key={league.id} value={league.id}>FRL {league.code}</option>)}</select></label>
-        <button className="wizard-primary-button min-h-11 px-6">Anzeigen</button>
-      </form>
+      {data.seasons.length > 1 ? (
+        <form action="/admin/transfers" className="flex flex-wrap items-end gap-3">
+          <label className="master-label min-w-[14rem]">Saison<select name="seasonId" defaultValue={data.season?.id ?? ""} className="form-control mt-2 min-h-11 w-full">{data.seasons.map((season) => <option key={season.id} value={season.id}>{season.name}{season.isCurrent ? " (aktuell)" : ""}</option>)}</select></label>
+          <button className="wizard-secondary-button min-h-11 px-5">Anzeigen</button>
+        </form>
+      ) : null}
 
-      {data.season && data.league ? (
+      {data.season ? (
         <div className="grid min-w-0 gap-5 xl:grid-cols-2">
-          <FinanceTransferForm key={`${data.season.id}-${data.league.id}`} context={{ leagueId: data.league.id, seasonId: data.season.id }} teams={data.teams} drivers={data.drivers} />
+          <FinanceTransferForm key={data.season.id} context={{ seasonId: data.season.id }} teams={data.teams} drivers={data.drivers} />
 
           <section className="master-card min-w-0">
             <div className="flex items-start gap-3"><History className="mt-1 text-slate-400" /><div><h2 className="text-lg font-bold text-white">Letzte Transfers · {data.season.name}</h2><p className="mt-1 text-sm text-slate-400">Alle Ligen dieser Saison. Das Geld ist direkt auf den Teamkonten gebucht.</p></div></div>
@@ -94,21 +94,8 @@ async function TransfersTab({ seasonId, leagueId }: { seasonId?: number; leagueI
             </ul>
             {data.drivers.some((driver) => driver.marketValueEuro) ? null : <p className="mt-4 text-xs text-slate-500">Tipp: Unter „Marktwerte“ kannst du jedem Fahrer einen Wert geben – beim Fahrerkauf wird er dann automatisch eingesetzt.</p>}
           </section>
-
-          <section className="master-card min-w-0 xl:col-span-2">
-            <h2 className="text-lg font-bold text-white">Fahrer FRL {data.league.code} · Marktwerte</h2>
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {data.drivers.map((driver) => (
-                <li key={driver.id} className="flex items-baseline justify-between gap-3 rounded-xl border border-slate-800 px-3 py-2 text-sm">
-                  <span className="min-w-0"><span className="block truncate font-semibold text-white">{driver.name}</span><span className="block truncate text-xs text-slate-500">{driver.teamName ?? "Kein Team"}</span></span>
-                  <span className="shrink-0 font-bold tabular-nums text-slate-200">{formatMarketValue(driver.marketValueEuro)}</span>
-                </li>
-              ))}
-              {data.drivers.length === 0 ? <li className="text-sm text-slate-400">Keine aktiven Fahrer in dieser Liga.</li> : null}
-            </ul>
-          </section>
         </div>
-      ) : <div className="master-card text-slate-400">Lege zuerst eine Saison mit Ligen an – Transfers werden immer einer Saison zugeordnet.</div>}
+      ) : <div className="master-card text-slate-400">Lege zuerst eine Saison an – Transfers werden immer einer Saison zugeordnet.</div>}
     </>
   );
 }

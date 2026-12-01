@@ -107,9 +107,11 @@ test("conditions read like the league rules", () => {
     { id: "d", kind: "GLOBAL_TEAM_CHAMPIONSHIP", amountEuro: "1", maxPosition: 3 },
   ]);
   assert.equal(describeSponsorCondition(win!, codes), "Rennsieg");
-  assert.equal(describeSponsorCondition(podium!, codes), "Podium (Top 3) · nur FRL F1");
-  assert.equal(describeSponsorCondition(wm!, codes), "Fahrer-WM · Titel (P1)");
-  assert.equal(describeSponsorCondition(tcwm!, codes), "Gesamt-TCWM · Top 3");
+  assert.equal(describeSponsorCondition(podium!, codes), "Podium · F1");
+  assert.equal(describeSponsorCondition(wm!, codes), "Fahrer-WM P1");
+  assert.equal(describeSponsorCondition(tcwm!, codes), "TCWM P3");
+  const [kwm] = parseSponsorConditions([{ id: "e", kind: "TEAM_CHAMPIONSHIP", amountEuro: "30000000", maxPosition: 2 }]);
+  assert.equal(describeSponsorCondition(kwm!, codes), "KWM P2");
 });
 
 test("transfer form: release fee needs a receiving team, teams must differ", () => {
