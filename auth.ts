@@ -18,7 +18,7 @@ const discordProfileSchema = z.object({
 export const { auth, handlers, signIn, signOut } = NextAuth({
   adapter: canonicalPrismaAdapter(),
   logger: authLogger,
-  providers: [Discord],
+  providers: [Discord({ issuer: "https://discord.com" })],
   session: {
     strategy: "database",
     maxAge: 30 * 24 * 60 * 60,
