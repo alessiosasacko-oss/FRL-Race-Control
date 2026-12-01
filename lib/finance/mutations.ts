@@ -136,7 +136,8 @@ const teamTransferLabels: Record<TeamTransferKind, string> = {
  */
 export async function bookTeamTransfer(input: {
   kind: TeamTransferKind;
-  leagueId: number;
+  /** Preferred league for the booking; defaults to the driver's league. */
+  leagueId: number | null;
   seasonId: number;
   payerOrganizationId: number;
   receiverOrganizationId: number | null;
@@ -148,6 +149,9 @@ export async function bookTeamTransfer(input: {
   if (input.receiverOrganizationId === input.payerOrganizationId) throw new Error("TRANSFER_SAME_TEAM");
   if (input.kind === "RELEASE_FEE" && !input.receiverOrganizationId) throw new Error("TRANSFER_RECEIVER_REQUIRED");
   return runSerializable(async (transaction) => {
+    const driver = input.driverId ? await transaction.driver.findUnique({ where: { id: input.driverId }, select: { id: true, name: true, leagueId: true } }) : null;
+    if (input.driverId && !driver) throw new Error("DRIVER_NOT_FOUND");
+    const preferredLeagueId = driver?.leagueId ?? input.leagueId;
     const organizationIds = [input.payerOrganizationId, ...(input.receiverOrganizationId ? [input.receiverOrganizationId] : [])];
     const teams = await transaction.team.findMany({
       where: { seasonId: input.seasonId, organizationId: { in: organizationIds } },
@@ -155,13 +159,11 @@ export async function bookTeamTransfer(input: {
       select: { id: true, leagueId: true, seasonId: true, organizationId: true, organization: { select: { id: true, name: true, shortName: true, color: true, logoUrl: true } } },
     });
     // Prefer the team of the selected league, otherwise any team of the organization in this season.
-    const teamFor = (organizationId: number) => teams.find((team) => team.organizationId === organizationId && team.leagueId === input.leagueId)
+    const teamFor = (organizationId: number) => teams.find((team) => team.organizationId === organizationId && team.leagueId === preferredLeagueId)
       ?? teams.find((team) => team.organizationId === organizationId);
     const payerRow = teamFor(input.payerOrganizationId);
     const receiverRow = input.receiverOrganizationId ? teamFor(input.receiverOrganizationId) : undefined;
     if (!payerRow || (input.receiverOrganizationId && !receiverRow)) throw new Error("TEAM_NOT_FOUND");
-    const driver = input.driverId ? await transaction.driver.findUnique({ where: { id: input.driverId }, select: { id: true, name: true } }) : null;
-    if (input.driverId && !driver) throw new Error("DRIVER_NOT_FOUND");
     const payer = toFinanceTeamIdentity(payerRow);
     const receiver = receiverRow ? toFinanceTeamIdentity(receiverRow) : null;
     const amount = abs(input.amountEuro);

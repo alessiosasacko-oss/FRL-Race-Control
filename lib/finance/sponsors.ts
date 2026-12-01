@@ -26,12 +26,12 @@ export type SponsorCondition = {
 
 export const sponsorConditionInfo: Record<SponsorConditionKind, { label: string; hint: string; needsPosition: boolean; perLeague: boolean; seasonEnd: boolean }> = {
   BASE: { label: "Grundbetrag", hint: "Einmal pro Saison, sobald der Vertrag steht.", needsPosition: false, perLeague: false, seasonEnd: false },
-  RACE_FINISH: { label: "Rennergebnis", hint: "Pro Fahrer und Rennen bis zum gewählten Platz (1 = Rennsieg, 3 = Podium).", needsPosition: true, perLeague: true, seasonEnd: false },
+  RACE_FINISH: { label: "Rennergebnis", hint: "Pro Fahrer und Rennen. P1 = Rennsieg, P3 = Podium.", needsPosition: true, perLeague: true, seasonEnd: false },
   POLE: { label: "Pole Position", hint: "Pro Pole Position eines Teamfahrers.", needsPosition: false, perLeague: true, seasonEnd: false },
   FASTEST_LAP: { label: "Schnellste Runde", hint: "Pro schnellster Rennrunde eines Teamfahrers.", needsPosition: false, perLeague: true, seasonEnd: false },
-  DRIVER_CHAMPIONSHIP: { label: "Fahrer-WM", hint: "Saisonende: pro Teamfahrer, der in der Fahrer-WM bis zum gewählten Platz landet.", needsPosition: true, perLeague: true, seasonEnd: true },
-  TEAM_CHAMPIONSHIP: { label: "Team-WM der Liga", hint: "Saisonende: pro Liga, in der das Team bis zum gewählten Platz landet.", needsPosition: true, perLeague: true, seasonEnd: true },
-  GLOBAL_TEAM_CHAMPIONSHIP: { label: "Gesamt-TCWM", hint: "Saisonende: wenn das Team in der Gesamt-Teamchef-WM bis zum gewählten Platz landet.", needsPosition: true, perLeague: false, seasonEnd: true },
+  DRIVER_CHAMPIONSHIP: { label: "Fahrer-WM", hint: "Saisonende: pro Teamfahrer, der in der Fahrer-WM diesen Platz oder besser erreicht.", needsPosition: true, perLeague: true, seasonEnd: true },
+  TEAM_CHAMPIONSHIP: { label: "KWM", hint: "Saisonende: Konstrukteurs-WM der Liga, dieser Platz oder besser.", needsPosition: true, perLeague: true, seasonEnd: true },
+  GLOBAL_TEAM_CHAMPIONSHIP: { label: "TCWM", hint: "Saisonende: Gesamt-Teamchef-WM über alle Ligen, dieser Platz oder besser.", needsPosition: true, perLeague: false, seasonEnd: true },
 };
 
 export function isSponsorConditionKind(value: unknown): value is SponsorConditionKind {
@@ -40,15 +40,14 @@ export function isSponsorConditionKind(value: unknown): value is SponsorConditio
 
 export function describeSponsorCondition(condition: SponsorCondition, leagueCodes: ReadonlyMap<number, string> = new Map()): string {
   const info = sponsorConditionInfo[condition.kind];
-  const league = condition.leagueId ? ` · nur FRL ${leagueCodes.get(condition.leagueId) ?? condition.leagueId}` : "";
+  const league = condition.leagueId ? ` · ${leagueCodes.get(condition.leagueId) ?? `Liga ${condition.leagueId}`}` : "";
   if (!info.needsPosition) return `${info.label}${league}`;
   const position = condition.maxPosition ?? 1;
   if (condition.kind === "RACE_FINISH") {
-    const text = position === 1 ? "Rennsieg" : position === 3 ? "Podium (Top 3)" : `Rennergebnis Top ${position}`;
+    const text = position === 1 ? "Rennsieg" : position === 3 ? "Podium" : `Top ${position} im Rennen`;
     return `${text}${league}`;
   }
-  const placement = position === 1 ? "Titel (P1)" : `Top ${position}`;
-  return `${info.label} · ${placement}${league}`;
+  return `${info.label} P${position}${league}`;
 }
 
 export type StoredSponsorCondition = { id: string; kind: SponsorConditionKind; amountEuro: string; maxPosition: number | null; leagueId: number | null };

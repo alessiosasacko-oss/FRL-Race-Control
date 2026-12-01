@@ -45,7 +45,9 @@ export type TeamTransferKind = (typeof TEAM_TRANSFER_KINDS)[number];
 
 const optionalId = z.preprocess((value) => value === "" || value === null || value === undefined ? null : value, entityId.nullable());
 
-export const teamTransferSchema = financeSelectionSchema.extend({
+export const teamTransferSchema = z.object({
+  seasonId: entityId,
+  leagueId: optionalId,
   kind: z.enum(TEAM_TRANSFER_KINDS),
   payerOrganizationId: entityId,
   receiverOrganizationId: optionalId,
@@ -60,13 +62,6 @@ export const TRANSFER_MESSAGES = [
   "Bei einer Ablöse muss das empfangende Team gewählt werden.",
   "Zahlendes und empfangendes Team müssen verschieden sein.",
 ] as const;
-
-export const sponsorSchema = z.object({
-  sponsorId: optionalId,
-  name: z.string().trim().min(2, "Der Sponsorname braucht mindestens 2 Zeichen.").max(120),
-  notes: z.preprocess((value) => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(500).nullable().default(null)),
-  active: z.preprocess((value) => value === "on" || value === true, z.boolean()),
-});
 
 export const sponsorContractSchema = z.object({
   contractId: optionalId,
@@ -83,6 +78,29 @@ export const sponsorContractSchema = z.object({
     maxPosition: z.preprocess((value) => value === "" || value === null || value === undefined ? null : value, z.coerce.number().int().min(1, "Platz muss mindestens 1 sein.").max(99).nullable()),
     leagueId: optionalId,
   })).max(30),
+});
+
+export const SPONSOR_DEAL_MESSAGES = {
+  name: "Bitte einen Sponsornamen eingeben (mind. 2 Zeichen).",
+  goals: "Füge mindestens ein Ziel mit Betrag hinzu.",
+  amount: "Beträge bitte in Millionen eingeben, z. B. 30 oder 2,5.",
+  position: "Der Platz muss zwischen 1 und 99 liegen.",
+} as const;
+
+export const sponsorDealSchema = z.object({
+  contractId: optionalId,
+  sponsorName: z.string().trim().min(2, SPONSOR_DEAL_MESSAGES.name).max(120),
+  organizationId: entityId,
+  seasonId: entityId,
+  tier: z.enum(["MAIN", "SECONDARY"]),
+  notes: z.preprocess((value) => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(500).nullable().default(null)),
+  goals: z.array(z.object({
+    id: z.string().regex(/^[a-z0-9]{1,16}$/i),
+    kind: z.enum(["BASE", "RACE_FINISH", "POLE", "FASTEST_LAP", "DRIVER_CHAMPIONSHIP", "TEAM_CHAMPIONSHIP", "GLOBAL_TEAM_CHAMPIONSHIP"]),
+    amountMillions: z.string().trim().min(1, SPONSOR_DEAL_MESSAGES.amount),
+    maxPosition: z.preprocess((value) => value === "" || value === null || value === undefined ? null : value, z.coerce.number().int().min(1, SPONSOR_DEAL_MESSAGES.position).max(99, SPONSOR_DEAL_MESSAGES.position).nullable()),
+    leagueId: optionalId,
+  })).min(1, SPONSOR_DEAL_MESSAGES.goals).max(30),
 });
 
 export const sponsorPayoutSchema = z.object({

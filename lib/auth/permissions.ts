@@ -15,6 +15,8 @@ export enum Permission {
   ManageBranding = "MANAGE_BRANDING",
   ViewFinance = "VIEW_FINANCE",
   ManageFinance = "MANAGE_FINANCE",
+  /** Sponsoren anlegen, bearbeiten, entfernen: nur Inhaber, Co-Inhaber (und Race-Control Staff). */
+  ManageSponsors = "MANAGE_SPONSORS",
 }
 
 const allPermissions = Object.values(Permission);
@@ -33,6 +35,7 @@ const ownerPermissions: readonly Permission[] = [
   Permission.ManageBranding,
   Permission.ViewFinance,
   Permission.ManageFinance,
+  Permission.ManageSponsors,
 ];
 
 const teamPrincipalPermissions: readonly Permission[] = [

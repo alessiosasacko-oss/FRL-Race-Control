@@ -8,10 +8,12 @@ import { formatMarketValue } from "@/lib/finance/market-values";
 import { initialFinanceActionState } from "@/lib/finance/types";
 import { ArrowRightLeft, Save } from "lucide-react";
 
+type Driver = { id: number; name: string; leagueId?: number | null; leagueCode?: string | null; teamName?: string | null; marketValueEuro?: string | null };
+
 type Props = {
-  context: { leagueId: number; seasonId: number };
+  context: { seasonId: number; leagueId?: number | null };
   teams: Array<{ id: number; name: string }>;
-  drivers: Array<{ id: number; name: string; marketValueEuro?: string | null }>;
+  drivers: Driver[];
 };
 
 const kinds = [
@@ -30,6 +32,11 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
   const [amount, setAmount] = useState("");
   const [driverId, setDriverId] = useState("");
   const selectedDriver = drivers.find((driver) => String(driver.id) === driverId);
+  const driverGroups = [...drivers.reduce((groups, driver) => {
+    const code = driver.leagueCode ?? "–";
+    groups.set(code, [...(groups.get(code) ?? []), driver]);
+    return groups;
+  }, new Map<string, Driver[]>())];
   // Fahrerkauf: den hinterlegten Marktwert als Betrag übernehmen.
   const applyMarketValue = (nextKind: string, nextDriverId: string) => {
     const driver = drivers.find((entry) => String(entry.id) === nextDriverId);
@@ -55,7 +62,7 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
         </div>
       </div>
       <form action={action} className="mt-5 space-y-4">
-        <input type="hidden" name="leagueId" value={context.leagueId} />
+        <input type="hidden" name="leagueId" value={selectedDriver?.leagueId ?? context.leagueId ?? ""} />
         <input type="hidden" name="seasonId" value={context.seasonId} />
         <label className="master-label">Art
           <select name="kind" value={kind} onChange={(event) => { setKind(event.target.value as typeof kind); applyMarketValue(event.target.value, driverId); }} className={fieldClass}>
@@ -80,7 +87,11 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
           <label className="master-label">Fahrer {kind === "PURCHASE" ? "" : "(optional)"}
             <select name="driverId" value={driverId} onChange={(event) => { setDriverId(event.target.value); applyMarketValue(kind, event.target.value); }} className={fieldClass}>
               <option value="">Kein Fahrerbezug</option>
-              {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}{driver.marketValueEuro ? ` · ${formatMarketValue(driver.marketValueEuro)}` : ""}</option>)}
+              {driverGroups.map(([code, group]) => (
+                <optgroup key={code} label={code === "–" ? "Ohne Liga" : `FRL ${code}`}>
+                  {group.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}{driver.teamName ? ` (${driver.teamName})` : ""}{driver.marketValueEuro ? ` · ${formatMarketValue(driver.marketValueEuro)}` : ""}</option>)}
+                </optgroup>
+              ))}
             </select>
             {selectedDriver ? <span className="mt-1 block normal-case text-slate-500">Marktwert: {selectedDriver.marketValueEuro ? formatMarketValue(selectedDriver.marketValueEuro) : "noch nicht festgelegt"}</span> : null}
           </label>
@@ -92,6 +103,7 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
         <label className="master-label">Notiz (optional)
           <input name="note" maxLength={300} placeholder="z. B. Wechsel zur Saisonmitte" className={fieldClass} />
         </label>
+        {teams.length === 0 ? <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">In dieser Saison hat noch kein Team einen Ligaplatz. Ordne die Teams zuerst unter „Teams“ der Saison zu.</p> : null}
         <FormMessage state={state} />
         <button disabled={pending || teams.length === 0} className="wizard-primary-button min-h-11 w-full"><Save size={17} />Transfer buchen</button>
       </form>
