@@ -11,6 +11,7 @@ import {
   createManualFinanceTransaction,
   saveFinancePublishSetting,
   saveResultFinanceDamage,
+  bookTeamTransfer,
   setTeamStartBalance,
 } from "./mutations";
 import { reconcileRaceFinances } from "./reconciliation";
@@ -24,6 +25,8 @@ import {
   raceFinanceSchema,
   seasonFinanceSchema,
   startBalanceSchema,
+  teamTransferSchema,
+  TRANSFER_MESSAGES,
 } from "./schemas";
 import type { FinanceActionState } from "./types";
 
@@ -46,6 +49,10 @@ function errorMessage(error: unknown): string {
     DISCORD_CHANNEL_INVALID: "Der ausgewählte Discord-Kanal ist nicht verfügbar oder dem Bot fehlen Rechte.",
     DISCORD_ROLE_INVALID: "Die ausgewählte Discord-Rolle ist nicht konfiguriert.",
     SEASON_LEAGUE_MISMATCH: "Diese Liga nimmt an der gewählten Saison nicht teil.",
+    TEAM_NOT_FOUND: "Das Team hat in dieser Saison noch keinen Ligaplatz – zuerst das Team der Saison zuordnen.",
+    DRIVER_NOT_FOUND: "Der Fahrer wurde nicht gefunden.",
+    TRANSFER_SAME_TEAM: "Zahlendes und empfangendes Team müssen verschieden sein.",
+    TRANSFER_RECEIVER_REQUIRED: "Bei einer Ablöse muss das empfangende Team gewählt werden.",
   };
   return messages[error.message] ?? "Die Finanzaktion konnte nicht abgeschlossen werden.";
 }
@@ -134,6 +141,35 @@ export async function saveFinanceRulesAction(_previous: FinanceActionState, form
     revalidateFinance();
     const scope = created.length > 1 ? `für ${created.length} Ligen` : "für diese Liga";
     return successState(`Neues Regelwerk ${scope} aktiviert. Bereits abgerechnete Rennen behalten ihre alten Regeln, bis du sie bewusst neu abgleichst.`);
+  } catch (error: unknown) {
+    return errorState(errorMessage(error));
+  }
+}
+
+export async function bookTeamTransferAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
+  const actor = await requirePermission(Permission.ManageFinance);
+  const parsed = teamTransferSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    const known = new Set<string>(TRANSFER_MESSAGES);
+    return errorState(parsed.error.issues.map((issue) => issue.message).find((message) => known.has(message)) ?? "Bitte Teams, Art und Betrag prüfen.");
+  }
+  try {
+    const result = await bookTeamTransfer({
+      kind: parsed.data.kind,
+      leagueId: parsed.data.leagueId,
+      seasonId: parsed.data.seasonId,
+      payerOrganizationId: parsed.data.payerOrganizationId,
+      receiverOrganizationId: parsed.data.receiverOrganizationId,
+      driverId: parsed.data.driverId,
+      amountEuro: BigInt(parsed.data.amountEuro),
+      note: parsed.data.note,
+      actorUserId: actor.id,
+    });
+    revalidateFinance();
+    const amount = new Intl.NumberFormat("de-DE").format(result.amountEuro);
+    return successState(result.receiver
+      ? `${result.label} gebucht: ${result.payer} zahlt ${amount} € an ${result.receiver}.`
+      : `${result.label} gebucht: ${result.payer} zahlt ${amount} €.`);
   } catch (error: unknown) {
     return errorState(errorMessage(error));
   }

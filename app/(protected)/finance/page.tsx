@@ -1,11 +1,13 @@
 import { Landmark, TrendingDown, TrendingUp } from "lucide-react";
 import FinanceLedger from "@/components/finance/FinanceLedger";
 import FinanceRulesOverview from "@/components/finance/FinanceRulesOverview";
+import TeamSponsorList from "@/components/finance/TeamSponsorList";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getAuthorizedTeamFinanceData } from "@/lib/finance/queries";
+import { getTeamSponsorContracts } from "@/lib/finance/sponsor-server";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -22,6 +24,7 @@ export default async function TeamFinancePage({ searchParams }: Props) {
   const leagueId = positiveInteger(raw.leagueId);
   const data = await getAuthorizedTeamFinanceData(user, organizationId, leagueId);
   const account = data.selected;
+  const sponsors = account ? await getTeamSponsorContracts(account.organizationId).catch(() => []) : [];
 
   return (
     <AppLayout>
@@ -47,6 +50,7 @@ export default async function TeamFinancePage({ searchParams }: Props) {
                 <div className="rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4"><TrendingDown className="text-rose-300" /><p className="mt-2 text-xs uppercase tracking-wider text-rose-200/70">Ausgaben</p><p className="mt-1 break-all text-xl font-black text-rose-300">{new Intl.NumberFormat("de-DE").format(BigInt(account.totalExpensesEuro))} €</p></div>
               </div>
             </section>
+            <TeamSponsorList contracts={sponsors} leagues={data.leagues} />
             <section className="master-card min-w-0"><h2 className="mb-1 text-lg font-bold text-white">Buchungsjournal</h2><p className="mb-5 text-sm text-slate-400">{data.selectedLeagueId ? "Gefilterte Liga; der globale Saldo oben bleibt unverändert." : "Alle Ligen und Saisons."}</p><FinanceLedger transactions={data.transactions} /></section>
           </>
         ) : <div className="master-card text-center text-slate-400">Für deinen Benutzer ist noch kein globales Teamkonto verfügbar.</div>}

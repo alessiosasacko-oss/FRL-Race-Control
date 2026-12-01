@@ -157,6 +157,13 @@ enum FinanceTransactionType {
   DRIVER_TRANSFER
   MANUAL_ADJUSTMENT
   CORRECTION
+  CONTRACT_TERMINATION
+  SPONSOR_PAYMENT
+}
+
+enum SponsorTier {
+  MAIN
+  SECONDARY
 }
 
 enum FinanceTransactionSource {
@@ -670,6 +677,7 @@ model TeamOrganization {
   driverAssignments DriverSeasonAssignment[]
   suitTemplates     TeamSuitTemplate[]
   financeAccount    TeamFinanceAccount?
+  sponsorContracts  SponsorContract[]
   createdAt         DateTime                 @default(now())
   updatedAt         DateTime                 @updatedAt
 
@@ -772,6 +780,7 @@ model Season {
   financeRuleSets          FinanceRuleSet[]
   raceFinanceSettlements   RaceFinanceSettlement[]
   seasonFinanceSettlements SeasonFinanceSettlement[]
+  sponsorContracts         SponsorContract[]
   createdAt                DateTime                  @default(now())
   updatedAt                DateTime                  @updatedAt
 
@@ -2282,4 +2291,41 @@ model DiscordMemberSync {
   finishedAt DateTime?
   summary    Json?
   updatedAt  DateTime  @updatedAt
+}
+
+/// Sponsor (z. B. Petronas). Wird Teams pro Saison als Haupt- oder Nebensponsor zugewiesen.
+model Sponsor {
+  id        Int               @id @default(autoincrement())
+  name      String            @unique @db.VarChar(120)
+  logoUrl   String?           @db.Text
+  notes     String?           @db.VarChar(500)
+  active    Boolean           @default(true)
+  contracts SponsorContract[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([active, name])
+}
+
+/// Sponsorvertrag eines Teams in einer Saison. conditions: Liste von Bedingungen mit Betrag
+/// (Grundbetrag, Rennsieg/Podium/Top X, Pole, schnellste Runde, Fahrer-WM, Team-WM, Gesamt-TCWM).
+model SponsorContract {
+  id              Int              @id @default(autoincrement())
+  sponsorId       Int
+  organizationId  Int
+  seasonId        Int
+  tier            SponsorTier      @default(SECONDARY)
+  conditions      Json             @default("[]")
+  notes           String?          @db.VarChar(500)
+  active          Boolean          @default(true)
+  createdByUserId Int?
+  sponsor         Sponsor          @relation(fields: [sponsorId], references: [id], onDelete: Restrict)
+  organization    TeamOrganization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  season          Season           @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([sponsorId, organizationId, seasonId])
+  @@index([seasonId, organizationId, active])
+  @@index([organizationId])
 }

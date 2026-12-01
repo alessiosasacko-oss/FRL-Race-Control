@@ -40,6 +40,56 @@ export const FINANCE_RULE_MESSAGES = {
   fineLabel: "Jeder Regelverstoß braucht eine Bezeichnung.",
 } as const;
 
+export const TEAM_TRANSFER_KINDS = ["PURCHASE", "RELEASE_FEE", "TERMINATION", "OTHER"] as const;
+export type TeamTransferKind = (typeof TEAM_TRANSFER_KINDS)[number];
+
+const optionalId = z.preprocess((value) => value === "" || value === null || value === undefined ? null : value, entityId.nullable());
+
+export const teamTransferSchema = financeSelectionSchema.extend({
+  kind: z.enum(TEAM_TRANSFER_KINDS),
+  payerOrganizationId: entityId,
+  receiverOrganizationId: optionalId,
+  driverId: optionalId,
+  amountEuro: nonNegativeEuro.refine((value) => value > 0, "Der Betrag muss größer als 0 sein."),
+  note: z.string().trim().max(300).default(""),
+}).refine((value) => value.kind !== "RELEASE_FEE" || value.receiverOrganizationId !== null, { message: "Bei einer Ablöse muss das empfangende Team gewählt werden.", path: ["receiverOrganizationId"] })
+  .refine((value) => value.receiverOrganizationId !== value.payerOrganizationId, { message: "Zahlendes und empfangendes Team müssen verschieden sein.", path: ["receiverOrganizationId"] });
+
+export const TRANSFER_MESSAGES = [
+  "Der Betrag muss größer als 0 sein.",
+  "Bei einer Ablöse muss das empfangende Team gewählt werden.",
+  "Zahlendes und empfangendes Team müssen verschieden sein.",
+] as const;
+
+export const sponsorSchema = z.object({
+  sponsorId: optionalId,
+  name: z.string().trim().min(2, "Der Sponsorname braucht mindestens 2 Zeichen.").max(120),
+  notes: z.preprocess((value) => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(500).nullable().default(null)),
+  active: z.preprocess((value) => value === "on" || value === true, z.boolean()),
+});
+
+export const sponsorContractSchema = z.object({
+  contractId: optionalId,
+  sponsorId: entityId,
+  organizationId: entityId,
+  seasonId: entityId,
+  tier: z.enum(["MAIN", "SECONDARY"]),
+  notes: z.preprocess((value) => typeof value === "string" && value.trim() === "" ? null : value, z.string().trim().max(500).nullable().default(null)),
+  active: z.preprocess((value) => value === "on" || value === true, z.boolean()),
+  conditions: z.array(z.object({
+    id: z.string().regex(/^[a-z0-9]{1,16}$/i),
+    kind: z.enum(["BASE", "RACE_FINISH", "POLE", "FASTEST_LAP", "DRIVER_CHAMPIONSHIP", "TEAM_CHAMPIONSHIP", "GLOBAL_TEAM_CHAMPIONSHIP"]),
+    amountEuro: nonNegativeEuro,
+    maxPosition: z.preprocess((value) => value === "" || value === null || value === undefined ? null : value, z.coerce.number().int().min(1, "Platz muss mindestens 1 sein.").max(99).nullable()),
+    leagueId: optionalId,
+  })).max(30),
+});
+
+export const sponsorPayoutSchema = z.object({
+  seasonId: entityId,
+  includeSeasonEnd: z.preprocess((value) => value === "on" || value === true, z.boolean()),
+});
+
 export const financeRuleSchema = financeSelectionSchema.extend({
   defaultStartBalanceEuro: nonNegativeEuro,
   participationFeeBps: z.coerce.number().int().min(0).max(10_000),

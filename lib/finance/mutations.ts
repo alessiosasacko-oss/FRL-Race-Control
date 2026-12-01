@@ -20,6 +20,7 @@ import {
 import { reconcilePublishedResultFinance } from "./automation";
 import { serializePositionRules, serializeThresholdRules, serializeViolationFines } from "./rules";
 import { markRaceFinanceDirty } from "./reconciliation";
+import type { TeamTransferKind } from "./schemas";
 
 export async function setTeamStartBalance(input: {
   organizationId: number;
@@ -119,6 +120,82 @@ export async function createManualFinanceTransaction(input: {
       data: { actorId: input.actorUserId, action: "FINANCE_MANUAL_TRANSACTION_CREATED", entityType: "TeamFinanceTransaction", entityId: ledgerEntry.id, metadata: { organizationId: team.organization.id, teamId: team.id, type: input.type, amountEuro: amountEuro.toString(), raceId: input.raceId, driverId: input.driverId } },
     });
     return { transactionId: ledgerEntry.id, amountEuro };
+  });
+}
+
+const teamTransferLabels: Record<TeamTransferKind, string> = {
+  PURCHASE: "Fahrerkauf",
+  RELEASE_FEE: "Ablöse",
+  TERMINATION: "Vertragsauflösung",
+  OTHER: "Transfergebühr",
+};
+
+/**
+ * Transfer between teams: the paying team is charged, an optional receiving team gets the same amount.
+ * Fahrerkauf (Marktwert), Ablöse, Vertragsauflösung or another transfer fee.
+ */
+export async function bookTeamTransfer(input: {
+  kind: TeamTransferKind;
+  leagueId: number;
+  seasonId: number;
+  payerOrganizationId: number;
+  receiverOrganizationId: number | null;
+  driverId: number | null;
+  amountEuro: bigint;
+  note: string;
+  actorUserId: number;
+}) {
+  if (input.receiverOrganizationId === input.payerOrganizationId) throw new Error("TRANSFER_SAME_TEAM");
+  if (input.kind === "RELEASE_FEE" && !input.receiverOrganizationId) throw new Error("TRANSFER_RECEIVER_REQUIRED");
+  return runSerializable(async (transaction) => {
+    const organizationIds = [input.payerOrganizationId, ...(input.receiverOrganizationId ? [input.receiverOrganizationId] : [])];
+    const teams = await transaction.team.findMany({
+      where: { seasonId: input.seasonId, organizationId: { in: organizationIds } },
+      orderBy: [{ active: "desc" }, { systemManaged: "asc" }, { id: "asc" }],
+      select: { id: true, leagueId: true, seasonId: true, organizationId: true, organization: { select: { id: true, name: true, shortName: true, color: true, logoUrl: true } } },
+    });
+    // Prefer the team of the selected league, otherwise any team of the organization in this season.
+    const teamFor = (organizationId: number) => teams.find((team) => team.organizationId === organizationId && team.leagueId === input.leagueId)
+      ?? teams.find((team) => team.organizationId === organizationId);
+    const payerRow = teamFor(input.payerOrganizationId);
+    const receiverRow = input.receiverOrganizationId ? teamFor(input.receiverOrganizationId) : undefined;
+    if (!payerRow || (input.receiverOrganizationId && !receiverRow)) throw new Error("TEAM_NOT_FOUND");
+    const driver = input.driverId ? await transaction.driver.findUnique({ where: { id: input.driverId }, select: { id: true, name: true } }) : null;
+    if (input.driverId && !driver) throw new Error("DRIVER_NOT_FOUND");
+    const payer = toFinanceTeamIdentity(payerRow);
+    const receiver = receiverRow ? toFinanceTeamIdentity(receiverRow) : null;
+    const amount = abs(input.amountEuro);
+    const type = input.kind === "TERMINATION" ? FinanceTransactionType.CONTRACT_TERMINATION : FinanceTransactionType.DRIVER_TRANSFER;
+    const label = teamTransferLabels[input.kind];
+    const transferKey = `transfer:${randomUUID()}`;
+    const driverText = driver ? ` · ${driver.name}` : "";
+    const noteText = input.note ? ` · ${input.note}` : "";
+    const book = async (team: NonNullable<typeof receiver>, amountEuro: bigint, description: string, side: "payer" | "receiver") => {
+      const ruleSet = await ensureFinanceRuleSet(transaction, team.leagueId, input.seasonId, input.actorUserId);
+      const account = await ensureFinanceAccount(transaction, team, ruleSet.id, persistedRules(ruleSet).defaultStartBalanceEuro);
+      return appendLedgerEntry(transaction, {
+        accountId: account.id,
+        teamId: team.id,
+        leagueId: team.leagueId,
+        seasonId: input.seasonId,
+        driverId: driver?.id ?? null,
+        ruleSetId: ruleSet.id,
+        actorUserId: input.actorUserId,
+        amountEuro,
+        type,
+        source: FinanceTransactionSource.MANUAL,
+        description: description.slice(0, 500),
+        logicalKey: transferKey,
+        sourceKey: `${transferKey}:${side}`,
+        metadata: { kind: input.kind, payerOrganizationId: payer.organization.id, receiverOrganizationId: receiver?.organization.id ?? null, amountEuro: amount.toString(), note: input.note },
+      });
+    };
+    const payerEntry = await book(payer, -amount, `${label}${receiver ? ` an ${receiver.organization.name}` : ""}${driverText}${noteText}`, "payer");
+    const receiverEntry = receiver ? await book(receiver, amount, `${label} von ${payer.organization.name}${driverText}${noteText}`, "receiver") : null;
+    await transaction.systemAuditLog.create({
+      data: { actorId: input.actorUserId, action: "FINANCE_TEAM_TRANSFER_BOOKED", entityType: "TeamFinanceTransaction", entityId: payerEntry.id, metadata: { kind: input.kind, transferKey, amountEuro: amount.toString(), payerOrganizationId: payer.organization.id, receiverOrganizationId: receiver?.organization.id ?? null, receiverTransactionId: receiverEntry?.id ?? null, driverId: driver?.id ?? null } },
+    });
+    return { payer: payer.organization.name, receiver: receiver?.organization.name ?? null, amountEuro: amount, label };
   });
 }
 
