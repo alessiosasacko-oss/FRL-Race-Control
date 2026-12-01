@@ -11,6 +11,8 @@ import {
   ArrowUpRight,
   RadioTower,
   Landmark,
+  ArrowRightLeft,
+  Handshake,
 } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
@@ -65,6 +67,18 @@ const areas = [
     title: "Teamfinanzen",
     description: "Konten, Ledger, Regeln, Abrechnungen und Discord-Publishing",
     icon: Landmark,
+  },
+  {
+    href: "/admin/transfers",
+    title: "Transfermarkt",
+    description: "Fahrer kaufen und verkaufen, Ablösen, Vertragsauflösungen und Marktwerte",
+    icon: ArrowRightLeft,
+  },
+  {
+    href: "/admin/sponsoren",
+    title: "Sponsoren",
+    description: "Haupt- und Nebensponsoren, Prämien und Auszahlungen",
+    icon: Handshake,
   },
   {
     href: "/admin/automation",

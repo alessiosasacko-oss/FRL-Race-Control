@@ -15,10 +15,9 @@ import {
 } from "@/lib/finance/actions";
 import { initialFinanceActionState, type RaceFinancePreview, type SeasonFinancePreview } from "@/lib/finance/types";
 import type { DiscordChannelOption } from "@/lib/discord/channel-matrix";
-import { BadgeEuro, Banknote, Bot, Calculator, Handshake, Save, Scale, Trophy } from "lucide-react";
+import { Banknote, Bot, Calculator, Save, Scale, Trophy } from "lucide-react";
 import Link from "next/link";
 import FinanceRulesForm, { type EditableFinanceRules } from "@/components/finance/FinanceRulesForm";
-import FinanceTransferForm from "@/components/finance/FinanceTransferForm";
 
 type MoneyRules = EditableFinanceRules;
 
@@ -75,10 +74,6 @@ export default function FinanceAdminForms({ context, teams, races, drivers, rule
       </div></section>
 
       <section className="master-card min-w-0"><div className="flex items-start gap-3"><Calculator className="mt-1 text-blue-400" /><div><h2 className="text-lg font-bold text-white">Rennabrechnung</h2><p className="mt-1 text-sm text-slate-400">Vorschau aus final veröffentlichtem Qualifying und Rennen · Regelversion {racePreview?.ruleSet.version ?? ruleVersion}.</p></div></div><div className="mt-5"><PreviewRows preview={racePreview} /></div>{selectedRaceId ? <form action={raceAction} className="mt-5 space-y-3"><input type="hidden" name="raceId" value={selectedRaceId} /><input type="hidden" name="leagueId" value={context.leagueId} /><label className="flex min-h-11 items-center gap-3 text-sm text-slate-300"><input type="checkbox" name="useCurrentRules" className="size-5 accent-blue-500" />Bewusst mit aktueller Regelversion neu berechnen</label><FormMessage state={raceState} /><button disabled={racePending || !racePreview?.ready} className="wizard-primary-button min-h-11 w-full"><Scale size={17} />{racePreview?.settlement ? "Neu abgleichen" : "Finanzen finalisieren"}</button></form> : null}</section>
-
-      <FinanceTransferForm context={context} teams={teams} drivers={drivers} />
-
-      <section className="master-card flex min-w-0 flex-col"><div className="flex items-start gap-3"><Handshake className="mt-1 text-sky-400" /><div><h2 className="text-lg font-bold text-white">Sponsoren</h2><p className="mt-1 text-sm text-slate-400">Haupt- und Nebensponsoren anlegen, Teams zuweisen und Prämien für Rennsiege, Podien, Fahrer-WM, Team-WM oder Gesamt-TCWM festlegen. Fällige Sponsorgelder werden dort mit einem Klick gebucht.</p></div></div><div className="mt-5 grid gap-2 sm:mt-auto sm:grid-cols-2"><Link href={`/admin/finance/sponsoren?seasonId=${context.seasonId}`} className="wizard-primary-button min-h-11 w-full justify-center"><Handshake size={17} />Sponsoren verwalten</Link><Link href="/admin/finance/marktwerte" className="wizard-secondary-button min-h-11 w-full justify-center"><BadgeEuro size={17} />Marktwerte F1–F6</Link></div></section>
 
       <FinanceRulesForm key={`${context.leagueId}-${context.seasonId}-${ruleVersion}`} context={context} rules={rules} ruleVersion={ruleVersion} />
 

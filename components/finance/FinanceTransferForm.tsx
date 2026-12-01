@@ -15,7 +15,7 @@ type Props = {
 };
 
 const kinds = [
-  { value: "PURCHASE", label: "Fahrerkauf (Marktwert)", hint: "Das kaufende Team zahlt den Marktwert. Kommt der Fahrer von einem anderen Team, bekommt dieses das Geld." },
+  { value: "PURCHASE", label: "Fahrerkauf / Verkauf (Marktwert)", hint: "Das kaufende Team zahlt den Marktwert. Verkauft ein anderes Team den Fahrer, bekommt dieses das Geld." },
   { value: "RELEASE_FEE", label: "Ablöse", hint: "Das neue Team zahlt die Ablöse an das bisherige Team." },
   { value: "TERMINATION", label: "Vertragsauflösung", hint: "Das Team zahlt die Auflösungsgebühr. Optional bekommt ein anderes Team eine Entschädigung." },
   { value: "OTHER", label: "Sonstige Transfergebühr", hint: "Freie Transferzahlung, optional an ein anderes Team." },
@@ -50,7 +50,7 @@ export default function FinanceTransferForm({ context, teams, drivers }: Props) 
       <div className="flex items-start gap-3">
         <ArrowRightLeft className="mt-1 text-amber-400" />
         <div>
-          <h2 className="text-lg font-bold text-white">Transfers & Verträge</h2>
+          <h2 className="text-lg font-bold text-white">Transfer buchen</h2>
           <p className="mt-1 text-sm text-slate-400">Fahrerkauf, Ablöse oder Vertragsauflösung. Bei zwei Teams wird beim einen abgezogen und beim anderen gutgeschrieben.</p>
         </div>
       </div>

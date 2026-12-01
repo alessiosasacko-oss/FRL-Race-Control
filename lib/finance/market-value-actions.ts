@@ -21,8 +21,7 @@ export async function saveLeagueMarketValuesAction(_previous: FinanceActionState
   if (!check.ok) return { status: "error", message: check.message };
   try {
     const result = await saveLeagueMarketValues({ leagueId, minEuro: check.minEuro, maxEuro: check.maxEuro, values: check.values, actorUserId: actor.id });
-    revalidatePath("/admin/finance/marktwerte");
-    revalidatePath("/admin/finance");
+    revalidatePath("/admin/transfers");
     return { status: "success", message: `FRL ${result.leagueCode} gespeichert · ${result.changed} Marktwert(e) geändert.` };
   } catch {
     return { status: "error", message: "Die Marktwerte konnten nicht gespeichert werden." };
