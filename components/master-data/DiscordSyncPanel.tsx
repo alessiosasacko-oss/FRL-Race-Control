@@ -36,11 +36,13 @@ function RoleSelect({ name, value, roles, label }: { name: string; value: string
 export default function DiscordSyncPanel({
   leagues,
   teams,
+  appRoles,
   roles,
   lastRun,
 }: {
   leagues: Linkable[];
   teams: Linkable[];
+  appRoles: Array<{ role: string; label: string; discordRoleId: string | null }>;
   roles: RoleOption[] | null;
   lastRun: { finishedAt: string | null; summary: MemberSyncSummary | null } | null;
 }) {
@@ -58,7 +60,7 @@ export default function DiscordSyncPanel({
           <p className="eyebrow">Automatisch</p>
           <h2 id="discord-sync-title" className="mt-1 text-xl font-black uppercase text-white">Discord-Abgleich</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-            Wer auf Discord eine <strong className="text-slate-200">Liga-Rolle</strong> (z. B. F3) und eine <strong className="text-slate-200">Team-Rolle</strong> (z. B. Ferrari) hat, wird automatisch diesem Team in dieser Liga zugeordnet. Wird die Rolle entfernt, wird auch die Zuordnung entfernt. Namen und Profilbilder kommen ebenfalls aus Discord (Server-Spitzname). Wer sich mit Discord einloggt und eine Liga-Rolle hat, bekommt sofort automatisch ein Fahrerprofil. Der Abgleich läuft außerdem alle paar Minuten, während die App genutzt wird.
+            Discord bestimmt die App-Rollen (Inhaber, Tabellen, Teamchef …). Wer auf Discord eine <strong className="text-slate-200">Liga-Rolle</strong> (z. B. F3) und eine <strong className="text-slate-200">Team-Rolle</strong> (z. B. Ferrari) hat, wird automatisch diesem Team in dieser Liga zugeordnet. Wird die Rolle entfernt, wird auch die Zuordnung entfernt. Namen und Profilbilder kommen ebenfalls aus Discord (Server-Spitzname). Wer sich mit Discord einloggt und eine Liga-Rolle hat, bekommt sofort automatisch ein Fahrerprofil. Der Abgleich läuft außerdem alle paar Minuten, während die App genutzt wird.
           </p>
         </div>
         <form action={sync}>
@@ -74,7 +76,7 @@ export default function DiscordSyncPanel({
           <p className="text-slate-300">
             Letzter Abgleich{when ? ` ${when}` : ""}:{" "}
             {summary.error ? <span className="font-bold text-red-300">fehlgeschlagen</span>
-              : <span className="font-bold text-white">{summary.created ? `${summary.created} neue Fahrer · ` : ""}{summary.assigned} zugeordnet · {summary.removed} entfernt · {summary.renamed} Namen</span>}
+              : <span className="font-bold text-white">{summary.created ? `${summary.created} neue Fahrer · ` : ""}{summary.rolesChanged ? `${summary.rolesChanged} Rollen · ` : ""}{summary.assigned} zugeordnet · {summary.removed} entfernt · {summary.renamed} Namen</span>}
             <span className="text-slate-500"> · {summary.members} Discord-Mitglieder, {summary.linkedUsers} mit App-Konto</span>
           </p>
           {summary.issues.length ? (
@@ -90,6 +92,13 @@ export default function DiscordSyncPanel({
 
       <form action={save} className="mt-5 space-y-5">
         {!roles ? <p className="text-sm text-amber-200">Discord-Rollen konnten nicht geladen werden – du kannst die Rollen-IDs auch direkt eintragen (Discord → Rolle → Rechtsklick → ID kopieren).</p> : null}
+        <div>
+          <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">App-Rollen</h3>
+          <p className="mt-1 text-xs text-slate-500">Wer die Discord-Rolle hat, bekommt die App-Rolle – wird sie entfernt, verschwindet sie auch in der App. App-Rollen ohne Discord-Rolle bleiben unverändert. Teamchef/Co-Teamchef mit einer Team-Rolle werden automatisch als Chef dieses Teams eingetragen.</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {appRoles.map((role) => <RoleSelect key={role.role} name={`app-${role.role}`} value={role.discordRoleId} roles={roles} label={role.label} />)}
+          </div>
+        </div>
         <div>
           <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">Liga-Rollen</h3>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

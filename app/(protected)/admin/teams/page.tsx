@@ -12,6 +12,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import TeamLogo from "@/components/teams/TeamLogo";
 import CountryFlag from "@/components/ui/CountryFlag";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
+import { Role, roleLabels } from "@/domain";
 import { requirePermission } from "@/lib/auth/session";
 import {
   getMasterDataOptions,
@@ -52,6 +53,10 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
             orderBy: { name: "asc" },
             select: { id: true, name: true, discordRoleId: true },
           }),
+          getPrismaClient().discordRoleMapping.findMany({
+            where: { enabled: true },
+            select: { role: true, discordRoleId: true },
+          }),
         ])
       : Promise.resolve(null),
   ]);
@@ -84,6 +89,11 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
             lastRun={discord[1]}
             leagues={discord[2].map((league) => ({ id: league.id, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId }))}
             teams={discord[3].map((team) => ({ id: team.id, label: team.name, discordRoleId: team.discordRoleId }))}
+            appRoles={[Role.SuperAdmin, Role.Admin, Role.CoOwner, Role.TableEditor, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.Driver].map((role) => ({
+              role,
+              label: roleLabels[role],
+              discordRoleId: discord[4].find((mapping) => mapping.role === role)?.discordRoleId ?? null,
+            }))}
           />
         ) : null}
 
