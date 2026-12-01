@@ -8,8 +8,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
 import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { logger } from "@/lib/observability/logger";
-import { memberDisplayName, planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
-import { membersToProvision } from "./role-matching";
+import { planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
 
 /** Automatic runs happen at most this often (page visits and the daily cron trigger them). */
 export const MEMBER_SYNC_INTERVAL_MS = 10 * 60 * 1000;
@@ -240,41 +239,8 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
     summary.members = members.size;
     if (members.size === 0 && !onlyUserId) throw new Error("DISCORD_NO_MEMBERS");
 
-    // Members with a league or app role who never logged in: create their account now,
-    // so their driver profile, league and team exist right away. Auth.js binds the
-    // account by Discord ID on their first login.
-    if (!onlyUserId) {
-      const known = new Set((await prisma.user.findMany({ where: { discordId: { not: null } }, select: { discordId: true } })).map((user) => user.discordId!));
-      const newcomers = membersToProvision({
-        members: members.values(),
-        knownDiscordIds: known,
-        leagueRoleIds: new Set(leagues.map((league) => league.discordRoleId!)),
-        appRoleIds: new Set(roleMappings.map((mapping) => mapping.discordRoleId)),
-      });
-      for (const member of newcomers.slice(0, 200)) {
-        try {
-          const created = await prisma.user.create({
-            data: {
-              discordId: member.discordId,
-              discordUsername: member.username.slice(0, 64) || null,
-              discordGlobalName: member.globalName?.slice(0, 160) ?? null,
-              discordGuildNickname: member.nickname?.slice(0, 160) ?? null,
-              discordAvatarUrl: member.avatarUrl,
-              avatarUrl: member.avatarUrl,
-              displayName: (memberDisplayName(member) || member.username || "Discord-Mitglied").slice(0, 160),
-              roles: [Role.Driver],
-              discordSyncedAt: new Date(),
-            },
-            select: { id: true, discordId: true, displayName: true, discordAvatarUrl: true, avatarUrl: true, roles: true },
-          });
-          users.push({ ...created, driver: null });
-          summary.accountsCreated = (summary.accountsCreated ?? 0) + 1;
-          await writeSystemAudit(prisma, { action: "DISCORD_SYNC_ACCOUNT_CREATED", entityType: "User", entityId: created.id, metadata: { discordId: member.discordId } });
-        } catch (error: unknown) {
-          logger.warn("Discord account provisioning skipped", { discordId: member.discordId, reason: error instanceof Error ? error.message : "unknown" });
-        }
-      }
-    }
+    // Only members who registered themselves (logged in with Discord) get a driver
+    // profile – nobody is created from the member list alone.
 
     const linked: SyncUser[] = users.map((user) => ({
       userId: user.id, discordId: user.discordId!, displayName: user.displayName, avatarUrl: user.discordAvatarUrl,
