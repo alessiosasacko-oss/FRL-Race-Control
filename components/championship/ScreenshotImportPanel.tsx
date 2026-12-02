@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ChevronRight, ImagePlus, Loader2, ScanText, Sparkles, TriangleAlert, Upload, UserX, X } from "lucide-react";
-import { ResultSession } from "@/domain";
+import { CheckCircle2, ImagePlus, Loader2, RefreshCw, ScanText, TriangleAlert, UserX, X } from "lucide-react";
+import { ResultSession, resultSessionLabels } from "@/domain";
 import { shrinkImage } from "@/lib/archive/shrink-image";
 import { applyScreenshotResultsAction, type ScreenshotApplyResult } from "@/lib/championship/screenshot-actions";
 import type { ScreenshotKind, ScreenshotReading } from "@/lib/championship/screenshot-format";
@@ -21,7 +21,6 @@ type Shot = {
   note: string;
 };
 
-const kindLabels: Record<ScreenshotKind, string> = { qualifying: "Qualifying", sprint: "Sprint", race: "Rennen", other: "Kein Ergebnis" };
 const kindStyles: Record<ScreenshotKind, string> = {
   qualifying: "border-violet-400/40 bg-violet-500/15 text-violet-100",
   sprint: "border-amber-400/40 bg-amber-500/15 text-amber-100",
@@ -37,6 +36,7 @@ export default function ScreenshotImportPanel({
   hasSprint,
   visionReady,
   seasonId,
+  session,
 }: {
   raceId: number;
   leagueId: number;
@@ -45,12 +45,15 @@ export default function ScreenshotImportPanel({
   hasSprint: boolean;
   visionReady: boolean;
   seasonId: number;
+  /** Session that is open in the editor below */
+  session: ResultSession;
 }) {
   const router = useRouter();
   const [shots, setShots] = useState<Shot[]>([]);
   const [dragging, setDragging] = useState(false);
   const [creating, setCreating] = useState(false);
   const [result, setResult] = useState<ScreenshotApplyResult | null>(null);
+  const [changedKinds, setChangedKinds] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const shotsRef = useRef<Shot[]>([]);
   useEffect(() => {
@@ -59,9 +62,23 @@ export default function ScreenshotImportPanel({
   // Free the preview images when the panel goes away.
   useEffect(() => () => shotsRef.current.forEach((shot) => URL.revokeObjectURL(shot.preview)), []);
 
+  // The editor below reopens after filling in: keep the summary (who still needs a driver) visible.
+  const summaryKey = `frl-screenshot-import:${raceId}:${leagueId}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(summaryKey) ?? "null") as { at?: number; result?: ScreenshotApplyResult } | null;
+      if (saved?.result && typeof saved.at === "number" && Date.now() - saved.at < 30 * 60_000) {
+        const restore = window.setTimeout(() => setResult(saved.result ?? null), 0);
+        return () => window.clearTimeout(restore);
+      }
+    } catch {
+      // Storage unavailable: no summary to restore.
+    }
+  }, [summaryKey]);
+
   const reading = shots.some((shot) => shot.state === "reading");
   const usable = shots.filter((shot) => shot.state === "done" && shot.kind !== "other" && shot.reading?.rows.length);
-  const editorHref = (session: ResultSession) => `/admin/results?seasonId=${seasonId}&raceId=${raceId}&leagueId=${leagueId}&session=${session}&import=${Date.now()}`;
+  const editorHref = (target: ResultSession) => `/admin/results?seasonId=${seasonId}&raceId=${raceId}&leagueId=${leagueId}&session=${target}&import=${Date.now()}`;
 
   const patch = (id: string, values: Partial<Shot>) => setShots((current) => current.map((shot) => (shot.id === id ? { ...shot, ...values } : shot)));
 
@@ -71,6 +88,7 @@ export default function ScreenshotImportPanel({
     setResult(null);
     const added = images.map((file, index) => ({ id: `${Date.now()}-${index}`, name: file.name, preview: URL.createObjectURL(file), state: "reading" as const, kind: "other" as ScreenshotKind, reading: null, note: "" }));
     setShots((current) => [...current, ...added]);
+    const finished: Shot[] = [];
     // One after another: the free AI tier only allows a few images per minute.
     for (const [index, file] of images.entries()) {
       const shot = added[index];
@@ -92,23 +110,30 @@ export default function ScreenshotImportPanel({
         }
         if (!ok) throw new Error(data.message ?? "Das Bild konnte nicht gelesen werden.");
         const unsure = data.rows.filter((row) => row.uncertain).length;
-        patch(shot.id, {
-          state: "done",
+        const done = {
+          state: "done" as const,
           kind: data.kind,
           reading: data,
           note: data.kind === "other" ? "Kein Ergebnisbildschirm erkannt" : `${data.rows.length} Fahrer gelesen${unsure ? ` · ${unsure} unsicher` : ""}`,
-        });
+        };
+        patch(shot.id, done);
+        finished.push({ ...shot, ...done });
       } catch (error: unknown) {
         patch(shot.id, { state: "error", note: error instanceof Error ? error.message : "Fehler beim Lesen." });
       }
     }
     if (fileInput.current) fileInput.current.value = "";
+    // Only this batch: an earlier filled session (maybe already edited) is left alone.
+    await fillEditor(finished);
   };
 
-  const createDrafts = async () => {
+  /** Reads become draft rows of qualifying / sprint / race and the editor below opens with them. */
+  const fillEditor = async (list: Shot[]) => {
+    const readings = list.filter((shot) => shot.kind !== "other" && shot.reading?.rows.length).map((shot) => ({ ...shot.reading!, kind: shot.kind }));
+    if (!readings.length) return;
     setCreating(true);
+    setChangedKinds(false);
     try {
-      const readings = usable.map((shot) => ({ ...shot.reading!, kind: shot.kind }));
       const outcome = await applyScreenshotResultsAction({ raceId, leagueId, readings });
       // The editor keeps unsaved work per session in the browser – drop it so the new draft shows.
       for (const summary of outcome.sessions) {
@@ -121,7 +146,16 @@ export default function ScreenshotImportPanel({
         }
       }
       setResult(outcome);
-      if (outcome.status === "success") router.refresh();
+      try {
+        window.sessionStorage.setItem(summaryKey, JSON.stringify({ at: Date.now(), result: outcome }));
+      } catch {
+        // Ignore storage errors.
+      }
+      const saved = outcome.sessions.filter((summary) => summary.status === "saved").map((summary) => summary.session);
+      if (saved.length) {
+        // Stay on the open session if it was filled, otherwise show the first filled one.
+        router.replace(editorHref(saved.includes(session) ? session : saved[0]), { scroll: false });
+      }
     } catch {
       setResult({ status: "error", message: "Die Entwürfe konnten nicht erstellt werden.", sessions: [] });
     } finally {
@@ -135,8 +169,6 @@ export default function ScreenshotImportPanel({
     if (visionReady && !reading) void readFiles([...event.dataTransfer.files]);
   };
 
-  const counts = usable.reduce<Record<string, number>>((all, shot) => ({ ...all, [shot.kind]: (all[shot.kind] ?? 0) + 1 }), {});
-
   return (
     <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-slate-800 bg-[var(--color-card)] p-4 sm:p-5" style={{ "--league-color": accent } as AccentStyle}>
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-[var(--league-color)]" />
@@ -144,7 +176,7 @@ export default function ScreenshotImportPanel({
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--league-color)_18%,transparent)] text-[var(--league-color)]"><ScanText size={22} /></span>
         <div className="min-w-0">
           <h2 className="text-lg font-black uppercase tracking-[0.02em] text-white">Screenshots einlesen · {leagueLabel}</h2>
-          <p className="mt-1 text-sm text-slate-400">Ergebnisbildschirme aus dem Spiel hochladen. Die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und legt die Entwürfe an – du prüfst sie im Editor und veröffentlichst wie gewohnt.</p>
+          <p className="mt-1 text-sm text-slate-400">Ergebnisbildschirme aus dem Spiel hochladen – die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und trägt alles direkt unten ein. Danach prüfen, anpassen und wie gewohnt veröffentlichen.</p>
         </div>
       </div>
 
@@ -162,7 +194,7 @@ export default function ScreenshotImportPanel({
             {reading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
             {reading ? "Liest Bilder …" : "Bilder auswählen"}
           </button>
-          <p className="mt-2 text-xs text-slate-500">oder hierher ziehen · Qualifying und Rennen gerne zusammen · mehrere Bilder pro Session (z. B. Liste geteilt) werden zusammengeführt</p>
+          <p className="mt-2 text-xs text-slate-500">oder hierher ziehen · Qualifying und Rennen gerne zusammen · eine geteilte Liste (2 Bilder) wird zusammengeführt</p>
         </div>
       )}
 
@@ -177,7 +209,7 @@ export default function ScreenshotImportPanel({
                   <select
                     aria-label={`Art von ${shot.name}`}
                     value={shot.kind}
-                    onChange={(event) => patch(shot.id, { kind: event.target.value as ScreenshotKind })}
+                    onChange={(event) => { patch(shot.id, { kind: event.target.value as ScreenshotKind }); setChangedKinds(true); }}
                     className={`h-8 max-w-full rounded-md border px-2 text-xs font-black uppercase tracking-[0.06em] ${kindStyles[shot.kind]}`}
                   >
                     <option value="qualifying">Qualifying</option>
@@ -199,45 +231,48 @@ export default function ScreenshotImportPanel({
         </ul>
       ) : null}
 
-      {usable.length ? (
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-slate-800 bg-black/20 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-300">
-            <Sparkles size={15} className="mr-1.5 inline text-[var(--league-color)]" />
-            {(["qualifying", "sprint", "race"] as const).filter((kind) => counts[kind]).map((kind) => `${kindLabels[kind]} (${counts[kind]} ${counts[kind] === 1 ? "Bild" : "Bilder"})`).join(" · ")}
-          </p>
-          <button type="button" disabled={reading || creating} onClick={() => void createDrafts()} className="wizard-primary-button min-h-11">
-            {creating ? <Loader2 size={17} className="animate-spin" /> : <Upload size={17} />}
-            {creating ? "Erstellt Entwürfe …" : "Entwürfe erstellen"}
-          </button>
-        </div>
+      {creating ? (
+        <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-300"><Loader2 size={16} className="animate-spin" />Trägt die Ergebnisse unten ein …</p>
       ) : null}
 
-      {result ? (
+      {changedKinds && usable.length && !reading && !creating ? (
+        <button type="button" onClick={() => void fillEditor(usable)} className="wizard-secondary-button mt-4 min-h-11">
+          <RefreshCw size={16} />Mit geänderter Auswahl neu eintragen
+        </button>
+      ) : null}
+
+      {result && !creating ? (
         <div className="mt-4 space-y-2">
-          <p role="status" className={`text-sm font-bold ${result.status === "success" ? "text-emerald-300" : "text-rose-300"}`}>{result.message}</p>
-          {result.sessions.map((summary) => (
-            <article key={summary.session} className="rounded-xl border border-slate-800 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-white">
-                  {summary.status === "saved" ? <CheckCircle2 size={17} className="shrink-0 text-emerald-400" /> : <TriangleAlert size={17} className="shrink-0 text-amber-400" />}
-                  <span className="min-w-0">{summary.message}</span>
-                </p>
-                {summary.status === "saved" ? (
-                  <a href={editorHref(summary.session)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--league-color)] px-3 text-sm font-bold text-white hover:bg-[color-mix(in_srgb,var(--league-color)_15%,transparent)]">
-                    Prüfen & bearbeiten <ChevronRight size={16} />
-                  </a>
-                ) : null}
-              </div>
-              {summary.status === "saved" ? (
-                <p className="mt-1.5 text-xs text-slate-400">{summary.matched} von {summary.rows} Fahrern automatisch zugeordnet{summary.uncertain ? ` · ${summary.uncertain} unsicher gelesen` : ""}</p>
-              ) : null}
-              {summary.unmatched.length ? (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-200"><UserX size={14} />Im Editor Fahrer wählen:</span>
-                  {summary.unmatched.map((name) => <span key={name} className="rounded-md bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">{name}</span>)}
-                </div>
-              ) : null}
-            </article>
+          {result.status === "error" && !result.sessions.length ? <p role="status" className="text-sm font-bold text-rose-300">{result.message}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            {result.sessions.map((summary) => (
+              <button
+                key={summary.session}
+                type="button"
+                disabled={summary.status !== "saved"}
+                onClick={() => router.replace(editorHref(summary.session), { scroll: false })}
+                title={summary.message}
+                className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-left text-sm font-bold ${summary.status === "saved" ? (summary.session === session ? "border-[var(--league-color)] bg-[color-mix(in_srgb,var(--league-color)_15%,transparent)] text-white" : "border-slate-700 text-slate-200 hover:border-slate-500") : "border-amber-500/40 text-amber-100"}`}
+              >
+                {summary.status === "saved" ? <CheckCircle2 size={16} className="shrink-0 text-emerald-400" /> : <TriangleAlert size={16} className="shrink-0 text-amber-400" />}
+                <span>
+                  {resultSessionLabels[summary.session]}{" "}
+                  {summary.status === "saved" ? <span className="font-semibold text-slate-400">· {summary.matched}/{summary.rows} zugeordnet</span> : <span className="font-semibold">· {summary.message.replace(/^[^:]+:\s*/, "")}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+          {result.sessions.some((summary) => summary.status === "saved") ? (
+            <p className="text-xs text-slate-400">
+              Eingetragen – unten prüfen, anpassen und veröffentlichen. Über die Knöpfe oben wechselst du zwischen Qualifying und Rennen.{" "}
+              <button type="button" onClick={() => { setResult(null); try { window.sessionStorage.removeItem(summaryKey); } catch { /* ignore */ } }} className="font-semibold text-slate-300 underline">Ausblenden</button>
+            </p>
+          ) : null}
+          {result.sessions.filter((summary) => summary.unmatched.length).map((summary) => (
+            <div key={`unmatched-${summary.session}`} className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-200"><UserX size={14} />{resultSessionLabels[summary.session]} – Fahrer im Editor wählen:</span>
+              {summary.unmatched.map((name) => <span key={name} className="rounded-md bg-amber-500/10 px-2 py-0.5 text-xs text-amber-100">{name}</span>)}
+            </div>
           ))}
         </div>
       ) : null}

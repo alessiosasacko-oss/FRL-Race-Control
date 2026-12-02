@@ -281,25 +281,24 @@ export default async function ResultsAdminPage({
           </section>
         ) : null}
 
-        {selected && activeLeagueId ? (
-          <ScreenshotImportPanel
-            key={`${selected.race.id}:${activeLeagueId}`}
-            raceId={selected.race.id}
-            leagueId={activeLeagueId}
-            seasonId={selected.race.season.id}
-            leagueLabel={leagueShortLabel(selected.race.season.league.code)}
-            accent={leagueAccentColor(selected.race.season.league, Math.max(0, data.weekendLeagueResults.findIndex(({ league }) => league.id === activeLeagueId)))}
-            hasSprint={selected.race.sprint}
-            visionReady={visionConfigured()}
-          />
-        ) : null}
-
         {selected ? (
           <section className="min-w-0">
             <ResultsEditor
               key={`${selected.race.id}:${selected.race.season.league.id}:${session}:${importStamp}`}
               data={data}
               session={session}
+              importPanel={activeLeagueId ? (
+                <ScreenshotImportPanel
+                  raceId={selected.race.id}
+                  leagueId={activeLeagueId}
+                  seasonId={selected.race.season.id}
+                  leagueLabel={leagueShortLabel(selected.race.season.league.code)}
+                  accent={leagueAccentColor(selected.race.season.league, Math.max(0, data.weekendLeagueResults.findIndex(({ league }) => league.id === activeLeagueId)))}
+                  hasSprint={selected.race.sprint}
+                  visionReady={visionConfigured()}
+                  session={session}
+                />
+              ) : null}
             />
             {session === ResultSession.Race ? (
               <details className="mt-5 rounded-[var(--radius-card)] border border-slate-800 bg-[var(--color-card)]">
