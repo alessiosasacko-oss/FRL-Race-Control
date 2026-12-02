@@ -5,9 +5,9 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 
 const allRoles = Object.values(Role);
 
-test("only Race-Control Staff can switch maintenance on or off", () => {
-  const allowed = allRoles.filter((role) => hasPermission([role], Permission.ManageMaintenance));
-  assert.deepEqual(allowed, [Role.SuperAdmin]);
+test("only Inhaber, Co-Inhaber and Race-Control Staff can switch maintenance on or off", () => {
+  const allowed = allRoles.filter((role) => hasPermission([role], Permission.ManageMaintenance)).sort();
+  assert.deepEqual(allowed, [Role.Admin, Role.CoOwner, Role.SuperAdmin].sort());
 });
 
 test("during maintenance only Inhaber, Co-Inhaber and Race-Control Staff still see the app", () => {

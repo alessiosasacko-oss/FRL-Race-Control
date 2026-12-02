@@ -17,7 +17,7 @@ export enum Permission {
   ManageFinance = "MANAGE_FINANCE",
   /** Sponsoren anlegen, bearbeiten, entfernen: nur Inhaber, Co-Inhaber (und Race-Control Staff). */
   ManageSponsors = "MANAGE_SPONSORS",
-  /** Wartungsmodus ein-/ausschalten: nur Race-Control Staff (hat alle Rechte). */
+  /** Wartungsmodus ein-/ausschalten und gestalten: Inhaber, Co-Inhaber und Race-Control Staff. */
   ManageMaintenance = "MANAGE_MAINTENANCE",
 }
 
@@ -38,6 +38,7 @@ const ownerPermissions: readonly Permission[] = [
   Permission.ViewFinance,
   Permission.ManageFinance,
   Permission.ManageSponsors,
+  Permission.ManageMaintenance,
 ];
 
 const teamPrincipalPermissions: readonly Permission[] = [
