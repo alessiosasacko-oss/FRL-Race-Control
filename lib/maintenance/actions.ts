@@ -8,7 +8,7 @@ import { saveMaintenanceContent, setMaintenanceEnabled } from "./maintenance";
 
 export type MaintenanceActionState = { status: "idle" | "success" | "error"; message: string };
 
-/** Race-Control Staff only: switch the maintenance page on or off for everyone else. */
+/** Inhaber, Co-Inhaber and Race-Control Staff: switch the maintenance page on or off for everyone else. */
 export async function toggleMaintenanceAction(_previous: MaintenanceActionState, formData: FormData): Promise<MaintenanceActionState> {
   const actor = await requirePermission(Permission.ManageMaintenance);
   const enabled = formData.get("enabled") === "true";
@@ -21,7 +21,7 @@ export async function toggleMaintenanceAction(_previous: MaintenanceActionState,
   }
 }
 
-/** Race-Control Staff only: title, text and background of the update page. */
+/** Inhaber, Co-Inhaber and Race-Control Staff: title, text and background of the update page. */
 export async function saveMaintenanceContentAction(_previous: MaintenanceActionState, formData: FormData): Promise<MaintenanceActionState> {
   const actor = await requirePermission(Permission.ManageMaintenance);
   const rawBackground = formData.get("backgroundUrl");

@@ -7,7 +7,7 @@ import { toggleMaintenanceAction, type MaintenanceActionState } from "@/lib/main
 
 const initialState: MaintenanceActionState = { status: "idle", message: "" };
 
-/** Top-bar switch for Race-Control Staff: maintenance page on/off for everyone else. */
+/** Top-bar switch for Inhaber, Co-Inhaber and Race-Control Staff: maintenance page on/off for everyone else. */
 export default function MaintenanceToggle({ enabled }: { enabled: boolean }) {
   const [state, action, pending] = useActionState(toggleMaintenanceAction, initialState);
   const [open, setOpen] = useState(false);

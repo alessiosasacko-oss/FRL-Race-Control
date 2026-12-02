@@ -13,7 +13,7 @@ const safeMessages: Record<string, string> = {
   INVALID_BACKGROUND_DIMENSIONS: "Das Bild muss zwischen 320 × 320 und 10.000 × 10.000 Pixel groß sein.",
 };
 
-/** Upload of the maintenance page background (Race-Control Staff only). */
+/** Upload of the maintenance page background (Inhaber, Co-Inhaber, Race-Control Staff). */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
