@@ -17,6 +17,7 @@ const routeLabels = [
   { path: "/admin/tracks", title: "Strecken", context: "Layouts & Rennstreckendaten" },
   { path: "/admin/transfers", title: "Transfermarkt", context: "Kauf, Verkauf & Marktwerte" },
   { path: "/admin/sponsoren", title: "Sponsoren", context: "Verträge & Prämien" },
+  { path: "/admin/wartung", title: "Wartungsmodus", context: "Update-Seite für Spieler" },
   { path: "/admin/finance", title: "Finanzsystem", context: "Teamkonten & Buchungsjournal" },
   { path: "/finance", title: "Teamfinanzen", context: "Kontostand & Buchungsjournal" },
   { path: "/admin/users", title: "Benutzer & Rollen", context: "Zugriffe & sportliche Zuordnung" },

@@ -1,0 +1,33 @@
+// Shared (client + server): defaults and validation for the maintenance page content.
+
+export type MaintenanceSettings = {
+  enabled: boolean;
+  title: string;
+  message: string;
+  backgroundUrl: string | null;
+  startedAt: string | null;
+};
+
+export const MAINTENANCE_DEFAULTS = {
+  title: "Race Control wird aktualisiert",
+  message: "Wir bauen gerade etwas Neues für euch. Gleich ist alles wieder da – die Seite lädt dann von selbst neu.",
+} as const;
+
+export const MAINTENANCE_LIMITS = { title: 120, message: 1000 } as const;
+
+/** Only https images may be used as background (no javascript:, data: or http URLs). */
+export function safeBackgroundUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" && url.toString().length <= 2000 ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function cleanMaintenanceText(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/\r\n/g, "\n").trim().slice(0, max);
+  return text === "" ? null : text;
+}

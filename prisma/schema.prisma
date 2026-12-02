@@ -2338,3 +2338,17 @@ model SponsorContract {
   @@index([seasonId, organizationId, active])
   @@index([organizationId])
 }
+
+/// Wartungsmodus (eine Zeile, id = 1): Ist er an, sehen nur Inhaber, Co-Inhaber und
+/// Race-Control Staff die App – alle anderen sehen eine "Wir updaten gerade"-Seite.
+model MaintenanceMode {
+  id              Int       @id @default(1)
+  enabled         Boolean   @default(false)
+  /// Überschrift, Text und Hintergrundbild der Update-Seite (einstellbar, bleiben beim Ausschalten erhalten).
+  title           String?   @db.VarChar(120)
+  message         String?   @db.VarChar(1000)
+  backgroundUrl   String?   @db.Text
+  startedAt       DateTime?
+  updatedByUserId Int?
+  updatedAt       DateTime  @updatedAt
+}

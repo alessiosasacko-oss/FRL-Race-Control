@@ -26,12 +26,12 @@ function client() {
   return cachedClient;
 }
 
-export async function uploadBackgroundImage(file: File, themeId: number | null) {
+export async function uploadBackgroundImage(file: File, themeId: number | null, folder = "backgrounds") {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const image = validateBackgroundImage(file.name, file.type, file.size, bytes);
   const config = storageConfig();
   const namespace = themeId && Number.isInteger(themeId) && themeId > 0 ? String(themeId) : "draft";
-  const storagePath = `backgrounds/${namespace}/${crypto.randomUUID()}.${image.extension === "jpeg" ? "jpg" : image.extension}`;
+  const storagePath = `${folder}/${namespace}/${crypto.randomUUID()}.${image.extension === "jpeg" ? "jpg" : image.extension}`;
   const { error } = await client().storage.from(config.bucket).upload(storagePath, bytes, {
     cacheControl: "31536000",
     contentType: image.mimeType,
