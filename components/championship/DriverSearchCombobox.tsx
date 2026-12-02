@@ -13,10 +13,14 @@ type Props = {
   compact?: boolean;
   /** Currently chosen driver: its label is selected on focus so typing replaces it. */
   selectedId?: number | null;
+  /** Also select the text on focus (e.g. a gamertag read from a screenshot). */
+  selectOnFocus?: boolean;
+  /** Short line above the options, e.g. "Ähnliche Fahrer zu …". */
+  hint?: string;
 };
 
 /** The list lives outside the desktop scroll shell and the clipped mobile cards. */
-export default function DriverSearchCombobox({ value, options, onQueryChange, onSelect, compact = false, selectedId = null }: Props) {
+export default function DriverSearchCombobox({ value, options, onQueryChange, onSelect, compact = false, selectedId = null, selectOnFocus = false, hint }: Props) {
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -131,7 +135,7 @@ export default function DriverSearchCombobox({ value, options, onQueryChange, on
             setActiveId(selectedId);
             // A chosen driver's label is selected, so typing e.g. "Al" replaces it instead of
             // appending to "Name · #12" (which would match nobody). Deferred for Safari/iOS.
-            if (selectedId !== null) {
+            if (selectedId !== null || selectOnFocus) {
               const field = event.currentTarget;
               window.setTimeout(() => { if (document.activeElement === field) field.select(); }, 0);
             }
@@ -166,6 +170,7 @@ export default function DriverSearchCombobox({ value, options, onQueryChange, on
         <div ref={list} id={listId} role="listbox" aria-label="Verfügbare Fahrer"
           className="fixed z-[100] overflow-y-auto overscroll-contain rounded-xl border border-slate-700 bg-slate-950 p-1 text-sm text-white shadow-2xl"
           style={{ visibility: "hidden" }}>
+          {hint && options.length ? <p className="px-3 pb-1 pt-2 text-xs font-semibold text-amber-200">{hint}</p> : null}
           {options.map((option) => (
             <button key={option.id} id={`${listId}-${option.id}`} type="button" role="option" tabIndex={-1}
               aria-selected={option.id === activeId}

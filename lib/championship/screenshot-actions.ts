@@ -7,7 +7,10 @@ import { getResultAdminData } from "./queries";
 import { saveResultsAction } from "./result-actions";
 import { initialSportsActionState } from "./types";
 import {
+  appendScreenshotRows,
   buildScreenshotDraft,
+  continuesList,
+  screenshotGamertag,
   mergeScreenshotRows,
   parseScreenshotReading,
   screenshotSession,
@@ -97,8 +100,15 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
           ? (existing?.draftPayload?.qualifyingFormat ?? existing?.qualifyingFormat ?? null) as QualifyingFormat | null
           : QualifyingFormat.Short,
     });
+    // A further picture of the same list (P15 onwards) is added to the draft instead of replacing it.
+    const previousRows = existing?.publicationStatus === ResultPublicationStatus.Draft ? existing.draftPayload?.results ?? [] : [];
+    const appended = previousRows.length > 0 && continuesList(draft.screenPositions);
+    const rows = appended
+      ? appendScreenshotRows(previousRows.map((row) => ({ ...row, notes: row.notes ?? null })) as typeof draft.rows, draft.rows, draft.screenPositions)
+      : draft.rows;
+    const unmatched = rows.flatMap((row) => (row.driverId ? [] : [screenshotGamertag(row.notes) ?? "unbekannt"]));
     if (session === ResultSession.Qualifying) {
-      grid = new Map(draft.rows.flatMap((row) => (row.driverId ? [[row.driverId, row.position] as [number, number]] : [])));
+      grid = new Map(rows.flatMap((row) => (row.driverId ? [[row.driverId, row.position] as [number, number]] : [])));
     }
 
     const formData = new FormData();
@@ -114,16 +124,18 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
       allowArchived: false,
       confirmLockedEdit: false,
       lockAfterSave: false,
-      results: draft.rows,
+      results: rows,
     }));
     const saved = await saveResultsAction(initialSportsActionState, formData);
     sessions.push({
       ...base,
       status: saved.status === "success" ? "saved" : "error",
-      message: saved.status === "success" ? `${label}: Entwurf mit ${draft.rows.length} Fahrern erstellt.` : `${label}: ${saved.message}`,
-      rows: draft.rows.length,
-      matched: draft.matched,
-      unmatched: draft.unmatched,
+      message: saved.status === "success"
+        ? appended ? `${label}: ${draft.rows.length} Fahrer angehängt – jetzt ${rows.length} in der Liste.` : `${label}: ${rows.length} Fahrer eingetragen.`
+        : `${label}: ${saved.message}`,
+      rows: rows.length,
+      matched: rows.length - unmatched.length,
+      unmatched,
       uncertain: draft.uncertain,
     });
   }

@@ -77,7 +77,7 @@ import {
 } from "@/lib/championship/types";
 import ActionMessage from "./ActionMessage";
 import ResultsContextHeader from "./ResultsContextHeader";
-import { screenshotGamertag } from "@/lib/championship/screenshot-format";
+import { driverSimilarity, screenshotGamertag } from "@/lib/championship/screenshot-format";
 import DriverSearchCombobox from "./DriverSearchCombobox";
 
 type ResultsEditorProps = {
@@ -1344,11 +1344,20 @@ function DriverPicker({
   // While the field still shows the chosen driver's label, offer every available driver
   // (the label itself, "Name · #12", would otherwise filter the list down to nothing).
   const showAll = current !== undefined && row.driverQuery === `${current.name} · #${current.number}`;
-  const suggestions = data.drivers.filter((driver) => !selectedIds.has(driver.id) && (showAll || matchesDriverSearch(driver, row.driverQuery)));
+  const available = data.drivers.filter((driver) => !selectedIds.has(driver.id));
+  const matching = available.filter((driver) => showAll || matchesDriverSearch(driver, row.driverQuery));
+  // A gamertag from a screenshot (or any name that matches nobody): offer every driver, most similar first.
+  const gamertag = !current ? screenshotGamertag(row.notes) : null;
+  const similar = !current && row.driverQuery.trim() && (matching.length === 0 || (gamertag !== null && row.driverQuery === gamertag));
+  const suggestions = similar
+    ? [...available].sort((a, b) => driverSimilarity(row.driverQuery, a) - driverSimilarity(row.driverQuery, b) || a.name.localeCompare(b.name, "de"))
+    : matching;
   return (
     <DriverSearchCombobox
       value={row.driverQuery}
       selectedId={current?.id ?? null}
+      selectOnFocus={gamertag !== null && row.driverQuery === gamertag}
+      hint={similar ? `Ähnliche Fahrer zu „${row.driverQuery.trim()}“ – antippen zum Übernehmen` : undefined}
       compact={compact}
       onQueryChange={(driverQuery) => onUpdate({ driverQuery, driverId: "", representedTeamId: "" })}
       onSelect={onSelectDriver}
