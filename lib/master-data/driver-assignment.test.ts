@@ -120,7 +120,7 @@ test("21. the 390px form remains contained and touch safe", () => {
 test("22. a Driver can remain a global identity without a current season assignment", () => {
   assert.match(schema, /seasonId: optionalId/);
   assert.match(schema, /leagueId: optionalId/);
-  assert.match(form, /Aktuelle Saison-, Liga- und Teamzuordnung verwalten/);
+  assert.match(form, /Saison, Liga und Team zuordnen/);
   assert.match(actions, /const assignment = input\.seasonId !== null && input\.leagueId !== null/);
   assert.match(actions, /where: \{ driverId: driver\.id, active: true \}/);
 });

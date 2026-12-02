@@ -35,9 +35,12 @@ export default function DriverForm({
   const availableUsers = options.users.filter(
     (user) => user.driverId === null || user.driverId === driver?.id,
   );
-  const [hasAssignment, setHasAssignment] = useState(Boolean(assignment));
   const assignmentOptionsAvailable =
     options.seasons.length > 0 && options.leagues.length > 0;
+  // A new driver normally races somewhere: season, league and team are open right away.
+  const [hasAssignment, setHasAssignment] = useState(
+    Boolean(assignment) || (!driver && assignmentOptionsAvailable),
+  );
 
   return (
     <form action={formAction} className="min-w-0 space-y-4 overflow-x-hidden">
@@ -68,11 +71,23 @@ export default function DriverForm({
           Land
           <CountrySelect defaultValue={driver?.countryCode ?? "DE"} />
         </label>
-        <label className="master-label">
+        <label className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 text-sm font-semibold sm:col-span-2 ${hasAssignment ? "border-blue-500/40 bg-blue-500/10 text-blue-100" : "border-slate-700 text-slate-300"}`}>
+          <input
+            type="checkbox"
+            name="hasAssignment"
+            checked={hasAssignment}
+            onChange={(event) => setHasAssignment(event.target.checked)}
+            disabled={!assignmentOptionsAvailable}
+            className="h-5 w-5 accent-blue-600"
+          />
+          Saison, Liga und Team zuordnen
+          {!hasAssignment && assignmentOptionsAvailable ? <span className="ml-auto text-xs font-normal text-slate-400">anhaken zum Auswählen</span> : null}
+        </label>
+        <label className={`master-label ${hasAssignment ? "" : "opacity-50"}`}>
           Saison
           <select
             name="seasonId"
-            defaultValue={assignment?.season.id ?? ""}
+            defaultValue={assignment?.season.id ?? (driver ? "" : options.seasons[0]?.id ?? "")}
             disabled={!hasAssignment}
             className="form-control mt-2"
           >
@@ -84,7 +99,7 @@ export default function DriverForm({
             ))}
           </select>
         </label>
-        <label className="master-label">
+        <label className={`master-label ${hasAssignment ? "" : "opacity-50"}`}>
           Liga
           <select
             name="leagueId"
@@ -99,7 +114,7 @@ export default function DriverForm({
             ))}
           </select>
         </label>
-        <label className="master-label">
+        <label className={`master-label ${hasAssignment ? "" : "opacity-50"}`}>
           Team
           <select
             name="organizationId"
@@ -115,7 +130,7 @@ export default function DriverForm({
             ))}
           </select>
         </label>
-        <label className="master-label">
+        <label className={`master-label ${hasAssignment ? "" : "opacity-50"}`}>
           Fahrerstatus
           <select
             name="lineupStatus"
@@ -144,17 +159,6 @@ export default function DriverForm({
           </select>
         </label>
       </div>
-      <label className="flex min-h-11 items-center gap-3 text-sm text-slate-300">
-        <input
-          type="checkbox"
-          name="hasAssignment"
-          checked={hasAssignment}
-          onChange={(event) => setHasAssignment(event.target.checked)}
-          disabled={!assignmentOptionsAvailable}
-          className="h-4 w-4 accent-blue-600"
-        />
-        Aktuelle Saison-, Liga- und Teamzuordnung verwalten
-      </label>
       {!assignmentOptionsAvailable ? (
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">
           Es sind gerade keine aktiven Saisons oder FRL-Ligen verfügbar. Das globale Fahrerprofil kann trotzdem gespeichert werden.
