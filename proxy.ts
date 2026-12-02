@@ -32,6 +32,8 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/mobile/v1/") ||
     pathname.startsWith("/api/internal/") ||
+    // Vercel Cron: the routes check `Authorization: Bearer <CRON_SECRET>` themselves.
+    pathname.startsWith("/api/cron/") ||
     pathname === "/api/notifications/email"
   ) {
     return NextResponse.next();

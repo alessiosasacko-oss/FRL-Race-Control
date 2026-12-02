@@ -11,7 +11,7 @@ import {
 } from "@/generated/prisma/client";
 import { publishDueAnnouncements } from "@/lib/announcements/service";
 import { processDiscordOutbox } from "@/lib/discord/outbox";
-import { synchronizeDiscordRoles } from "@/lib/discord/roles";
+import { deliverPendingPushNotifications } from "@/lib/push/delivery";
 import { processEmailOutbox } from "@/lib/email/outbox";
 import { getPrismaClient } from "@/lib/db/prisma";
 import {
@@ -35,12 +35,11 @@ const jobDefinitions: readonly JobDefinition[] = [
   { type: AutomationJobType.UpcomingRaceReminders, name: "Rennwochenend-Erinnerungen", intervalMinutes: 60 },
   { type: AutomationJobType.ChampionshipVerification, name: "Meisterschaftsprüfung", intervalMinutes: 360 },
   { type: AutomationJobType.NotificationCleanup, name: "Benachrichtigungs-Bereinigung", intervalMinutes: 1440 },
-  { type: AutomationJobType.EmailQueue, name: "E-Mail-Outbox", intervalMinutes: 5 },
+  { type: AutomationJobType.EmailQueue, name: "E-Mail- & Push-Outbox", intervalMinutes: 5 },
   { type: AutomationJobType.DiscordQueue, name: "Discord-Outbox", intervalMinutes: 2 },
   { type: AutomationJobType.MysteryRacePublication, name: "Mystery-Race-Veröffentlichung", intervalMinutes: 30 },
   { type: AutomationJobType.StatisticsRefresh, name: "Statistik-Aktualisierung", intervalMinutes: 60 },
   { type: AutomationJobType.AnnouncementPublication, name: "Geplante Mitteilungen", intervalMinutes: 2 },
-  { type: AutomationJobType.DiscordRoleSync, name: "Discord-Rollensynchronisierung", intervalMinutes: 30 },
   { type: AutomationJobType.FinanceReconciliation, name: "Tägliche Finance-Wiederherstellung", intervalMinutes: 1440 },
 ] as const;
 
@@ -48,6 +47,11 @@ export async function ensureAutomationJobs(): Promise<void> {
   const prisma = getPrismaClient();
   await prisma.automationJob.updateMany({
     where: { type: PrismaJobType.ATTENDANCE_REMINDERS },
+    data: { enabled: false },
+  });
+  // Old app → Discord role push. Retired: Discord is the source of truth now (member sync Discord → app).
+  await prisma.automationJob.updateMany({
+    where: { type: PrismaJobType.DISCORD_ROLE_SYNC },
     data: { enabled: false },
   });
   for (const definition of jobDefinitions) {
@@ -248,7 +252,7 @@ async function executeJob(
     case AutomationJobType.NotificationCleanup:
       return cleanupNotifications();
     case AutomationJobType.EmailQueue:
-      return processEmailOutbox();
+      return { email: await processEmailOutbox(), push: await deliverPendingPushNotifications() };
     case AutomationJobType.DiscordQueue:
       return {
         graphics: await processPendingResultGraphics(),
@@ -262,9 +266,34 @@ async function executeJob(
     case AutomationJobType.AnnouncementPublication:
       return publishDueAnnouncements();
     case AutomationJobType.DiscordRoleSync:
-      return synchronizeDiscordRoles();
+      // Retired: would push app roles to Discord and fight the Discord → app member sync.
+      return { retired: true };
     case AutomationJobType.FinanceReconciliation:
       return recoverPublishedRaceFinances();
+  }
+}
+
+const OPPORTUNISTIC_INTERVAL_MS = 60_000;
+let lastOpportunisticRun = 0;
+
+/**
+ * Runs due jobs in the background while people use the app (Vercel Hobby crons only run once a day).
+ * Cheap when nothing is due: one count query, at most once a minute per server instance.
+ */
+export async function maybeRunAutomationJobs(): Promise<void> {
+  const now = Date.now();
+  if (now - lastOpportunisticRun < OPPORTUNISTIC_INTERVAL_MS) return;
+  lastOpportunisticRun = now;
+  try {
+    const prisma = getPrismaClient();
+    const [jobs, due] = await Promise.all([
+      prisma.automationJob.count({ where: { enabled: true } }),
+      prisma.automationJob.count({ where: { enabled: true, nextRunAt: { lte: new Date(now) }, status: { not: PrismaJobStatus.RUNNING } } }),
+    ]);
+    if (jobs > 0 && due === 0) return;
+    await runDueAutomationJobs(3);
+  } catch (error: unknown) {
+    logger.warn("Background automation run skipped", { reason: error instanceof Error ? error.message : "unknown" });
   }
 }
 
