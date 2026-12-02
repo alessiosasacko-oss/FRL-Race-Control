@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, ClipboardPen } from "lucide-react";
+import { Bell } from "lucide-react";
 import GlobalSearch from "@/components/search/GlobalSearch";
 import { roleLabels } from "@/domain";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
@@ -22,7 +22,6 @@ export default function Topbar({
   teamChannels = [],
   maintenanceEnabled = false,
 }: TopbarProps) {
-  const canEnterResults = hasPermission(user.roles, Permission.ManageResults);
   const canRefreshDiscord = hasPermission(user.roles, Permission.ManageAdministration);
   const canToggleMaintenance = hasPermission(user.roles, Permission.ManageMaintenance);
 
@@ -39,15 +38,6 @@ export default function Topbar({
         <RouteContext teamChannels={teamChannels} />
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-        {canEnterResults ? (
-          <Link
-            href="/admin/results"
-            className="wizard-primary-button hidden !min-h-10 !px-4 md:inline-flex"
-          >
-            <ClipboardPen size={16} />
-            Ergebnis eintragen
-          </Link>
-        ) : null}
         <GlobalSearch />
         {canToggleMaintenance ? <MaintenanceToggle enabled={maintenanceEnabled} /> : null}
         {canRefreshDiscord ? <DiscordRefreshButton /> : null}
