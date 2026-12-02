@@ -39,13 +39,13 @@ export default function Topbar({
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         <GlobalSearch />
-        {/* On phones these two live in the "Mehr" menu so the page title keeps its space. */}
-        {canToggleMaintenance || canRefreshDiscord ? (
-          <div className="hidden items-center gap-2.5 sm:flex">
-            {canToggleMaintenance ? <MaintenanceToggle enabled={maintenanceEnabled} /> : null}
-            {canRefreshDiscord ? <DiscordRefreshButton /> : null}
+        {/* On phones the maintenance switch lives under Admin → Wartungsmodus so the page title keeps its space. */}
+        {canToggleMaintenance ? (
+          <div className="hidden sm:flex">
+            <MaintenanceToggle enabled={maintenanceEnabled} />
           </div>
         ) : null}
+        {canRefreshDiscord ? <DiscordRefreshButton /> : null}
         <Link
           href="/notifications"
           aria-label="Benachrichtigungen öffnen"

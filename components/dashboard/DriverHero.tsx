@@ -13,14 +13,24 @@ export default function DriverHero({ data }: { data: DashboardData }) {
 
   return (
     <section
-      className="relative isolate min-h-[22rem] overflow-hidden rounded-[var(--radius-card)] border border-slate-800 bg-[var(--color-card)] p-5 shadow-[var(--shadow-card)] sm:p-8 lg:min-h-[25rem] lg:p-10"
+      className="relative isolate overflow-hidden rounded-[var(--radius-card)] border border-slate-800 bg-[var(--color-card)] p-5 shadow-[var(--shadow-card)] sm:p-8 lg:p-10"
       style={{ backgroundImage: `radial-gradient(circle at 86% 20%, ${teamColor}55, transparent 32%), linear-gradient(120deg, #0d0d11 0%, #15151b 58%, ${teamColor}2e 100%)` }}
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[repeating-linear-gradient(115deg,transparent_0_26px,rgba(255,255,255,0.022)_26px_28px)]" />
       <div aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: teamColor }} />
-      <div className="relative z-10 max-w-full pb-52 sm:pb-56 lg:max-w-[58%] lg:pb-0">
+      <div className="relative z-10 max-w-full">
         <p className="eyebrow">Persönliche Rennzentrale</p>
-        <h1 className="mt-3 text-3xl font-black uppercase leading-[0.95] tracking-[-0.01em] text-white sm:text-4xl lg:text-5xl">Willkommen, {firstName}</h1>
+        <div className="mt-3 flex items-center gap-3 sm:gap-4">
+          {/* Small profile picture right next to the greeting. */}
+          <DriverAvatar
+            imageUrl={driver?.imageUrl ?? data.identity.avatarUrl}
+            name={driver?.name ?? data.identity.displayName}
+            size="lg"
+            priority
+            className="ring-2 ring-white/15 sm:size-20"
+          />
+          <h1 className="min-w-0 break-words text-[clamp(1.5rem,7vw,1.875rem)] font-black uppercase leading-[0.95] tracking-[-0.01em] text-white sm:text-4xl lg:text-5xl">Willkommen, {firstName}</h1>
+        </div>
         {driver ? (
           <>
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-300">
@@ -42,16 +52,13 @@ export default function DriverHero({ data }: { data: DashboardData }) {
           <HeroMetric label="Rückstand" value={standing ? (standing.gapToLeader === 0 ? "Führend" : `${standing.gapToLeader} Pkt.`) : "–"} />
         </div>
         {standing ? <p className="mt-3 text-xs font-semibold text-slate-400">{standing.wins} {standing.wins === 1 ? "Sieg" : "Siege"} · {standing.podiums} {standing.podiums === 1 ? "Podium" : "Podien"}</p> : null}
-        {driver ? <Link href={`/drivers/${driver.id}`} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-600 bg-white/[0.04] px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"><UserRound size={16} /> Fahrerprofil öffnen</Link> : null}
-      </div>
-
-      <div className="absolute bottom-0 right-0 flex h-52 w-full items-end justify-end pr-4 sm:h-60 sm:pr-8 lg:right-8 lg:h-[88%] lg:w-[38%] lg:justify-center lg:pr-0">
-        <div className="absolute bottom-4 size-40 rounded-full blur-3xl sm:size-56" style={{ backgroundColor: `${teamColor}44` }} />
-        <DriverAvatar imageUrl={driver?.imageUrl ?? data.identity.avatarUrl} name={driver?.name ?? data.identity.displayName} size="profile" priority className="relative mb-4 drop-shadow-2xl" />
-      </div>
-      <div className="absolute bottom-5 right-4 z-20 flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/75 px-3 py-2 text-xs font-semibold text-slate-300 backdrop-blur sm:right-8">
-        {standing?.position === 1 ? <Medal size={15} className="text-amber-300" /> : <Gauge size={15} className="text-cyan-300" />}
-        {standing?.position === 1 ? "WM-FÜHRENDER" : standing ? `Aktuell P${standing.position}` : "Noch keine WM-Platzierung"}
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+        {driver ? <Link href={`/drivers/${driver.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-600 bg-white/[0.04] px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"><UserRound size={16} /> Fahrerprofil öffnen</Link> : null}
+          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/75 px-3 py-2 text-xs font-semibold text-slate-300 backdrop-blur">
+            {standing?.position === 1 ? <Medal size={15} className="text-amber-300" /> : <Gauge size={15} className="text-cyan-300" />}
+            {standing?.position === 1 ? "WM-FÜHRENDER" : standing ? `Aktuell P${standing.position}` : "Noch keine WM-Platzierung"}
+          </div>
+        </div>
       </div>
     </section>
   );

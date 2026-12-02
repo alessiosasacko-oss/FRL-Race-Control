@@ -17,7 +17,6 @@ import {
   leagueNavigationItems,
 } from "./navigation";
 import TeamChannelGroup, { type TeamChannelList } from "./TeamChannelGroup";
-import DiscordRefreshButton from "./DiscordRefreshButton";
 
 /** Short labels for the bottom bar so nothing gets cut off on small phones. */
 const mobileLabels: Record<string, string> = {
@@ -151,18 +150,14 @@ export default function MobileNavigation({
                   <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-slate-500">Alle Bereiche</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {/* Discord refresh moved here from the top bar on phones. */}
-                {canManageAdministration ? <DiscordRefreshButton /> : null}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Navigation schließen"
-                  className="flex size-11 items-center justify-center rounded-md border border-slate-700 text-slate-300"
-                >
-                  <X size={20} />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Navigation schließen"
+                className="flex size-11 items-center justify-center rounded-md border border-slate-700 text-slate-300"
+              >
+                <X size={20} />
+              </button>
             </header>
 
             <div className="flex-1 space-y-6 overflow-y-auto p-4">
