@@ -1,9 +1,10 @@
 import "server-only";
 
 import {
+  claudeToolInput,
+  geminiJson,
   geminiRequestBody,
-  parseGeminiResponse,
-  parseVisionResponse,
+  parseVisionInput,
   visionPrompt,
   visionRequestBody,
   type VisionMediaType,
@@ -68,35 +69,52 @@ async function checkStatus(response: Response, kind: Provider["kind"]) {
   throw new VisionError("FAILED", "Das Bild konnte nicht gelesen werden.");
 }
 
-/** Sends one screenshot to the configured AI and returns the rows it read. The key never leaves the server. */
+/**
+ * Sends one image with a prompt to the configured AI and returns the structured answer
+ * (still unchecked: the caller validates it). The key never leaves the server.
+ */
+export async function requestVisionJson(input: {
+  mediaType: VisionMediaType;
+  base64: string;
+  prompt: string;
+  /** JSON schema for Claude's forced tool */
+  toolSchema?: object;
+  /** Same structure in Gemini's schema format */
+  geminiSchema?: object;
+}): Promise<unknown> {
+  const active = provider();
+  if (!active) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).");
+  if (active.kind === "gemini") {
+    const response = await send(
+      `${GEMINI_URL}/${encodeURIComponent(active.model)}:generateContent`,
+      { "x-goog-api-key": active.apiKey },
+      geminiRequestBody({ mediaType: input.mediaType, base64: input.base64, prompt: input.prompt, responseSchema: input.geminiSchema }),
+    );
+    await checkStatus(response, "gemini");
+    return geminiJson(await response.json().catch(() => null));
+  }
+  const response = await send(
+    ANTHROPIC_URL,
+    { "x-api-key": active.apiKey, "anthropic-version": "2023-06-01" },
+    visionRequestBody({ model: active.model, mediaType: input.mediaType, base64: input.base64, prompt: input.prompt, toolSchema: input.toolSchema }),
+  );
+  await checkStatus(response, "claude");
+  return claudeToolInput(await response.json().catch(() => null));
+}
+
+/** Archive: one screenshot → rows for the editable archive table. */
 export async function readResultImage(input: {
   mediaType: VisionMediaType;
   base64: string;
   knownDrivers: readonly string[];
   context: string;
 }): Promise<VisionReading> {
-  const active = provider();
-  if (!active) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).");
-  const prompt = visionPrompt({ knownDrivers: input.knownDrivers, context: input.context });
-
-  let reading: VisionReading | null;
-  if (active.kind === "gemini") {
-    const response = await send(
-      `${GEMINI_URL}/${encodeURIComponent(active.model)}:generateContent`,
-      { "x-goog-api-key": active.apiKey },
-      geminiRequestBody({ mediaType: input.mediaType, base64: input.base64, prompt }),
-    );
-    await checkStatus(response, "gemini");
-    reading = parseGeminiResponse(await response.json().catch(() => null));
-  } else {
-    const response = await send(
-      ANTHROPIC_URL,
-      { "x-api-key": active.apiKey, "anthropic-version": "2023-06-01" },
-      visionRequestBody({ model: active.model, mediaType: input.mediaType, base64: input.base64, prompt }),
-    );
-    await checkStatus(response, "claude");
-    reading = parseVisionResponse(await response.json().catch(() => null));
-  }
+  const answer = await requestVisionJson({
+    mediaType: input.mediaType,
+    base64: input.base64,
+    prompt: visionPrompt({ knownDrivers: input.knownDrivers, context: input.context }),
+  });
+  const reading = parseVisionInput(answer);
   if (!reading) throw new VisionError("UNREADABLE", "Auf dem Bild wurden keine Ergebnisse erkannt.");
   return reading;
 }

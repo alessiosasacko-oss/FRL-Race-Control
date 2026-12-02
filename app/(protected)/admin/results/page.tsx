@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { Suspense } from "react";
 import AppLayout from "@/components/layout/AppLayout";
 import ResultsEditor from "@/components/championship/ResultsEditor";
+import ScreenshotImportPanel from "@/components/championship/ScreenshotImportPanel";
 import ResultFinancePanel from "@/components/finance/ResultFinancePanel";
 import PageHeader from "@/components/ui/PageHeader";
 import { CalendarSearch, CheckCircle2, Flag, Trophy } from "lucide-react";
@@ -27,6 +28,7 @@ import {
 import { resultSessionInputSchema } from "@/lib/championship/schemas";
 import { getMasterDataFilterOptions } from "@/lib/master-data/queries";
 import { getResultFinancePanelData } from "@/lib/finance/queries";
+import { visionConfigured } from "@/lib/archive/vision";
 
 type ResultsAdminPageProps = {
   searchParams: Promise<
@@ -59,6 +61,9 @@ export default async function ResultsAdminPage({
     : rawParams.session;
   const session =
     resultSessionInputSchema.catch(ResultSession.Race).parse(rawSession);
+  // Set after "Screenshot einlesen": opens the editor fresh with the new draft.
+  const rawImport = Array.isArray(rawParams.import) ? rawParams.import[0] : rawParams.import;
+  const importStamp = rawImport && /^\d{1,15}$/.test(rawImport) ? rawImport : "";
   const [dataResult, filterOptionsResult] = await Promise.allSettled([
     getResultAdminData(
       query.raceId,
@@ -276,10 +281,23 @@ export default async function ResultsAdminPage({
           </section>
         ) : null}
 
+        {selected && activeLeagueId ? (
+          <ScreenshotImportPanel
+            key={`${selected.race.id}:${activeLeagueId}`}
+            raceId={selected.race.id}
+            leagueId={activeLeagueId}
+            seasonId={selected.race.season.id}
+            leagueLabel={leagueShortLabel(selected.race.season.league.code)}
+            accent={leagueAccentColor(selected.race.season.league, Math.max(0, data.weekendLeagueResults.findIndex(({ league }) => league.id === activeLeagueId)))}
+            hasSprint={selected.race.sprint}
+            visionReady={visionConfigured()}
+          />
+        ) : null}
+
         {selected ? (
           <section className="min-w-0">
             <ResultsEditor
-              key={`${selected.race.id}:${selected.race.season.league.id}:${session}`}
+              key={`${selected.race.id}:${selected.race.season.league.id}:${session}:${importStamp}`}
               data={data}
               session={session}
             />

@@ -1,0 +1,132 @@
+"use server";
+
+import { QualifyingFormat, ResultGapMode, ResultPublicationStatus, ResultSession, resultSessionLabels } from "@/domain";
+import { Permission } from "@/lib/auth/permissions";
+import { requirePermission } from "@/lib/auth/session";
+import { getResultAdminData } from "./queries";
+import { saveResultsAction } from "./result-actions";
+import { initialSportsActionState } from "./types";
+import {
+  buildScreenshotDraft,
+  mergeScreenshotRows,
+  parseScreenshotReading,
+  screenshotSession,
+  type ScreenshotReading,
+} from "./screenshot-format";
+
+export type ScreenshotSessionSummary = {
+  session: ResultSession;
+  label: string;
+  status: "saved" | "skipped" | "error";
+  message: string;
+  rows: number;
+  matched: number;
+  unmatched: string[];
+  uncertain: number;
+};
+
+export type ScreenshotApplyResult = { status: "success" | "error"; message: string; sessions: ScreenshotSessionSummary[] };
+
+const ORDER = [ResultSession.Qualifying, ResultSession.Sprint, ResultSession.Race];
+
+/**
+ * Turns the screenshots read for one league into result drafts (qualifying, sprint, race).
+ * Published sessions are never overwritten. Uses the normal draft saving, so every
+ * rule of the editor (archived season, locked result …) applies here too.
+ */
+export async function applyScreenshotResultsAction(input: { raceId: number; leagueId: number; readings: unknown[] }): Promise<ScreenshotApplyResult> {
+  await requirePermission(Permission.ManageResults);
+  const raceId = Number(input?.raceId);
+  const leagueId = Number(input?.leagueId);
+  if (!Number.isInteger(raceId) || !Number.isInteger(leagueId) || !Array.isArray(input?.readings) || input.readings.length > 30) {
+    return { status: "error", message: "Ungültige Anfrage.", sessions: [] };
+  }
+  const readings = input.readings.map(parseScreenshotReading).filter((reading): reading is ScreenshotReading => reading !== null);
+
+  const data = await getResultAdminData(raceId, leagueId);
+  const selected = data.selected;
+  if (!selected || selected.race.id !== raceId || selected.race.season.league.id !== leagueId) {
+    return { status: "error", message: "Rennwochenende oder Liga nicht gefunden.", sessions: [] };
+  }
+
+  const grouped = new Map<ResultSession, ScreenshotReading[]>();
+  for (const reading of readings) {
+    const session = screenshotSession(reading.kind);
+    if (!session || !reading.rows.length) continue;
+    grouped.set(session, [...(grouped.get(session) ?? []), reading]);
+  }
+  if (!grouped.size) return { status: "error", message: "Auf den Bildern wurde kein Qualifying- oder Rennergebnis erkannt.", sessions: [] };
+
+  const sessions: ScreenshotSessionSummary[] = [];
+  let grid: Map<number, number> | undefined;
+  const existingQualifying = selected.sessions.find((item) => item.session === ResultSession.Qualifying);
+  if (existingQualifying?.publicationStatus === ResultPublicationStatus.Published) {
+    grid = new Map(existingQualifying.results.flatMap((result) => {
+      const position = result.finalPosition ?? result.position;
+      return position ? [[result.driverId, position] as [number, number]] : [];
+    }));
+  } else if (existingQualifying?.draftPayload) {
+    grid = new Map(existingQualifying.draftPayload.results.flatMap((result) => (result.driverId ? [[result.driverId, result.position] as [number, number]] : [])));
+  }
+
+  for (const session of ORDER) {
+    const group = grouped.get(session);
+    if (!group) continue;
+    const label = resultSessionLabels[session];
+    const base = { session, label, rows: 0, matched: 0, unmatched: [] as string[], uncertain: 0 };
+    if (session === ResultSession.Sprint && !selected.race.sprint) {
+      sessions.push({ ...base, status: "skipped", message: "Sprint erkannt, aber dieses Rennwochenende hat keinen Sprint." });
+      continue;
+    }
+    const existing = selected.sessions.find((item) => item.session === session);
+    if (existing?.publicationStatus === ResultPublicationStatus.Published) {
+      sessions.push({ ...base, status: "skipped", message: `${label} ist schon veröffentlicht – wurde nicht überschrieben.` });
+      continue;
+    }
+
+    const draft = buildScreenshotDraft({
+      session,
+      rows: mergeScreenshotRows(group.map((reading) => reading.rows)),
+      drivers: data.drivers,
+      teams: data.teams,
+      grid,
+      qualifyingFormat: session === ResultSession.Qualifying ? (existing?.draftPayload?.qualifyingFormat ?? existing?.qualifyingFormat ?? null) as QualifyingFormat | null : null,
+    });
+    if (session === ResultSession.Qualifying) {
+      grid = new Map(draft.rows.flatMap((row) => (row.driverId ? [[row.driverId, row.position] as [number, number]] : [])));
+    }
+
+    const formData = new FormData();
+    formData.set("intent", "DRAFT");
+    formData.set("submission", JSON.stringify({
+      leagueId,
+      raceId,
+      session,
+      qualifyingFormat: draft.qualifyingFormat,
+      publicationKey: "",
+      gapMode: existing?.draftPayload?.gapMode ?? ResultGapMode.ToLeader,
+      intent: "DRAFT",
+      allowArchived: false,
+      confirmLockedEdit: false,
+      lockAfterSave: false,
+      results: draft.rows,
+    }));
+    const saved = await saveResultsAction(initialSportsActionState, formData);
+    sessions.push({
+      ...base,
+      status: saved.status === "success" ? "saved" : "error",
+      message: saved.status === "success" ? `${label}: Entwurf mit ${draft.rows.length} Fahrern erstellt.` : `${label}: ${saved.message}`,
+      rows: draft.rows.length,
+      matched: draft.matched,
+      unmatched: draft.unmatched,
+      uncertain: draft.uncertain,
+    });
+  }
+
+  const savedCount = sessions.filter((item) => item.status === "saved").length;
+  return {
+    status: savedCount ? "success" : "error",
+    message: savedCount ? `${savedCount} ${savedCount === 1 ? "Entwurf" : "Entwürfe"} erstellt – jetzt prüfen und veröffentlichen.` : "Es wurde kein Entwurf erstellt.",
+    sessions,
+  };
+}

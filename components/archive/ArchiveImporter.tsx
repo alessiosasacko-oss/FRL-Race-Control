@@ -4,27 +4,14 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ClipboardPaste, ImagePlus, Loader2, Plus, Sparkles, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { importArchiveAction, type ArchiveActionState } from "@/lib/archive/actions";
 import { emptyArchiveRow, parseArchiveTable, validateArchiveRows, type ArchiveRowDraft } from "@/lib/archive/rows";
+import { shrinkImage } from "@/lib/archive/shrink-image";
 import { mergeVisionReading, type VisionReading } from "@/lib/archive/vision-format";
 
 const initialState: ArchiveActionState = { status: "idle", message: "" };
 const STORAGE_KEY = "frl-archive-draft-v1";
 const LEAGUES = ["F1", "F2", "F3", "F4", "F5", "F6"];
-const MAX_SIDE = 2000;
 
 type FileJob = { id: string; name: string; round: string; state: "waiting" | "reading" | "done" | "error"; note: string };
-
-/** Shrinks a screenshot in the browser so it uploads fast and stays below the size limits. */
-async function shrinkImage(file: File): Promise<{ base64: string; mediaType: "image/jpeg" }> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-  return { base64: dataUrl.slice(dataUrl.indexOf(",") + 1), mediaType: "image/jpeg" };
-}
 
 function Cell({ value, onChange, className = "", placeholder, invalid = false, label }: { value: string; onChange: (value: string) => void; className?: string; placeholder?: string; invalid?: boolean; label: string }) {
   return (
