@@ -5,9 +5,9 @@ import {
   ResultPublicationStatus,
 } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/lib/db/prisma";
-import { calculateAutomaticCareerStats } from "./career-stats-calculation";
+import { calculateAutomaticCareerStats, withArchiveCareerStats } from "./career-stats-calculation";
 
-type CareerStatsDatabase = Pick<Prisma.TransactionClient, "driver" | "raceResult" | "driverCareerStats">;
+type CareerStatsDatabase = Pick<Prisma.TransactionClient, "driver" | "raceResult" | "driverCareerStats" | "archiveResult">;
 
 export type DriverCareerStatsView = {
   raceStarts: number;
@@ -109,7 +109,7 @@ export async function reconcileDriverCareerStats(
   driverId: number,
   database: CareerStatsDatabase = getPrismaClient(),
 ) {
-  const [driver, results] = await Promise.all([
+  const [driver, results, archive] = await Promise.all([
     database.driver.findUnique({
       where: { id: driverId },
       select: {
@@ -144,19 +144,31 @@ export async function reconcileDriverCareerStats(
         },
       },
     }),
+    database.archiveResult.findMany({
+      where: { driverId },
+      select: {
+        position: true,
+        status: true,
+        pole: true,
+        fastestLap: true,
+        points: true,
+        teamName: true,
+        race: { select: { round: true, name: true, season: { select: { name: true, sortOrder: true } } } },
+      },
+    }),
   ]);
   if (!driver) return null;
 
   const currentOrganizationId = driver.team?.organizationId ?? driver.seasonAssignments.find((assignment) => assignment.active)?.organization?.id ?? null;
   const currentTeamName = driver.team?.organization?.name ?? driver.team?.name ?? null;
   const automatic = {
-    ...calculateAutomaticCareerStats({
+    ...withArchiveCareerStats(calculateAutomaticCareerStats({
       results,
       standings: driver.standings.map((standing) => ({ points: standing.points, seasonId: standing.championship.seasonId })),
       assignments: driver.seasonAssignments,
       currentOrganizationId,
       currentTeamName,
-    }),
+    }), archive, currentTeamName),
     reconciledAt: new Date(),
   };
 

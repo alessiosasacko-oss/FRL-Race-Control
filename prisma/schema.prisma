@@ -590,6 +590,7 @@ model Driver {
   financeTransactions      TeamFinanceTransaction[]
   careerStats              DriverCareerStats?
   careerStatsAudits        DriverCareerStatsAudit[]
+  archiveResults           ArchiveResult[]
   createdAt                DateTime                 @default(now())
   updatedAt                DateTime                 @updatedAt
 
@@ -2372,4 +2373,59 @@ model PushSubscription {
   updatedAt     DateTime  @updatedAt
 
   @@index([userId])
+}
+
+/// Results of past seasons (before the app). Separate from live results: no finance, standings or Discord side effects.
+model ArchiveSeason {
+  id         Int           @id @default(autoincrement())
+  /// e.g. "Saison 3"
+  name       String        @db.VarChar(120)
+  /// Short league label, e.g. "F1"
+  leagueCode String        @db.VarChar(12)
+  /// Season number for ordering (taken from the name)
+  sortOrder  Int           @default(0)
+  races      ArchiveRace[]
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@unique([name, leagueCode])
+  @@index([sortOrder])
+}
+
+model ArchiveRace {
+  id        Int             @id @default(autoincrement())
+  seasonId  Int
+  round     Int
+  name      String          @db.VarChar(160)
+  season    ArchiveSeason   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  results   ArchiveResult[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([seasonId, round])
+}
+
+model ArchiveResult {
+  id         Int         @id @default(autoincrement())
+  raceId     Int
+  /// Finishing position; null when not classified (DNF/DNS/DSQ).
+  position   Int?
+  /// FIN, DNF, DNS or DSQ
+  status     String      @default("FIN") @db.VarChar(8)
+  driverName String      @db.VarChar(160)
+  /// Normalised name used to recognise the same driver across seasons.
+  driverKey  String      @db.VarChar(160)
+  /// Optional link to a driver of the app (former drivers stay name-only).
+  driverId   Int?
+  teamName   String?     @db.VarChar(160)
+  pole       Boolean     @default(false)
+  fastestLap Boolean     @default(false)
+  points     Float       @default(0)
+  race       ArchiveRace @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  driver     Driver?     @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  createdAt  DateTime    @default(now())
+
+  @@unique([raceId, driverKey])
+  @@index([driverKey])
+  @@index([driverId])
 }

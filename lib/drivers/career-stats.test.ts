@@ -96,3 +96,26 @@ test("manual adjustments are additive, preserved separately and never expose neg
   assert.deepEqual(view.pastTeams, ["Team Beta", "Team Gamma"]);
   assert.equal(view.adjustments.raceStarts, -9);
 });
+
+test("archived past seasons are added to the automatic career numbers", async () => {
+  const { withArchiveCareerStats } = await import("./career-stats-calculation");
+  const base = calculateAutomaticCareerStats({ results: [], standings: [], assignments: [], currentOrganizationId: null, currentTeamName: "Ferrari" });
+  const archive = (position: number | null, status: string, round: number, extra: Partial<{ pole: boolean; fastestLap: boolean; teamName: string }> = {}) => ({
+    position, status, pole: false, fastestLap: false, points: position === 1 ? 25 : 0, teamName: "Williams", ...extra,
+    race: { round, name: `GP ${round}`, season: { name: "Saison 2", sortOrder: 2 } },
+  });
+  const merged = withArchiveCareerStats(base, [
+    archive(1, "FIN", 2, { pole: true, fastestLap: true }),
+    archive(null, "DNS", 1),
+    archive(3, "FIN", 3, { teamName: "Ferrari" }),
+  ], "Ferrari");
+  assert.equal(merged.autoRaceStarts, 2);
+  assert.equal(merged.autoWins, 1);
+  assert.equal(merged.autoPodiums, 2);
+  assert.equal(merged.autoPoles, 1);
+  assert.equal(merged.autoFastestLaps, 1);
+  assert.equal(merged.autoPoints, 25);
+  assert.equal(merged.autoFirstGrandPrix, "Saison 2 R2 GP 2");
+  assert.deepEqual(merged.autoPastTeams, ["Williams"]);
+  assert.equal(withArchiveCareerStats(base, [], null), base);
+});

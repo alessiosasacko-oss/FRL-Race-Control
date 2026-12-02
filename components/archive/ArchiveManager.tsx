@@ -1,0 +1,100 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Archive, Link2, Trash2, UserRound } from "lucide-react";
+import { deleteArchiveSeasonAction, linkArchiveDriverAction, type ArchiveActionState } from "@/lib/archive/actions";
+import type { ArchiveOverview } from "@/lib/archive/archive";
+
+const initialState: ArchiveActionState = { status: "idle", message: "" };
+
+function Status({ state }: { state: ArchiveActionState }) {
+  if (state.status === "idle") return null;
+  return <p role="status" className={`text-xs font-semibold ${state.status === "error" ? "text-rose-300" : "text-emerald-300"}`}>{state.message}</p>;
+}
+
+function SeasonRow({ season }: { season: ArchiveOverview["seasons"][number] }) {
+  const [state, action, pending] = useActionState(deleteArchiveSeasonAction, initialState);
+  const [confirming, setConfirming] = useState(false);
+  const results = season.races.reduce((sum, race) => sum + race.results, 0);
+  return (
+    <li className="rounded-xl border border-slate-800 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-black text-white">{season.name} · {season.leagueCode}</p>
+          <p className="text-xs text-slate-400">{season.races.length} Rennen · {results} Ergebnisse</p>
+        </div>
+        <form action={action} className="flex items-center gap-2">
+          <input type="hidden" name="seasonId" value={season.id} />
+          {confirming ? (
+            <>
+              <button type="button" onClick={() => setConfirming(false)} className="min-h-10 rounded-lg border border-slate-700 px-3 text-xs font-bold text-slate-300">Abbrechen</button>
+              <button disabled={pending} className="min-h-10 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white disabled:opacity-60">{pending ? "Löscht …" : "Wirklich löschen"}</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirming(true)} aria-label={`${season.name} ${season.leagueCode} löschen`} className="grid size-10 place-items-center rounded-lg text-slate-500 hover:bg-rose-500/10 hover:text-rose-300"><Trash2 size={16} /></button>
+          )}
+        </form>
+      </div>
+      {season.races.length ? (
+        <p className="mt-2 text-xs leading-5 text-slate-500">{season.races.map((race) => `R${race.round} ${race.name}`).join(" · ")}</p>
+      ) : null}
+      <Status state={state} />
+    </li>
+  );
+}
+
+function NameRow({ person, drivers }: { person: ArchiveOverview["names"][number]; drivers: ArchiveOverview["drivers"] }) {
+  const [state, action, pending] = useActionState(linkArchiveDriverAction, initialState);
+  const [driverId, setDriverId] = useState(person.driverId ? String(person.driverId) : "");
+  const changed = driverId !== (person.driverId ? String(person.driverId) : "");
+  return (
+    <li className="rounded-xl border border-slate-800 p-3">
+      <form action={action} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center">
+        <input type="hidden" name="driverKey" value={person.driverKey} />
+        <div className="min-w-0">
+          <p className="truncate font-bold text-white">{person.name}</p>
+          <p className="text-xs text-slate-400">{person.results} Ergebnisse · {person.linkedName ? `verknüpft mit ${person.linkedName}` : "ehemaliger Fahrer (nur Name)"}</p>
+        </div>
+        <select name="driverId" value={driverId} onChange={(event) => setDriverId(event.target.value)} aria-label={`App-Fahrer für ${person.name}`} className="form-control min-h-10 w-full normal-case tracking-normal">
+          <option value="">– kein App-Fahrer –</option>
+          {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}{driver.active ? "" : " (inaktiv)"}</option>)}
+        </select>
+        <button disabled={!changed || pending} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-500/40 px-3 text-sm font-bold text-blue-200 hover:bg-blue-500/10 disabled:opacity-40"><Link2 size={15} />{pending ? "…" : "Speichern"}</button>
+      </form>
+      <Status state={state} />
+    </li>
+  );
+}
+
+export default function ArchiveManager({ overview }: { overview: ArchiveOverview }) {
+  const [showAll, setShowAll] = useState(false);
+  const unlinked = overview.names.filter((person) => person.driverId === null).length;
+  const names = showAll ? overview.names : overview.names.slice(0, 30);
+  return (
+    <div className="grid min-w-0 gap-6 xl:grid-cols-2">
+      <section className="master-card min-w-0 space-y-3">
+        <h2 className="flex items-center gap-2 text-lg font-black text-white"><Archive size={19} />Archivierte Saisons</h2>
+        {overview.seasons.length ? (
+          <ul className="space-y-2">{overview.seasons.map((season) => <SeasonRow key={season.id} season={season} />)}</ul>
+        ) : (
+          <p className="text-sm text-slate-400">Noch keine alten Saisons importiert.</p>
+        )}
+      </section>
+      <section className="master-card min-w-0 space-y-3">
+        <h2 className="flex items-center gap-2 text-lg font-black text-white"><UserRound size={19} />Fahrer zuordnen</h2>
+        <p className="text-sm text-slate-400">
+          Fahrer ohne Konto bleiben einfach unter ihrem Namen in der Statistik. Ist jemand heute noch in der App (oder hieß früher anders), hier verknüpfen – dann zählen alte und neue Ergebnisse zusammen.
+          {unlinked ? ` ${unlinked} Namen sind nicht verknüpft.` : ""}
+        </p>
+        {names.length ? (
+          <ul className="space-y-2">{names.map((person) => <NameRow key={person.driverKey} person={person} drivers={overview.drivers} />)}</ul>
+        ) : (
+          <p className="text-sm text-slate-400">Noch keine Namen im Archiv.</p>
+        )}
+        {overview.names.length > 30 && !showAll ? (
+          <button type="button" onClick={() => setShowAll(true)} className="wizard-secondary-button min-h-11 w-full">Alle {overview.names.length} Namen zeigen</button>
+        ) : null}
+      </section>
+    </div>
+  );
+}

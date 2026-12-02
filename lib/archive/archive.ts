@@ -1,0 +1,188 @@
+import "server-only";
+
+import { getPrismaClient } from "@/lib/db/prisma";
+import { archiveDriverKey, type ArchiveRace } from "./rows";
+
+const CREATE_CHUNK = 1000;
+
+/** Normalised app driver names → driver id (only names that belong to exactly one driver). */
+async function appDriverIdsByKey(): Promise<Map<string, number>> {
+  const drivers = await getPrismaClient().driver.findMany({ select: { id: true, name: true } });
+  const byKey = new Map<string, number | null>();
+  for (const driver of drivers) {
+    const key = archiveDriverKey(driver.name);
+    byKey.set(key, byKey.has(key) ? null : driver.id);
+  }
+  return new Map([...byKey].filter((entry): entry is [string, number] => entry[1] !== null));
+}
+
+/** Names that were already linked by hand keep their link in every later import. */
+async function linkedDriverIdsByKey(keys: readonly string[]): Promise<Map<string, number>> {
+  if (!keys.length) return new Map();
+  const rows = await getPrismaClient().archiveResult.findMany({
+    where: { driverKey: { in: [...keys] }, driverId: { not: null } },
+    distinct: ["driverKey"],
+    select: { driverKey: true, driverId: true },
+  });
+  return new Map(rows.map((row) => [row.driverKey, row.driverId as number]));
+}
+
+/**
+ * Saves the races. A race that already exists (same season, league, round) is replaced
+ * completely, so importing the same screenshot twice never doubles anything.
+ * Returns every app driver whose career numbers have to be recalculated.
+ */
+export async function importArchiveRaces(races: readonly ArchiveRace[]) {
+  const prisma = getPrismaClient();
+  const keys = [...new Set(races.flatMap((race) => race.results.map((result) => result.driverKey)))];
+  const [linked, appDrivers] = await Promise.all([linkedDriverIdsByKey(keys), appDriverIdsByKey()]);
+  const driverIdFor = (key: string) => linked.get(key) ?? appDrivers.get(key) ?? null;
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    const seasonIds = new Map<string, number>();
+    for (const race of races) {
+      const seasonKey = `${race.season}\u0000${race.league}`;
+      if (seasonIds.has(seasonKey)) continue;
+      const season = await tx.archiveSeason.upsert({
+        where: { name_leagueCode: { name: race.season, leagueCode: race.league } },
+        create: { name: race.season, leagueCode: race.league, sortOrder: race.seasonOrder },
+        update: { sortOrder: race.seasonOrder },
+        select: { id: true },
+      });
+      seasonIds.set(seasonKey, season.id);
+    }
+
+    const raceIds: number[] = [];
+    const rows: {
+      raceId: number; position: number | null; status: string; driverName: string; driverKey: string; driverId: number | null;
+      teamName: string | null; pole: boolean; fastestLap: boolean; points: number;
+    }[] = [];
+    for (const race of races) {
+      const seasonId = seasonIds.get(`${race.season}\u0000${race.league}`)!;
+      const saved = await tx.archiveRace.upsert({
+        where: { seasonId_round: { seasonId, round: race.round } },
+        create: { seasonId, round: race.round, name: race.race },
+        update: { name: race.race },
+        select: { id: true },
+      });
+      raceIds.push(saved.id);
+      for (const result of race.results) {
+        rows.push({
+          raceId: saved.id,
+          position: result.position,
+          status: result.status,
+          driverName: result.driverName,
+          driverKey: result.driverKey,
+          driverId: driverIdFor(result.driverKey),
+          teamName: result.team,
+          pole: result.pole,
+          fastestLap: result.fastestLap,
+          points: result.points,
+        });
+      }
+    }
+
+    const previous = await tx.archiveResult.findMany({
+      where: { raceId: { in: raceIds }, driverId: { not: null } },
+      select: { driverId: true },
+    });
+    const replaced = await tx.archiveResult.deleteMany({ where: { raceId: { in: raceIds } } });
+    for (let index = 0; index < rows.length; index += CREATE_CHUNK) {
+      await tx.archiveResult.createMany({ data: rows.slice(index, index + CREATE_CHUNK) });
+    }
+    return {
+      races: raceIds.length,
+      results: rows.length,
+      replacedResults: replaced.count,
+      affectedDriverIds: [...new Set([...previous.map((row) => row.driverId as number), ...rows.flatMap((row) => (row.driverId ? [row.driverId] : []))])],
+      unlinkedNames: new Set(rows.filter((row) => row.driverId === null).map((row) => row.driverKey)).size,
+    };
+  }, { timeout: 120_000, maxWait: 15_000 });
+
+  return outcome;
+}
+
+/** Links every archived result of one name to an app driver (or removes the link). */
+export async function linkArchiveDriver(driverKey: string, driverId: number | null) {
+  const prisma = getPrismaClient();
+  const previous = await prisma.archiveResult.findMany({
+    where: { driverKey, driverId: { not: null } },
+    distinct: ["driverId"],
+    select: { driverId: true },
+  });
+  const updated = await prisma.archiveResult.updateMany({ where: { driverKey }, data: { driverId } });
+  return {
+    updated: updated.count,
+    affectedDriverIds: [...new Set([...previous.map((row) => row.driverId as number), ...(driverId ? [driverId] : [])])],
+  };
+}
+
+export async function deleteArchiveSeason(seasonId: number) {
+  const prisma = getPrismaClient();
+  const linked = await prisma.archiveResult.findMany({
+    where: { race: { seasonId }, driverId: { not: null } },
+    distinct: ["driverId"],
+    select: { driverId: true },
+  });
+  await prisma.archiveSeason.delete({ where: { id: seasonId } });
+  return { affectedDriverIds: linked.map((row) => row.driverId as number) };
+}
+
+export type ArchiveOverview = Awaited<ReturnType<typeof getArchiveOverview>>;
+
+export async function getArchiveOverview() {
+  const prisma = getPrismaClient();
+  const [seasons, names, drivers] = await Promise.all([
+    prisma.archiveSeason.findMany({
+      orderBy: [{ sortOrder: "desc" }, { leagueCode: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        leagueCode: true,
+        races: { orderBy: { round: "asc" }, select: { id: true, round: true, name: true, _count: { select: { results: true } } } },
+      },
+    }),
+    prisma.archiveResult.groupBy({
+      by: ["driverKey", "driverId"],
+      _count: { _all: true },
+      _max: { driverName: true },
+    }),
+    prisma.driver.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
+  ]);
+
+  const driverNames = new Map(drivers.map((driver) => [driver.id, driver.name]));
+  const people = new Map<string, { driverKey: string; name: string; results: number; driverId: number | null }>();
+  for (const row of names) {
+    const existing = people.get(row.driverKey);
+    const results = (existing?.results ?? 0) + row._count._all;
+    people.set(row.driverKey, {
+      driverKey: row.driverKey,
+      name: row._max.driverName ?? row.driverKey,
+      results,
+      driverId: existing?.driverId ?? row.driverId,
+    });
+  }
+
+  return {
+    seasons: seasons.map((season) => ({
+      id: season.id,
+      name: season.name,
+      leagueCode: season.leagueCode,
+      races: season.races.map((race) => ({ id: race.id, round: race.round, name: race.name, results: race._count.results })),
+    })),
+    names: [...people.values()]
+      .map((person) => ({ ...person, linkedName: person.driverId ? driverNames.get(person.driverId) ?? null : null }))
+      .sort((a, b) => Number(a.driverId !== null) - Number(b.driverId !== null) || b.results - a.results || a.name.localeCompare(b.name, "de")),
+    drivers: drivers.map((driver) => ({ id: driver.id, name: driver.name, active: driver.active })),
+  };
+}
+
+/** Names the image recognition should prefer (app drivers + everyone already in the archive). */
+export async function knownDriverNames(limit = 400): Promise<string[]> {
+  const prisma = getPrismaClient();
+  const [drivers, archived] = await Promise.all([
+    prisma.driver.findMany({ select: { name: true } }),
+    prisma.archiveResult.findMany({ distinct: ["driverKey"], select: { driverName: true }, take: limit }),
+  ]);
+  return [...new Set([...drivers.map((driver) => driver.name), ...archived.map((row) => row.driverName)])].slice(0, limit);
+}

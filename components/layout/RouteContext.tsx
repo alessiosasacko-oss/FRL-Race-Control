@@ -9,6 +9,8 @@ const routeLabels = [
   { path: "/championship", title: "Meisterschaft", context: "Fahrer- & Team-WM" },
   { path: "/results", title: "Ergebnisse", context: "Offizielle Klassifikationen" },
   { path: "/admin/results", title: "Ergebnis-Center", context: "Qualifying & Rennen eintragen" },
+  { path: "/admin/archiv", title: "Archiv", context: "Alte Saisons importieren" },
+  { path: "/statistiken", title: "Statistiken", context: "Siege, Podien & Quoten" },
   { path: "/drivers", title: "Fahrer", context: "Ligaübersicht" },
   { path: "/teams", title: "Teams", context: "Ligaübersicht" },
   { path: "/team", title: "Mein Team", context: "Setups & Team-Bereich" },
