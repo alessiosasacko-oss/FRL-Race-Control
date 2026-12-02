@@ -27,6 +27,15 @@ export function proxy(request: NextRequest) {
     return new NextResponse("Not Found", { status: 404 });
   }
 
+  const hasSessionCookie = sessionCookieNames.some((cookieName) =>
+    request.cookies.has(cookieName),
+  );
+
+  // Already signed in (session lasts 30 days): skip the start page and go straight to the dashboard.
+  if (pathname === "/" && hasSessionCookie) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
   if (
     publicRoutes.has(pathname) ||
     pathname.startsWith("/api/auth") ||
@@ -38,10 +47,6 @@ export function proxy(request: NextRequest) {
   ) {
     return NextResponse.next();
   }
-
-  const hasSessionCookie = sessionCookieNames.some((cookieName) =>
-    request.cookies.has(cookieName),
-  );
 
   if (!hasSessionCookie) {
     const loginUrl = new URL("/login", request.url);
