@@ -17,6 +17,8 @@ export enum Permission {
   ManageFinance = "MANAGE_FINANCE",
   /** Sponsoren anlegen, bearbeiten, entfernen: nur Inhaber, Co-Inhaber (und Race-Control Staff). */
   ManageSponsors = "MANAGE_SPONSORS",
+  /** Wartungsmodus ein-/ausschalten: nur Race-Control Staff (hat alle Rechte). */
+  ManageMaintenance = "MANAGE_MAINTENANCE",
 }
 
 const allPermissions = Object.values(Permission);

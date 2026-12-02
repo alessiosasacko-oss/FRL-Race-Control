@@ -879,3 +879,13 @@ summary {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Wartungsmodus: laufender Balken auf der Update-Seite. */
+@keyframes maintenance-bar {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="maintenance-bar"] { animation: none !important; }
+}

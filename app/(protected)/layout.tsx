@@ -1,6 +1,10 @@
 import { after } from "next/server";
+import ThemeSurface from "@/components/design/ThemeSurface";
+import MaintenanceScreen from "@/components/maintenance/MaintenanceScreen";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
+import { getResolvedThemeForPreference } from "@/lib/design/queries";
 import { maybeRunMemberSync } from "@/lib/discord/member-sync";
+import { bypassesMaintenance, getMaintenanceSettings } from "@/lib/maintenance/maintenance";
 import DeferredAppAutoRefresh from "@/components/live/DeferredAppAutoRefresh";
 import AppShell from "@/components/layout/AppShell";
 
@@ -11,9 +15,19 @@ type ProtectedLayoutProps = {
 export default async function ProtectedLayout({
   children,
 }: ProtectedLayoutProps) {
-  const user = await requireAuthenticatedUser();
+  const [user, maintenance] = await Promise.all([requireAuthenticatedUser(), getMaintenanceSettings()]);
   // Discord → app sync (roles, names) runs in the background at most every few minutes.
   after(maybeRunMemberSync);
+
+  // Wartungsmodus: everyone except Inhaber, Co-Inhaber and Race-Control Staff only sees the update page.
+  if (maintenance.enabled && !bypassesMaintenance(user.roles)) {
+    const theme = await getResolvedThemeForPreference(user.themePreference);
+    return (
+      <ThemeSurface config={theme.config} mode={theme.mode}>
+        <MaintenanceScreen title={maintenance.title} message={maintenance.message} backgroundUrl={maintenance.backgroundUrl} displayName={user.displayName} />
+      </ThemeSurface>
+    );
+  }
 
   return (
     <AppShell user={user}>
