@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import {
   EmailDeliveryStatus as PrismaEmailDeliveryStatus,
   NotificationPriority as PrismaNotificationPriority,
@@ -69,7 +70,7 @@ function zonedParts(date: Date, timezone: string) {
   };
 }
 
-function nextDeliveryTime(
+export function nextDeliveryTime(
   now: Date,
   settings: {
     quietHoursEnabled: boolean;
@@ -112,6 +113,25 @@ function nextDeliveryTime(
     return zonedLocalToUtc(localEnd, settings.timezone);
   } catch {
     return new Date(now.getTime() + 60 * 60 * 1000);
+  }
+}
+
+/**
+ * Phone/desktop push runs after the response (and after the surrounding transaction committed),
+ * so pushes never slow down or break saving. The automation job picks up anything missed.
+ */
+function schedulePushDelivery(): void {
+  try {
+    after(async () => {
+      try {
+        const { deliverPendingPushNotifications } = await import("@/lib/push/delivery");
+        await deliverPendingPushNotifications();
+      } catch {
+        // Logged in the delivery module; the automation job retries.
+      }
+    });
+  } catch {
+    // Outside of a request (scripts/tests) – the automation job delivers later.
   }
 }
 
@@ -229,6 +249,8 @@ export async function createNotifications(
       }
     }
   }
+
+  schedulePushDelivery();
 
   const eventKey =
     payload.dedupeKey ?? `notification:${crypto.randomUUID()}`;

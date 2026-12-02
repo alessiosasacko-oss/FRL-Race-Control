@@ -2,6 +2,7 @@ import { RefreshCw, ShieldCheck } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import SettingsForms from "@/components/settings/SettingsForms";
 import PwaInstallPanel from "@/components/pwa/PwaInstallPanel";
+import PushPanel from "@/components/push/PushPanel";
 import { roleLabels } from "@/domain";
 import { reconnectDiscordAccount } from "@/lib/auth/actions";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
@@ -22,6 +23,7 @@ export default async function SettingsPage() {
             Profil, Benachrichtigungen, Darstellung und Sicherheit.
           </p>
         </div>
+        <PushPanel publicKey={process.env.VAPID_PUBLIC_KEY?.trim() || null} />
         <SettingsForms data={data} />
         <PwaInstallPanel />
         <section className="master-card">

@@ -434,6 +434,7 @@ model User {
   settings                 UserSettings?
   driverCharacter          DriverCharacter?
   emailDeliveries          EmailDelivery[]
+  pushSubscriptions        PushSubscription[]
   createdAnnouncements     Announcement[]
   createdFinanceRuleSets   FinanceRuleSet[]           @relation("FinanceRuleCreator")
   financeTransactions      TeamFinanceTransaction[]   @relation("FinanceTransactionActor")
@@ -1694,12 +1695,15 @@ model Notification {
   dedupeKey         String?              @unique @db.VarChar(190)
   readAt            DateTime?
   archivedAt        DateTime?
+  /// Set once the push message was handled (sent, or skipped e.g. during quiet hours) – never pushed twice.
+  pushedAt          DateTime?
   user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   emailDelivery     EmailDelivery?
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 
   @@index([userId, archivedAt, readAt, createdAt])
+  @@index([pushedAt, createdAt])
   @@index([type, createdAt])
   @@index([priority, createdAt])
   @@index([relatedEntityType, relatedEntityId])
@@ -2351,4 +2355,21 @@ model MaintenanceMode {
   startedAt       DateTime?
   updatedByUserId Int?
   updatedAt       DateTime  @updatedAt
+}
+
+/// Ein Gerät (Handy/PC), das Push-Benachrichtigungen bekommt. Ein Nutzer kann mehrere Geräte haben.
+model PushSubscription {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  endpoint      String    @unique @db.VarChar(1000)
+  p256dh        String    @db.VarChar(200)
+  auth          String    @db.VarChar(100)
+  userAgent     String?   @db.VarChar(300)
+  failureCount  Int       @default(0)
+  lastSuccessAt DateTime?
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
 }

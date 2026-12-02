@@ -23,10 +23,24 @@ function smtpTransport() {
   });
 }
 
+/** E-mails that waited longer than this are dropped instead of arriving days late. */
+const MAX_EMAIL_AGE_MS = 48 * 60 * 60 * 1000;
+
 export async function processEmailOutbox(
   limit = 25,
-): Promise<{ sent: number; failed: number }> {
+): Promise<{ sent: number; failed: number; skipped?: number; notConfigured?: boolean }> {
   const prisma = getPrismaClient();
+  const stale = await prisma.emailDelivery.updateMany({
+    where: {
+      status: { in: [EmailDeliveryStatus.PENDING, EmailDeliveryStatus.FAILED] },
+      createdAt: { lt: new Date(Date.now() - MAX_EMAIL_AGE_MS) },
+    },
+    data: { status: EmailDeliveryStatus.SKIPPED, lastError: "Zu alt – nicht mehr versendet." },
+  });
+  // Without a mail server nothing can be sent: skip quietly instead of failing every run.
+  if (!process.env.SMTP_URL?.trim() || !process.env.EMAIL_FROM?.trim()) {
+    return { sent: 0, failed: 0, skipped: stale.count, notConfigured: true };
+  }
   await prisma.emailDelivery.updateMany({
     where: {
       status: EmailDeliveryStatus.SENDING,

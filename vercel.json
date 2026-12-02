@@ -1,6 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
-    { "path": "/api/cron/discord-members", "schedule": "17 5 * * *" }
+    {
+      "path": "/api/cron/discord-members",
+      "schedule": "17 5 * * *"
+    },
+    {
+      "path": "/api/cron/automation",
+      "schedule": "43 6 * * *"
+    }
   ]
 }
