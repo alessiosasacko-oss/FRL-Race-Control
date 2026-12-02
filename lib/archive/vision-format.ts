@@ -19,7 +19,7 @@ export type VisionReading = {
   rows: { position: string; driver: string; team: string; fastestLap: boolean; points: string; uncertain: boolean }[];
 };
 
-const toolSchema = {
+export const archiveToolSchema = {
   type: "object",
   properties: {
     kind: {
@@ -66,11 +66,11 @@ export function visionPrompt(input: { knownDrivers: readonly string[]; context: 
   ].join("\n") + known;
 }
 
-export function visionRequestBody(input: { model: string; mediaType: VisionMediaType; base64: string; prompt: string }) {
+export function visionRequestBody(input: { model: string; mediaType: VisionMediaType; base64: string; prompt: string; toolSchema?: object }) {
   return {
     model: input.model,
     max_tokens: 4096,
-    tools: [{ name: VISION_TOOL_NAME, description: "Record the results read from the screenshot.", input_schema: toolSchema }],
+    tools: [{ name: VISION_TOOL_NAME, description: "Record the results read from the screenshot.", input_schema: input.toolSchema ?? archiveToolSchema }],
     tool_choice: { type: "tool", name: VISION_TOOL_NAME },
     messages: [
       {
@@ -88,60 +88,73 @@ function text(value: unknown, max = 160): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
 
-/** Reads the Claude tool answer; anything unexpected is dropped instead of trusted. */
-export function parseVisionResponse(body: unknown): VisionReading | null {
+/** The structured object of a Claude tool answer (null when missing). */
+export function claudeToolInput(body: unknown): unknown {
   const content = (body as { content?: unknown })?.content;
   if (!Array.isArray(content)) return null;
   const call = content.find((block) => (block as { type?: unknown })?.type === "tool_use" && (block as { name?: unknown }).name === VISION_TOOL_NAME) as { input?: unknown } | undefined;
-  return parseVisionInput(call?.input);
+  return call?.input ?? null;
 }
 
-/** Free alternative: Google Gemini (JSON answer in the first text part). */
-export function geminiRequestBody(input: { mediaType: VisionMediaType; base64: string; prompt: string }) {
-  return {
-    contents: [{ role: "user", parts: [{ inline_data: { mime_type: input.mediaType, data: input.base64 } }, { text: input.prompt }] }],
-    generationConfig: {
-      temperature: 0,
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: "OBJECT",
-        properties: {
-          kind: { type: "STRING", enum: ["race", "sprint", "qualifying", "other"] },
-          raceName: { type: "STRING", nullable: true },
-          rows: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                position: { type: "STRING" },
-                driver: { type: "STRING" },
-                team: { type: "STRING", nullable: true },
-                fastestLap: { type: "BOOLEAN" },
-                points: { type: "NUMBER", nullable: true },
-                uncertain: { type: "BOOLEAN" },
-              },
-              required: ["position", "driver", "fastestLap", "uncertain"],
-            },
-          },
-        },
-        required: ["kind", "rows"],
-      },
-    },
-  };
-}
-
-export function parseGeminiResponse(body: unknown): VisionReading | null {
+/** The JSON object of a Gemini answer (null when missing or not JSON). */
+export function geminiJson(body: unknown): unknown {
   const parts = (body as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] })?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts) ? parts.map((part) => (typeof part?.text === "string" ? part.text : "")).join("") : "";
   if (!text) return null;
   try {
-    return parseVisionInput(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+    return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
   } catch {
     return null;
   }
 }
 
-function parseVisionInput(value: unknown): VisionReading | null {
+/** Reads the Claude tool answer; anything unexpected is dropped instead of trusted. */
+export function parseVisionResponse(body: unknown): VisionReading | null {
+  return parseVisionInput(claudeToolInput(body));
+}
+
+/** Free alternative: Google Gemini (JSON answer in the first text part). */
+export function geminiRequestBody(input: { mediaType: VisionMediaType; base64: string; prompt: string; responseSchema?: object }) {
+  return {
+    contents: [{ role: "user", parts: [{ inline_data: { mime_type: input.mediaType, data: input.base64 } }, { text: input.prompt }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: "application/json",
+      responseSchema: input.responseSchema ?? archiveGeminiSchema,
+    },
+  };
+}
+
+export const archiveGeminiSchema = {
+  type: "OBJECT",
+  properties: {
+    kind: { type: "STRING", enum: ["race", "sprint", "qualifying", "other"] },
+    raceName: { type: "STRING", nullable: true },
+    rows: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          position: { type: "STRING" },
+          driver: { type: "STRING" },
+          team: { type: "STRING", nullable: true },
+          fastestLap: { type: "BOOLEAN" },
+          points: { type: "NUMBER", nullable: true },
+          uncertain: { type: "BOOLEAN" },
+        },
+        required: ["position", "driver", "fastestLap", "uncertain"],
+      },
+    },
+  },
+  required: ["kind", "rows"],
+} as const;
+
+export function parseGeminiResponse(body: unknown): VisionReading | null {
+  return parseVisionInput(geminiJson(body));
+}
+
+/** Checks an archive answer (already unwrapped from the API body). */
+export function parseVisionInput(value: unknown): VisionReading | null {
   const input = value as { kind?: unknown; raceName?: unknown; rows?: unknown } | undefined;
   if (!input || !Array.isArray(input.rows)) return null;
   const kind: VisionKind = input.kind === "qualifying" || input.kind === "sprint" || input.kind === "other" ? input.kind : "race";
