@@ -77,6 +77,26 @@ export default function ScreenshotImportPanel({
   }, [summaryKey]);
 
   const reading = shots.some((shot) => shot.state === "reading");
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = reading || creating;
+  }, [reading, creating]);
+
+  // Screenshot in the clipboard (Win+Shift+S, PrtScn …): Ctrl+V anywhere on the page reads it.
+  const readFilesRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    if (!visionReady) return;
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']")) return;
+      const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+      if (!files.length || busyRef.current) return;
+      event.preventDefault();
+      void readFilesRef.current(files);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [visionReady]);
   const usable = shots.filter((shot) => shot.state === "done" && shot.kind !== "other" && shot.reading?.rows.length);
   const editorHref = (target: ResultSession) => `/admin/results?seasonId=${seasonId}&raceId=${raceId}&leagueId=${leagueId}&session=${target}&import=${Date.now()}`;
 
@@ -163,14 +183,29 @@ export default function ScreenshotImportPanel({
     }
   };
 
-  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+  useEffect(() => {
+    readFilesRef.current = readFiles;
+  });
+
+  const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragging(false);
     if (visionReady && !reading) void readFiles([...event.dataTransfer.files]);
   };
 
   return (
-    <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-slate-800 bg-[var(--color-card)] p-4 sm:p-5" style={{ "--league-color": accent } as AccentStyle}>
+    <section
+      onDragOver={(event) => { if (visionReady && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={onDrop}
+      className={`relative overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-card)] p-4 transition sm:p-5 ${dragging ? "border-[var(--league-color)] ring-2 ring-[var(--league-color)]/40" : "border-slate-800"}`}
+      style={{ "--league-color": accent } as AccentStyle}
+    >
+      {dragging ? (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-slate-950/80 text-center">
+          <p className="flex items-center gap-2 text-lg font-black uppercase tracking-[0.04em] text-white"><ImagePlus size={22} className="text-[var(--league-color)]" />Bilder hier loslassen</p>
+        </div>
+      ) : null}
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-[var(--league-color)]" />
       <div className="flex items-start gap-3 pl-1">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--league-color)_18%,transparent)] text-[var(--league-color)]"><ScanText size={22} /></span>
@@ -183,18 +218,14 @@ export default function ScreenshotImportPanel({
       {!visionReady ? (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"><TriangleAlert size={18} className="mt-0.5 shrink-0" />Die Bilderkennung ist nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).</p>
       ) : (
-        <div
-          onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          className={`mt-4 rounded-xl border-2 border-dashed p-4 text-center transition ${dragging ? "border-[var(--league-color)] bg-[color-mix(in_srgb,var(--league-color)_10%,transparent)]" : "border-slate-700"}`}
-        >
+        <div className="mt-4 rounded-xl border-2 border-dashed border-slate-700 p-4 text-center">
           <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => void readFiles([...(event.target.files ?? [])])} />
           <button type="button" disabled={reading || creating} onClick={() => fileInput.current?.click()} className="wizard-primary-button min-h-12">
             {reading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
             {reading ? "Liest Bilder …" : "Bilder auswählen"}
           </button>
-          <p className="mt-2 text-xs text-slate-500">oder hierher ziehen · Qualifying und Rennen gerne zusammen · eine geteilte Liste (2 Bilder) wird zusammengeführt</p>
+          <p className="mt-2 text-xs text-slate-500">oder Bilder hierher ziehen · oder Screenshot mit <kbd className="rounded border border-slate-600 px-1">Strg</kbd>+<kbd className="rounded border border-slate-600 px-1">V</kbd> einfügen</p>
+          <p className="mt-1 text-xs text-slate-500">Passt die Liste nicht auf ein Bild (z. B. Platz 1–14), einfach das nächste Bild (Platz 15–22) nachladen – es wird unten angehängt.</p>
         </div>
       )}
 

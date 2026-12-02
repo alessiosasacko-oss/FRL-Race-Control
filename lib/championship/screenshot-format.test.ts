@@ -103,3 +103,34 @@ test("unknown gamertags are kept in a note the editor can read back", async () =
   const draft = buildScreenshotDraft({ session: ResultSession.Race, rows: [row({ driver: "GammelMaster343" })], drivers, teams });
   assert.equal(screenshotGamertag(draft.rows[0].notes), "GammelMaster343");
 });
+
+test("a second picture (P15 onwards) is appended to the list, not replacing it", async () => {
+  const { appendScreenshotRows, continuesList, screenshotNote } = await import("./screenshot-format");
+  assert.equal(continuesList([1, 2, 3]), false);
+  assert.equal(continuesList([15, 16, null]), true);
+  assert.equal(continuesList([null]), true);
+  const existing = [
+    { position: 1, driverId: 1, notes: null },
+    { position: 2, driverId: null, notes: screenshotNote("Ski-Axel3") },
+    { position: 15, driverId: null, notes: screenshotNote("Old15") },
+  ];
+  const added = [
+    { position: 1, driverId: null, notes: screenshotNote("Neu15") },
+    { position: 2, driverId: 2, notes: null },
+    { position: 3, driverId: null, notes: screenshotNote("ski-axel3") },
+  ];
+  const merged = appendScreenshotRows(existing, added, [15, 16, null]);
+  assert.deepEqual(merged.map((row) => [row.position, row.driverId, row.notes?.slice(12, 20) ?? null]), [
+    [1, 1, null],
+    [2, null, "Neu15 – "],
+    [3, 2, null],
+    [4, null, "ski-axel"],
+  ]);
+});
+
+test("similar drivers are ranked for a gamertag that matched nobody", async () => {
+  const { driverSimilarity } = await import("./screenshot-format");
+  const ranked = [...drivers].sort((a, b) => driverSimilarity("Albono_99", a) - driverSimilarity("Albono_99", b));
+  assert.equal(ranked[0].id, 3);
+  assert.equal(driverSimilarity("", drivers[0]), 0);
+});

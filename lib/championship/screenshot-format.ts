@@ -199,6 +199,21 @@ export function matchScreenshotDriver<T extends LeagueDriver>(name: string, driv
   return close ?? null;
 }
 
+/**
+ * How close a typed / read name is to a driver (0 = contains it, higher = less similar).
+ * Used to list "similar drivers" when a gamertag matches nobody exactly.
+ */
+export function driverSimilarity(query: string, driver: { name: string; discordName: string | null }): number {
+  const key = nameKey(query);
+  if (!key) return 0;
+  return Math.min(...[driver.name, driver.discordName ?? ""].map((value) => {
+    const other = nameKey(value);
+    if (!other) return Number.POSITIVE_INFINITY;
+    if (other.includes(key) || key.includes(other)) return 0;
+    return editDistance(key, other) / Math.max(key.length, other.length);
+  }));
+}
+
 export function matchScreenshotTeam(name: string, teams: readonly LeagueTeam[]): LeagueTeam | null {
   const key = nameKey(name);
   if (key.length < 2) return null;
@@ -267,6 +282,8 @@ export type ScreenshotDraft = {
   session: ResultSession;
   qualifyingFormat: QualifyingFormat | null;
   rows: ScreenshotDraftRow[];
+  /** Position shown on the screenshot for each row (null for DNF/DNS/DSQ). */
+  screenPositions: (number | null)[];
   matched: number;
   unmatched: string[];
   uncertain: number;
@@ -334,5 +351,47 @@ export function buildScreenshotDraft(input: {
       substitute: false,
     };
   });
-  return { session: input.session, qualifyingFormat, rows, matched, unmatched, uncertain: input.rows.filter((row) => row.uncertain).length };
+  return {
+    session: input.session,
+    qualifyingFormat,
+    rows,
+    screenPositions: input.rows.map((row) => screenshotPosition(row.position)?.position ?? null),
+    matched,
+    unmatched,
+    uncertain: input.rows.filter((row) => row.uncertain).length,
+  };
+}
+
+/** A further screenshot continues the list (e.g. P15–P22) instead of starting at P1. */
+export function continuesList(screenPositions: readonly (number | null)[]): boolean {
+  const numbers = screenPositions.filter((position): position is number => position !== null);
+  return numbers.length ? Math.min(...numbers) > 1 : screenPositions.length > 0;
+}
+
+type MergeableRow = { position: number; driverId: number | null; notes?: string | null };
+
+/**
+ * Adds the rows of a further screenshot to the existing draft: rows from P(first new) on
+ * and the same drivers are replaced, everything above stays. Positions are renumbered.
+ */
+export function appendScreenshotRows<T extends MergeableRow>(existing: readonly T[], added: readonly T[], screenPositions: readonly (number | null)[]): T[] {
+  const numbers = screenPositions.filter((position): position is number => position !== null);
+  const firstNew = numbers.length ? Math.min(...numbers) : Number.POSITIVE_INFINITY;
+  const addedDrivers = new Set(added.flatMap((row) => (row.driverId ? [row.driverId] : [])));
+  const addedTags = new Set(added.flatMap((row) => {
+    const tag = screenshotGamertag(row.notes);
+    return tag ? [nameKey(tag)] : [];
+  }));
+  const kept = [...existing]
+    .sort((a, b) => a.position - b.position)
+    .filter((row) => row.position < firstNew)
+    .filter((row) => !(row.driverId && addedDrivers.has(row.driverId)))
+    .filter((row) => {
+      const tag = screenshotGamertag(row.notes);
+      return !tag || !addedTags.has(nameKey(tag));
+    });
+  const ordered = added.map((row, index) => ({ row, order: screenPositions[index] ?? 1000 + index }));
+  return [...kept.map((row) => ({ row, order: row.position })), ...ordered]
+    .sort((a, b) => a.order - b.order)
+    .map(({ row }, index) => ({ ...row, position: index + 1 }));
 }
