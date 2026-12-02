@@ -1,0 +1,96 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { Permission } from "@/lib/auth/permissions";
+import { requirePermission } from "@/lib/auth/session";
+import { reconcileDriverCareerStatsMany } from "@/lib/drivers/career-stats";
+import { deleteArchiveSeason, importArchiveRaces, linkArchiveDriver } from "./archive";
+import { ARCHIVE_LIMITS, archiveDriverKey, validateArchiveRows, type ArchiveRowDraft } from "./rows";
+
+export type ArchiveActionState = { status: "idle" | "success" | "error"; message: string };
+
+function refresh() {
+  revalidatePath("/admin/archiv");
+  revalidatePath("/statistiken");
+  revalidatePath("/drivers", "layout");
+}
+
+function draftsFrom(value: FormDataEntryValue | null): ArchiveRowDraft[] | null {
+  if (typeof value !== "string" || value.length > 2_000_000) return null;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed) || parsed.length > ARCHIVE_LIMITS.rows) return null;
+    const text = (input: unknown) => (typeof input === "string" ? input.slice(0, 200) : typeof input === "number" ? String(input) : "");
+    return parsed.map((raw) => {
+      const row = raw as Record<string, unknown>;
+      return {
+        season: text(row.season),
+        league: text(row.league),
+        round: text(row.round),
+        race: text(row.race),
+        position: text(row.position),
+        driver: text(row.driver),
+        team: text(row.team),
+        pole: row.pole === true,
+        fastestLap: row.fastestLap === true,
+        points: text(row.points),
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Imports the checked table. Existing races (same season, league, round) are replaced. */
+export async function importArchiveAction(_previous: ArchiveActionState, formData: FormData): Promise<ArchiveActionState> {
+  await requirePermission(Permission.ManageResults);
+  const drafts = draftsFrom(formData.get("rows"));
+  if (!drafts) return { status: "error", message: "Die Tabelle konnte nicht gelesen werden." };
+  const { races, errors, rowCount } = validateArchiveRows(drafts);
+  if (errors.length) return { status: "error", message: `Bitte zuerst ${errors.length} Fehler in der Tabelle beheben.` };
+  if (!rowCount) return { status: "error", message: "Die Tabelle ist leer." };
+  try {
+    const result = await importArchiveRaces(races);
+    await reconcileDriverCareerStatsMany(result.affectedDriverIds);
+    refresh();
+    const replaced = result.replacedResults ? ` (${result.replacedResults} alte Einträge ersetzt)` : "";
+    const unlinked = result.unlinkedNames ? ` ${result.unlinkedNames} Namen ohne App-Fahrer – unten bei „Fahrer zuordnen“ prüfen.` : "";
+    return { status: "success", message: `${result.races} Rennen mit ${result.results} Ergebnissen importiert${replaced}.${unlinked}` };
+  } catch (error: unknown) {
+    console.error("[archive] Import failed.", { error: error instanceof Error ? error.message : "unknown" });
+    return { status: "error", message: "Der Import ist fehlgeschlagen. Es wurde nichts gespeichert." };
+  }
+}
+
+/** Links an archived name to an app driver ("" removes the link). */
+export async function linkArchiveDriverAction(_previous: ArchiveActionState, formData: FormData): Promise<ArchiveActionState> {
+  await requirePermission(Permission.ManageResults);
+  const rawKey = formData.get("driverKey");
+  const rawDriver = formData.get("driverId");
+  const driverKey = typeof rawKey === "string" ? archiveDriverKey(rawKey) : "";
+  const driverId = typeof rawDriver === "string" && /^\d+$/.test(rawDriver) ? Number(rawDriver) : null;
+  if (!driverKey) return { status: "error", message: "Name fehlt." };
+  try {
+    const result = await linkArchiveDriver(driverKey, driverId);
+    await reconcileDriverCareerStatsMany(result.affectedDriverIds);
+    refresh();
+    return { status: "success", message: driverId ? `${result.updated} Ergebnisse zugeordnet.` : "Zuordnung entfernt." };
+  } catch {
+    return { status: "error", message: "Die Zuordnung konnte nicht gespeichert werden." };
+  }
+}
+
+export async function deleteArchiveSeasonAction(_previous: ArchiveActionState, formData: FormData): Promise<ArchiveActionState> {
+  await requirePermission(Permission.ManageResults);
+  const raw = formData.get("seasonId");
+  const seasonId = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : 0;
+  if (!seasonId) return { status: "error", message: "Saison fehlt." };
+  try {
+    const result = await deleteArchiveSeason(seasonId);
+    await reconcileDriverCareerStatsMany(result.affectedDriverIds);
+    refresh();
+    return { status: "success", message: "Saison aus dem Archiv gelöscht." };
+  } catch {
+    return { status: "error", message: "Die Saison konnte nicht gelöscht werden." };
+  }
+}

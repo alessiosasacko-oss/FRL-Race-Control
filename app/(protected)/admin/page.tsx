@@ -13,6 +13,7 @@ import {
   Landmark,
   ArrowRightLeft,
   Handshake,
+  Archive,
 } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
@@ -61,6 +62,12 @@ const areas = [
     title: "Meisterschaft",
     description: "Ergebnisse, Punktesystem und Neuberechnung",
     icon: Calculator,
+  },
+  {
+    href: "/admin/archiv",
+    title: "Archiv",
+    description: "Alte Saisons per Screenshot einlesen – für die Statistiken",
+    icon: Archive,
   },
   {
     href: "/admin/finance",

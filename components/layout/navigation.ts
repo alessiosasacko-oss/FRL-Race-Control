@@ -19,6 +19,8 @@ import {
   Settings2,
   Shield,
   Trophy,
+  Archive,
+  BarChart3,
   UserCog,
   Users,
 } from "lucide-react";
@@ -35,6 +37,7 @@ export const driverNavigationItems = [
 export const leagueNavigationItems = [
   { name: "Fahrer", href: "/drivers", icon: Users, permission: Permission.ViewMasterData },
   { name: "Teams", href: "/teams", icon: Flag, permission: Permission.ViewMasterData },
+  { name: "Statistiken", href: "/statistiken", icon: BarChart3, permission: Permission.ViewChampionship },
   { name: "Finanzen", href: "/finance", icon: Landmark, permission: Permission.ViewFinance },
   { name: "Mein Team", href: "/team", icon: Shield, permission: Permission.ViewRaceControl },
 ] as const;
@@ -50,6 +53,7 @@ export const administrationNavigationItems = [
   { name: "Saisons", href: "/admin/seasons", icon: Layers3, permission: Permission.ManageMasterData },
   { name: "Rennen", href: "/admin/races", icon: CalendarRange, permission: Permission.ManageMasterData },
   { name: "Ergebnis-Center", href: "/admin/results", icon: ChartNoAxesCombined, permission: Permission.ManageResults },
+  { name: "Archiv (alte Saisons)", href: "/admin/archiv", icon: Archive, permission: Permission.ManageResults },
   { name: "Finanzsystem", href: "/admin/finance", icon: Landmark, permission: Permission.ManageFinance },
   { name: "Transfermarkt", href: "/admin/transfers", icon: ArrowRightLeft, permission: Permission.ManageFinance },
   { name: "Sponsoren", href: "/admin/sponsoren", icon: Handshake, permission: Permission.ManageFinance },

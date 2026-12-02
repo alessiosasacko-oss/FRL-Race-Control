@@ -68,3 +68,39 @@ export function calculateAutomaticCareerStats(input: {
     autoPastTeams: [...teamNames.values()].sort((a, b) => a.localeCompare(b, "de")),
   };
 }
+
+export type CareerArchiveInput = {
+  position: number | null;
+  status: string;
+  pole: boolean;
+  fastestLap: boolean;
+  points: number;
+  teamName: string | null;
+  race: { round: number; name: string; season: { name: string; sortOrder: number } };
+};
+
+/** Adds past seasons from the archive to the automatic career numbers (the archive is always older). */
+export function withArchiveCareerStats<T extends ReturnType<typeof calculateAutomaticCareerStats>>(
+  automatic: T,
+  archive: readonly CareerArchiveInput[],
+  currentTeamName: string | null,
+): T {
+  if (!archive.length) return automatic;
+  const starts = archive.filter((result) => result.status !== "DNS");
+  const classified = starts.filter((result) => result.status === "FIN" && result.position !== null);
+  const ordered = [...starts].sort((a, b) => a.race.season.sortOrder - b.race.season.sortOrder || a.race.round - b.race.round);
+  const first = ordered[0];
+  const teams = new Set(automatic.autoPastTeams);
+  for (const result of archive) if (result.teamName && result.teamName !== currentTeamName) teams.add(result.teamName);
+  return {
+    ...automatic,
+    autoRaceStarts: automatic.autoRaceStarts + starts.length,
+    autoWins: automatic.autoWins + classified.filter((result) => result.position === 1).length,
+    autoPodiums: automatic.autoPodiums + classified.filter((result) => (result.position ?? 99) <= 3).length,
+    autoPoles: automatic.autoPoles + archive.filter((result) => result.pole).length,
+    autoFastestLaps: automatic.autoFastestLaps + starts.filter((result) => result.fastestLap && result.status !== "DSQ").length,
+    autoPoints: automatic.autoPoints + archive.reduce((sum, result) => sum + result.points, 0),
+    autoFirstGrandPrix: first ? `${first.race.season.name} R${first.race.round} ${first.race.name}` : automatic.autoFirstGrandPrix,
+    autoPastTeams: [...teams].sort((a, b) => a.localeCompare(b, "de")),
+  };
+}
