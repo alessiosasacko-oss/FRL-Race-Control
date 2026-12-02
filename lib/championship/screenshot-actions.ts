@@ -90,7 +90,12 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
       drivers: data.drivers,
       teams: data.teams,
       grid,
-      qualifyingFormat: session === ResultSession.Qualifying ? (existing?.draftPayload?.qualifyingFormat ?? existing?.qualifyingFormat ?? null) as QualifyingFormat | null : null,
+      // Only the short qualifying is driven now; old (archived) seasons keep their own format.
+      qualifyingFormat: session !== ResultSession.Qualifying
+        ? null
+        : selected.race.season.archived
+          ? (existing?.draftPayload?.qualifyingFormat ?? existing?.qualifyingFormat ?? null) as QualifyingFormat | null
+          : QualifyingFormat.Short,
     });
     if (session === ResultSession.Qualifying) {
       grid = new Map(draft.rows.flatMap((row) => (row.driverId ? [[row.driverId, row.position] as [number, number]] : [])));

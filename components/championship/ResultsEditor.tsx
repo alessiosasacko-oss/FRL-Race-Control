@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import {
   ArrowDown,
@@ -81,6 +82,8 @@ import DriverSearchCombobox from "./DriverSearchCombobox";
 type ResultsEditorProps = {
   data: ResultAdminData;
   session: ResultSession;
+  /** "Screenshots einlesen" – shown right below the league / session card */
+  importPanel?: ReactNode;
 };
 
 type RowState = {
@@ -366,6 +369,7 @@ function initialRows(
 export default function ResultsEditor({
   data,
   session,
+  importPanel,
 }: ResultsEditorProps) {
   const existingSession = data.selected?.sessions.find(
     (item) => item.session === session,
@@ -386,10 +390,14 @@ export default function ResultsEditor({
       existingSession?.gapMode ??
       ResultGapMode.ToLeader,
   );
+  // Only the short qualifying is driven now; the format choice stays for archived (old) seasons.
+  const formatChoice = Boolean(data.selected?.race.season.archived);
   const [qualifyingFormat, setQualifyingFormat] = useState<QualifyingFormat | null>(
-    existingSession?.draftPayload?.qualifyingFormat ??
-      existingSession?.qualifyingFormat ??
-      null,
+    formatChoice
+      ? existingSession?.draftPayload?.qualifyingFormat ??
+          existingSession?.qualifyingFormat ??
+          null
+      : QualifyingFormat.Short,
   );
   const publicationId = useId();
   const publicationKey = `result:${data.selected?.race.id ?? 0}:${data.selected?.race.season.league.id ?? 0}:${session}:${existingSession?.updatedAt ?? "new"}:${publicationId}`;
@@ -442,7 +450,7 @@ export default function ResultsEditor({
           setGapMode(parsed.gapMode);
           setDirty(true);
         }
-        if (parsed.qualifyingFormat) {
+        if (parsed.qualifyingFormat && formatChoice) {
           setQualifyingFormat(parsed.qualifyingFormat);
           setDirty(true);
         }
@@ -885,7 +893,9 @@ export default function ResultsEditor({
             </button>
           </>} />
 
-      {session === ResultSession.Qualifying ? (
+      {importPanel}
+
+      {session === ResultSession.Qualifying && formatChoice ? (
         <section className="rounded-2xl border border-blue-500/30 bg-blue-500/5 p-4 sm:p-5">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,28rem)] lg:items-end">
             <div>
