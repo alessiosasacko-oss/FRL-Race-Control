@@ -299,6 +299,15 @@ export default function ScreenshotImportPanel({
               <button type="button" onClick={() => { setResult(null); try { window.sessionStorage.removeItem(summaryKey); } catch { /* ignore */ } }} className="font-semibold text-slate-300 underline">Ausblenden</button>
             </p>
           ) : null}
+          {result.sessions.filter((summary) => summary.warnings?.length).map((summary) => (
+            <div key={`warnings-${summary.session}`} className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-amber-200"><TriangleAlert size={14} />{resultSessionLabels[summary.session]} – bitte prüfen:</p>
+              <ul className="mt-1 space-y-0.5 text-xs text-amber-100/90">
+                {summary.warnings.slice(0, 8).map((warning) => <li key={warning}>• {warning}</li>)}
+                {summary.warnings.length > 8 ? <li>• … und {summary.warnings.length - 8} weitere</li> : null}
+              </ul>
+            </div>
+          ))}
           {result.sessions.filter((summary) => summary.unmatched.length).map((summary) => (
             <div key={`unmatched-${summary.session}`} className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-200"><UserX size={14} />{resultSessionLabels[summary.session]} – Fahrer im Editor wählen:</span>

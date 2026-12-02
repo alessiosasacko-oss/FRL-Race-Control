@@ -10,6 +10,7 @@ import {
   appendScreenshotRows,
   buildScreenshotDraft,
   continuesList,
+  dedupeDraftRows,
   screenshotGamertag,
   mergeScreenshotRows,
   parseScreenshotReading,
@@ -26,6 +27,8 @@ export type ScreenshotSessionSummary = {
   matched: number;
   unmatched: string[];
   uncertain: number;
+  /** Things to check (merged duplicates, odd times, missing places …) */
+  warnings: string[];
 };
 
 export type ScreenshotApplyResult = { status: "success" | "error"; message: string; sessions: ScreenshotSessionSummary[] };
@@ -76,7 +79,7 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
     const group = grouped.get(session);
     if (!group) continue;
     const label = resultSessionLabels[session];
-    const base = { session, label, rows: 0, matched: 0, unmatched: [] as string[], uncertain: 0 };
+    const base = { session, label, rows: 0, matched: 0, unmatched: [] as string[], uncertain: 0, warnings: [] as string[] };
     if (session === ResultSession.Sprint && !selected.race.sprint) {
       sessions.push({ ...base, status: "skipped", message: "Sprint erkannt, aber dieses Rennwochenende hat keinen Sprint." });
       continue;
@@ -87,9 +90,12 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
       continue;
     }
 
+    const combined = mergeScreenshotRows(group.map((reading) => reading.rows));
+    const previousDraft = existing?.publicationStatus === ResultPublicationStatus.Draft ? existing.draftPayload?.results ?? [] : [];
     const draft = buildScreenshotDraft({
+      poleTime: previousDraft.find((row) => row.position === 1)?.qualifyingTimeInput ?? null,
       session,
-      rows: mergeScreenshotRows(group.map((reading) => reading.rows)),
+      rows: combined.rows,
       drivers: data.drivers,
       teams: data.teams,
       grid,
@@ -101,11 +107,18 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
           : QualifyingFormat.Short,
     });
     // A further picture of the same list (P15 onwards) is added to the draft instead of replacing it.
-    const previousRows = existing?.publicationStatus === ResultPublicationStatus.Draft ? existing.draftPayload?.results ?? [] : [];
+    const previousRows = previousDraft;
     const appended = previousRows.length > 0 && continuesList(draft.screenPositions);
-    const rows = appended
+    const joined = appended
       ? appendScreenshotRows(previousRows.map((row) => ({ ...row, notes: row.notes ?? null })) as typeof draft.rows, draft.rows, draft.screenPositions)
       : draft.rows;
+    // Last safety net: never the same driver / gamertag twice.
+    const { rows, removed } = dedupeDraftRows(joined);
+    const warnings = [
+      ...combined.merged.map((pair) => `Zusammengeführt (gleicher Fahrer auf zwei Bildern): ${pair}`),
+      ...removed.map((name) => `Doppelt entfernt: ${name}`),
+      ...draft.warnings,
+    ];
     const unmatched = rows.flatMap((row) => (row.driverId ? [] : [screenshotGamertag(row.notes) ?? "unbekannt"]));
     if (session === ResultSession.Qualifying) {
       grid = new Map(rows.flatMap((row) => (row.driverId ? [[row.driverId, row.position] as [number, number]] : [])));
@@ -137,6 +150,7 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
       matched: rows.length - unmatched.length,
       unmatched,
       uncertain: draft.uncertain,
+      warnings,
     });
   }
 
