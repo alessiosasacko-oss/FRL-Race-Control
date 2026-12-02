@@ -623,6 +623,23 @@ export default function ResultsEditor({
     return { calculationByKey: calculations, fastestDrivers: fastest, pointsByKey: points };
   }, [data.scoring, data.selected?.race.doublePoints, deferredRows, gapMode, historicalPenalties, session]);
 
+  // Qualifying: lap time and gap to pole side by side.
+  const gapToPoleByKey = useMemo(() => {
+    const gaps = new Map<string, string>();
+    if (session !== ResultSession.Qualifying) return gaps;
+    const times = rows.map((row) => {
+      const input = (row.qualifyingTimeInput || row.q3TimeInput || row.q2TimeInput || row.q1TimeInput).trim();
+      // "+0.545" is a gap, not a lap time: flag it instead of treating it as the fastest lap.
+      if (input.startsWith("+")) gaps.set(row.key, "Rundenzeit statt Abstand eintragen");
+      return { key: row.key, ms: row.status === ResultStatus.Finished && input && !input.startsWith("+") ? parseFastestLapInput(input) : null };
+    });
+    const valid = times.filter((entry): entry is { key: string; ms: number } => entry.ms !== null && entry.ms > 0);
+    if (!valid.length) return gaps;
+    const pole = Math.min(...valid.map((entry) => entry.ms));
+    for (const entry of valid) gaps.set(entry.key, entry.ms === pole ? "Pole" : `+${formatTiming(entry.ms - pole)}`);
+    return gaps;
+  }, [rows, session]);
+
   const updateRow = useCallback((rowKey: string, patch: Partial<RowState>): void => {
     setDirty(true);
     setRows((current) =>
@@ -1023,7 +1040,7 @@ export default function ResultsEditor({
                 <th className="min-w-40 px-3 py-3">Team</th>
                 <th className="min-w-36 px-3 py-3">Status</th>
                 <th className="min-w-36 px-3 py-3">{session === ResultSession.Qualifying ? "Rundenzeit" : "Zeit / Gap"}</th>
-                {session !== ResultSession.Qualifying ? <th className="min-w-36 px-3 py-3">Fastest Lap</th> : null}
+                {session !== ResultSession.Qualifying ? <th className="min-w-36 px-3 py-3">Fastest Lap</th> : <th className="min-w-28 px-3 py-3">Abstand</th>}
                 <th className="min-w-24 px-3 py-3 text-right">
                   Punkte
                 </th>
@@ -1047,6 +1064,7 @@ export default function ResultsEditor({
                   calculation={calculationByKey.get(row.key)}
                   points={pointsByKey.get(row.key) ?? 0}
                   fastest={fastestDrivers.has(row.key)}
+                  gapToPole={gapToPoleByKey.get(row.key)}
                   imported={historicalPenalties.get(Number(row.driverId)) ?? noHistoricalPenalty}
                   onUpdate={updateRow}
                   onSelectDriver={selectDriver}
@@ -1077,6 +1095,7 @@ export default function ResultsEditor({
               calculation={calculationByKey.get(row.key)}
               points={pointsByKey.get(row.key) ?? 0}
               fastest={fastestDrivers.has(row.key)}
+              gapToPole={gapToPoleByKey.get(row.key)}
                 imported={historicalPenalties.get(Number(row.driverId)) ?? noHistoricalPenalty}
                 onUpdate={updateRow}
                 onSelectDriver={selectDriver}
@@ -1321,6 +1340,8 @@ type SharedRowProps = {
   >[number] | undefined;
   points: number;
   fastest: boolean;
+  /** Qualifying: gap to the pole time ("Pole", "+0.545"), shown next to the lap time. */
+  gapToPole?: string;
   imported: HistoricalPenaltySummary;
   onUpdate: (rowKey: string, patch: Partial<RowState>) => void;
   onSelectDriver: (rowKey: string, driverId: number) => void;
@@ -1586,6 +1607,7 @@ function DesktopRowComponent({
   calculation,
   points,
   fastest,
+  gapToPole,
   imported,
   onUpdate,
   onSelectDriver,
@@ -1687,6 +1709,11 @@ function DesktopRowComponent({
           className="form-control"
         />
       </td>
+      {session === ResultSession.Qualifying ? (
+        <td className="px-3 py-3 font-mono text-sm tabular-nums">
+          <span className={gapToPole === "Pole" ? "font-bold text-violet-300" : gapToPole?.startsWith("+") ? "text-slate-300" : "font-sans text-xs font-semibold text-amber-300"}>{gapToPole ?? "–"}</span>
+        </td>
+      ) : null}
       {session !== ResultSession.Qualifying ? <td className="px-3 py-3">
         <input
           data-result-cell
@@ -1825,6 +1852,7 @@ function MobileRowComponent(props: SharedRowProps) {
     qualifyingFormat,
     calculation,
     points,
+    gapToPole,
     imported,
     onUpdate,
     onSelectDriver,
@@ -1925,6 +1953,9 @@ function MobileRowComponent(props: SharedRowProps) {
               placeholder={session === ResultSession.Qualifying ? "1:21.456" : index === 0 ? "Sieger" : "+4.321"}
               className="form-control mt-1 min-h-11"
             />
+            {session === ResultSession.Qualifying && gapToPole ? (
+              <span className={`mt-1 block font-mono text-xs normal-case tracking-normal ${gapToPole === "Pole" ? "font-bold text-violet-300" : gapToPole.startsWith("+") ? "text-slate-400" : "text-amber-300"}`}>{gapToPole.startsWith("+") || gapToPole === "Pole" ? `Abstand: ${gapToPole}` : gapToPole}</span>
+            ) : null}
           </label>
         </div>
         <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-900/60 p-3 text-sm">
