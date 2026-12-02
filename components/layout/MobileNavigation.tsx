@@ -17,6 +17,17 @@ import {
   leagueNavigationItems,
 } from "./navigation";
 import TeamChannelGroup, { type TeamChannelList } from "./TeamChannelGroup";
+import DiscordRefreshButton from "./DiscordRefreshButton";
+
+/** Short labels for the bottom bar so nothing gets cut off on small phones. */
+const mobileLabels: Record<string, string> = {
+  "/dashboard": "Start",
+  "/championship": "WM",
+  "/calendar": "Kalender",
+  "/results": "Ergebnisse",
+  "/notifications": "Meldungen",
+  "/team": "Team",
+};
 
 type MobileNavigationProps = {
   user: AuthenticatedUser;
@@ -83,7 +94,7 @@ export default function MobileNavigation({
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.64rem] font-bold uppercase tracking-[0.04em] transition ${
+              className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.72rem] font-semibold transition ${
                   active ? "text-white" : "text-[var(--color-text-muted)]"
               }`}
             >
@@ -93,7 +104,7 @@ export default function MobileNavigation({
               <span className="flex h-7 min-w-10 items-center justify-center">
                 <Icon size={19} className={active ? "text-[var(--color-primary)]" : undefined} />
               </span>
-              <span className="max-w-full truncate">{item.name}</span>
+              <span className="max-w-full truncate">{mobileLabels[item.href] ?? item.name}</span>
             </Link>
           );
         })}
@@ -102,7 +113,7 @@ export default function MobileNavigation({
           onClick={() => setOpen(true)}
           aria-expanded={open}
           aria-controls="mobile-navigation-drawer"
-          className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.64rem] font-bold uppercase tracking-[0.04em] text-[var(--color-text-muted)]"
+          className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.72rem] font-semibold text-[var(--color-text-muted)]"
         >
           <span className="flex h-7 min-w-10 items-center justify-center">
             <Menu size={20} />
@@ -140,14 +151,18 @@ export default function MobileNavigation({
                   <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-slate-500">Alle Bereiche</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Navigation schließen"
-                className="flex size-11 items-center justify-center rounded-md border border-slate-700 text-slate-300"
-              >
-                <X size={20} />
-              </button>
+              <div className="flex items-center gap-2">
+                {/* Discord refresh moved here from the top bar on phones. */}
+                {canManageAdministration ? <DiscordRefreshButton /> : null}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Navigation schließen"
+                  className="flex size-11 items-center justify-center rounded-md border border-slate-700 text-slate-300"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </header>
 
             <div className="flex-1 space-y-6 overflow-y-auto p-4">

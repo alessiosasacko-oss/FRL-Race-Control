@@ -47,7 +47,7 @@ export default function PageHeader({
                 <Icon size={21} />
               </span>
             ) : null}
-            <h1 className="break-words text-[1.9rem] font-black uppercase leading-[0.95] tracking-[-0.01em] text-white sm:text-4xl lg:text-[2.6rem]">
+            <h1 className="min-w-0 break-words text-[clamp(1.35rem,6.4vw,1.9rem)] font-black uppercase leading-[0.95] tracking-[-0.01em] text-white [overflow-wrap:anywhere] sm:text-4xl lg:text-[2.6rem]">
               {title}
             </h1>
           </div>

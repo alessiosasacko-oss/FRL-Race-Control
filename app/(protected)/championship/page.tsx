@@ -106,7 +106,7 @@ export default async function ChampionshipPage({
 
         <nav
           aria-label="Liga auswählen"
-          className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+          className="scroll-strip -mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
         >
           {data.leagues.map((league, index) => (
             <Link

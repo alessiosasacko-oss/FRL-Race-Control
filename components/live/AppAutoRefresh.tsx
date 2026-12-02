@@ -335,10 +335,11 @@ function LiveIndicator({ status, updatedAt }: { status: LiveStatus; updatedAt: n
       role="status"
       aria-live="polite"
       title={updatedAt ? `Zuletzt aktualisiert: ${new Intl.DateTimeFormat("de-DE", { timeStyle: "medium" }).format(new Date(updatedAt))}` : content.label}
-      className={`fixed right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex min-h-11 max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border bg-slate-950/90 px-3 text-xs font-bold shadow-lg backdrop-blur lg:right-4 lg:bottom-4 ${content.style}`}
+      className={`fixed right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-full border bg-slate-950/90 text-xs font-bold shadow-lg backdrop-blur lg:right-4 lg:bottom-4 lg:min-h-11 lg:px-3 ${status === "live" ? "size-9 justify-center opacity-80 lg:size-auto lg:opacity-100" : "min-h-11 px-3"} ${content.style}`}
     >
       <Icon size={14} />
-      <span className="truncate">{content.label}</span>
+      {/* On phones the normal "Live" state is just a small dot-sized badge so it does not cover content. */}
+      <span className={status === "live" ? "sr-only lg:not-sr-only lg:truncate" : "truncate"}>{content.label}</span>
     </div>
   );
 }

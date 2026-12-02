@@ -104,7 +104,7 @@ export default async function ResultPage({
         />
 
         {leagueChips.length > 1 ? (
-          <nav aria-label="Liga wählen" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+          <nav aria-label="Liga wählen" className="scroll-strip -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             {leagueChips.map((league, index) => (
               <Link
                 key={league.id}

@@ -33,14 +33,19 @@ export default function Topbar({
           alt=""
           width={34}
           height={34}
-          className="rounded-md lg:hidden"
+          className="shrink-0 rounded-md lg:hidden"
         />
         <RouteContext teamChannels={teamChannels} />
       </div>
-      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         <GlobalSearch />
-        {canToggleMaintenance ? <MaintenanceToggle enabled={maintenanceEnabled} /> : null}
-        {canRefreshDiscord ? <DiscordRefreshButton /> : null}
+        {/* On phones these two live in the "Mehr" menu so the page title keeps its space. */}
+        {canToggleMaintenance || canRefreshDiscord ? (
+          <div className="hidden items-center gap-2.5 sm:flex">
+            {canToggleMaintenance ? <MaintenanceToggle enabled={maintenanceEnabled} /> : null}
+            {canRefreshDiscord ? <DiscordRefreshButton /> : null}
+          </div>
+        ) : null}
         <Link
           href="/notifications"
           aria-label="Benachrichtigungen öffnen"
