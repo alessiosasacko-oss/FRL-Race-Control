@@ -746,6 +746,7 @@ summary {
   /* Segmented control (Fahrer / Teams …). */
   .segmented {
     @apply inline-flex max-w-full overflow-x-auto rounded-md border p-1;
+    scrollbar-width: none;
     border-color: var(--color-border);
     background: var(--color-background-elevated);
   }
@@ -888,4 +889,14 @@ summary {
 
 @media (prefers-reduced-motion: reduce) {
   [class*="maintenance-bar"] { animation: none !important; }
+}
+
+/* Horizontal tab strips (F1–F6, Reiter): swipeable without a visible scrollbar. */
+.scroll-strip {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.scroll-strip::-webkit-scrollbar {
+  display: none;
 }

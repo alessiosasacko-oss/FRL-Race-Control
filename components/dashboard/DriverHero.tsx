@@ -36,12 +36,12 @@ export default function DriverHero({ data }: { data: DashboardData }) {
         ) : (
           <p className="mt-4 max-w-md text-sm leading-6 text-slate-300">Noch kein Fahrerprofil zugeordnet. Dein Dashboard bleibt trotzdem vollständig nutzbar.</p>
         )}
-        <div className="mt-7 grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-7 grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
           <HeroMetric label="WM-Position" value={standing ? `P${standing.position}` : "–"} gold={standing?.position === 1} />
           <HeroMetric label="Punkte" value={standing ? standing.points : "–"} />
-          <HeroMetric label="Rückstand" value={standing ? (standing.gapToLeader === 0 ? "WM-FÜHRENDER" : `${standing.gapToLeader} Pkt.`) : "Keine Wertung"} />
+          <HeroMetric label="Rückstand" value={standing ? (standing.gapToLeader === 0 ? "Führend" : `${standing.gapToLeader} Pkt.`) : "–"} />
         </div>
-        {standing ? <p className="mt-3 text-xs font-semibold text-slate-400">{standing.wins} Siege · {standing.podiums} Podien</p> : null}
+        {standing ? <p className="mt-3 text-xs font-semibold text-slate-400">{standing.wins} {standing.wins === 1 ? "Sieg" : "Siege"} · {standing.podiums} {standing.podiums === 1 ? "Podium" : "Podien"}</p> : null}
         {driver ? <Link href={`/drivers/${driver.id}`} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-600 bg-white/[0.04] px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-white transition hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"><UserRound size={16} /> Fahrerprofil öffnen</Link> : null}
       </div>
 
@@ -59,9 +59,9 @@ export default function DriverHero({ data }: { data: DashboardData }) {
 
 function HeroMetric({ label, value, gold = false }: { label: string; value: string | number; gold?: boolean }) {
   return (
-    <div className={`rounded-2xl border bg-black/20 p-3 backdrop-blur ${gold ? "border-amber-400/40" : "border-white/10"}`}>
-      <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-slate-500">{label}</p>
-      <p className={`mt-1 text-lg font-black ${gold ? "text-amber-300" : "text-white"}`}>{value}</p>
+    <div className={`min-w-0 rounded-2xl border bg-black/20 p-2.5 backdrop-blur sm:p-3 ${gold ? "border-amber-400/40" : "border-white/10"}`}>
+      <p className="truncate text-[0.6rem] font-bold uppercase tracking-[0.1em] text-slate-500 sm:text-[0.65rem] sm:tracking-[0.14em]">{label}</p>
+      <p className={`mt-1 truncate text-base font-black sm:text-lg ${gold ? "text-amber-300" : "text-white"}`}>{value}</p>
     </div>
   );
 }

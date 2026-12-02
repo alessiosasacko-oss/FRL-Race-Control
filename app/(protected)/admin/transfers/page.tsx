@@ -33,7 +33,7 @@ export default async function TransferMarketPage({ searchParams }: Props) {
       <div className="page-stack min-w-0">
         <PageHeader title="Transfermarkt" subtitle="Fahrer kaufen und verkaufen, Ablösen und Vertragsauflösungen buchen, Marktwerte je Liga pflegen." eyebrow="Transfers" icon={ArrowRightLeft} backHref="/admin" backLabel="Zurück zur Administration" />
 
-        <nav aria-label="Transfermarkt-Bereiche" className="flex gap-2 overflow-x-auto">
+        <nav aria-label="Transfermarkt-Bereiche" className="scroll-strip flex gap-2 overflow-x-auto">
           {tabs.map((entry) => {
             const Icon = entry.icon;
             const active = entry.key === tab;

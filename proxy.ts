@@ -4,6 +4,7 @@ const publicRoutes = new Set([
   "/",
   "/login",
   "/offline",
+  "/start",
   "/manifest.webmanifest",
   "/sw.js",
 ]);
@@ -31,9 +32,9 @@ export function proxy(request: NextRequest) {
     request.cookies.has(cookieName),
   );
 
-  // Already signed in (session lasts 30 days): skip the start page and go straight to the dashboard.
+  // Already signed in (session lasts 30 days): show the instant splash, which opens the dashboard.
   if (pathname === "/" && hasSessionCookie) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+    return NextResponse.rewrite(new URL("/start", request.url));
   }
 
   if (
