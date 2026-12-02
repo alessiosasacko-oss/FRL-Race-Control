@@ -9,6 +9,20 @@ import { parseFastestLapInput, parseGapInput } from "./result-engine";
 
 export type ScreenshotKind = "race" | "sprint" | "qualifying" | "other";
 
+const NOTE_PREFIX = "Screenshot: ";
+const NOTE_SUFFIX = " – bitte Fahrer wählen";
+
+/** Note kept on a row whose gamertag is not (yet) a driver of the app. */
+export function screenshotNote(gamertag: string): string {
+  return `${NOTE_PREFIX}${gamertag}${NOTE_SUFFIX}`;
+}
+
+/** The gamertag of such a row, so the editor can show it in the driver field. */
+export function screenshotGamertag(notes: string | null | undefined): string | null {
+  if (!notes?.startsWith(NOTE_PREFIX) || !notes.endsWith(NOTE_SUFFIX)) return null;
+  return notes.slice(NOTE_PREFIX.length, notes.length - NOTE_SUFFIX.length).trim() || null;
+}
+
 export type ScreenshotRow = {
   /** Number as text, or DNF / DNS / DSQ */
   position: string;
@@ -316,7 +330,7 @@ export function buildScreenshotDraft(input: {
       manualDisqualified: false,
       licensePoints: 0,
       manualOverrideReason: null,
-      notes: driver ? null : `Screenshot: ${row.driver} – bitte Fahrer wählen`,
+      notes: driver ? null : screenshotNote(row.driver),
       substitute: false,
     };
   });

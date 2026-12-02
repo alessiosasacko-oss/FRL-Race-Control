@@ -94,3 +94,12 @@ test("the same driver is never used twice", () => {
   const draft = buildScreenshotDraft({ session: ResultSession.Race, rows: [row({}), row({ position: "2", driver: "Max Verstappen" })], drivers, teams });
   assert.deepEqual(draft.rows.map((entry) => entry.driverId), [1, null]);
 });
+
+test("unknown gamertags are kept in a note the editor can read back", async () => {
+  const { screenshotGamertag, screenshotNote } = await import("./screenshot-format");
+  assert.equal(screenshotGamertag(screenshotNote("Ski-Axel3")), "Ski-Axel3");
+  assert.equal(screenshotGamertag("Eigene Notiz"), null);
+  assert.equal(screenshotGamertag(null), null);
+  const draft = buildScreenshotDraft({ session: ResultSession.Race, rows: [row({ driver: "GammelMaster343" })], drivers, teams });
+  assert.equal(screenshotGamertag(draft.rows[0].notes), "GammelMaster343");
+});

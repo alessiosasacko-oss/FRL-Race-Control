@@ -77,6 +77,7 @@ import {
 } from "@/lib/championship/types";
 import ActionMessage from "./ActionMessage";
 import ResultsContextHeader from "./ResultsContextHeader";
+import { screenshotGamertag } from "@/lib/championship/screenshot-format";
 import DriverSearchCombobox from "./DriverSearchCombobox";
 
 type ResultsEditorProps = {
@@ -229,9 +230,10 @@ function initialRows(
       return {
         key: `draft-${index}-${result.driverId ?? "empty"}`,
         driverId: result.driverId ? String(result.driverId) : "",
+        // Gamertags read from a screenshot that are no driver yet stay visible in the field.
         driverQuery: driver
           ? `${driver.name} · #${driver.number}`
-          : "",
+          : screenshotGamertag(result.notes) ?? "",
         representedTeamId: result.representedTeamId
           ? String(result.representedTeamId)
           : "",
@@ -443,7 +445,7 @@ export default function ResultsEditor({
       };
       const restoreTimer = window.setTimeout(() => {
         if (parsed.rows?.length) {
-          setRows(parsed.rows);
+          setRows(parsed.rows.map((row) => (!row.driverId && !row.driverQuery && screenshotGamertag(row.notes) ? { ...row, driverQuery: screenshotGamertag(row.notes) ?? "" } : row)));
           setDirty(true);
         }
         if (parsed.gapMode) {
@@ -651,6 +653,8 @@ export default function ResultsEditor({
         : "",
       substitute: driver.replacement,
     });
+    // The driver is chosen now: drop the "Screenshot: … bitte Fahrer wählen" reminder.
+    setRows((current) => current.map((row) => (row.key === rowKey && screenshotGamertag(row.notes) ? { ...row, notes: "" } : row)));
   }, [data.drivers, updateRow]);
 
   const moveRow = useCallback((rowKey: string, direction: -1 | 1): void => {
