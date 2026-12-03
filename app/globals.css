@@ -900,3 +900,35 @@ summary {
 .scroll-strip::-webkit-scrollbar {
   display: none;
 }
+
+/* ------------------------------------------------------------------ */
+/* Phones: every tap counts right away                                  */
+/* ------------------------------------------------------------------ */
+
+/* No waiting for a possible double-tap zoom: a single tap fires immediately. */
+html {
+  touch-action: manipulation;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  /* Visible feedback the moment a finger touches a button or link. */
+  a:active,
+  button:not(:disabled):active,
+  summary:active,
+  [role="button"]:active,
+  .league-chip:active,
+  .segmented-item:active {
+    opacity: 0.7;
+    transition: none;
+  }
+
+  /*
+   * Blur behind cards and overlays is very expensive on iPhones: scrolling lags and
+   * taps get lost. Keep it only on the top bar and the bottom navigation.
+   */
+  .surface-panel,
+  [class*="backdrop-blur"]:not(.app-mobile-nav):not(.app-topbar) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

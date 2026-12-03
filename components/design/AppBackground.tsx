@@ -22,10 +22,12 @@ export default function AppBackground({
     backgroundSize: presentation.size,
     backgroundPosition: presentation.position,
     backgroundRepeat: presentation.repeat,
-    backgroundAttachment: preview ? "scroll" : settings.imageAttachment.toLowerCase(),
+    // The layer itself stays fixed; background-attachment "fixed" on top of that only costs
+    // performance on iPhones (laggy scrolling, swallowed taps) without changing the look.
+    backgroundAttachment: "scroll",
     opacity: presentation.opacity,
     filter: presentation.filter,
-    transform: presentation.rotation ? `scale(1.2) rotate(${presentation.rotation}deg)` : undefined,
+    transform: presentation.rotation ? `scale(1.2) rotate(${presentation.rotation}deg) translateZ(0)` : "translateZ(0)",
     mixBlendMode: settings.type === "PATTERN" ? presentation.blendMode as CSSProperties["mixBlendMode"] : undefined,
     "--app-pattern-color": settings.patternColor,
   };
