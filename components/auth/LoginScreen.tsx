@@ -1,0 +1,65 @@
+import Image from "next/image";
+import ThemeSurface from "@/components/design/ThemeSurface";
+import { getResolvedTheme } from "@/lib/design/queries";
+import DiscordLoginButton from "./DiscordLoginButton";
+
+/**
+ * Start / sign-in page: one screen, one action. The five start lights go on one
+ * after another and out again ("lights out") – then the sign-in button lights up.
+ */
+export default async function LoginScreen({ callbackUrl, error }: { callbackUrl?: string; error?: string }) {
+  const theme = await getResolvedTheme();
+  return (
+    <ThemeSurface config={theme.config} mode={theme.mode} scope="LOGIN">
+      <main className="login-screen relative isolate flex min-h-[100svh] flex-col overflow-hidden px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-white sm:px-8">
+        {/* Track surface: dark asphalt with the racing line in league blue. */}
+        <div aria-hidden="true" className="login-track pointer-events-none absolute inset-0 -z-10" />
+
+        <header className="mx-auto flex w-full max-w-5xl items-center gap-3">
+          <Image src="/images/frl-logo.png" alt="" width={44} height={44} className="size-11 rounded-lg" priority />
+          <div className="leading-tight">
+            <p className="text-base font-black italic tracking-[-0.01em]">FRL Race Control</p>
+            <p className="text-xs text-slate-400">F1 Realistic League</p>
+          </div>
+        </header>
+
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10 lg:max-w-5xl lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+          <section className="lg:max-w-xl">
+            {/* The start gantry: the one moving element on the page. */}
+            <div className="login-gantry inline-flex gap-2.5 rounded-2xl border border-white/10 bg-black/60 p-3 sm:gap-3 sm:p-3.5" role="img" aria-label="Startampel">
+              {[0, 1, 2, 3, 4].map((light) => (
+                <span key={light} className="login-light" style={{ "--light": light } as React.CSSProperties} />
+              ))}
+            </div>
+
+            <h1 className="mt-8 text-[clamp(3.25rem,15vw,6.5rem)] font-black italic leading-[0.88] tracking-[-0.035em]">
+              Lights out.
+            </h1>
+            <p className="mt-5 max-w-md text-lg leading-relaxed text-slate-300">
+              Ergebnisse, WM-Stand, Teams und Finanzen der FRL – an einem Ort. Anmelden geht mit deinem Discord-Konto.
+            </p>
+          </section>
+
+          <section className="mt-10 w-full lg:mt-0 lg:max-w-sm">
+            <div className="login-cta rounded-3xl border border-white/10 bg-[#0c0e14]/85 p-5 sm:p-6">
+              {error ? (
+                <p role="alert" className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-100">
+                  Die Anmeldung bei Discord wurde nicht abgeschlossen. Tippe noch einmal auf „Mit Discord anmelden“.
+                </p>
+              ) : null}
+              <DiscordLoginButton callbackUrl={callbackUrl} />
+              <p className="mt-4 text-sm leading-6 text-slate-400">
+                Für Mitglieder des FRL-Discords. Deine Rolle dort bestimmt, was du in der App siehst und bearbeiten darfst.
+              </p>
+            </div>
+            <p className="mt-4 text-center text-xs text-slate-500 lg:text-left">Du bleibst 30 Tage angemeldet.</p>
+          </section>
+        </div>
+
+        <footer aria-hidden="true" className="login-watermark pointer-events-none absolute -bottom-[0.14em] -right-[0.06em] -z-10 select-none font-black italic leading-none tracking-[-0.06em] text-white/[0.03]">
+          FRL
+        </footer>
+      </main>
+    </ThemeSurface>
+  );
+}

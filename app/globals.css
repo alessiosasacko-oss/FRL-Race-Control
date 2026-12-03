@@ -932,3 +932,87 @@ html {
     backdrop-filter: none !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Sign-in page: start lights                                          */
+/* ------------------------------------------------------------------ */
+
+.login-screen {
+  background: #07080b;
+}
+
+.login-track {
+  background:
+    radial-gradient(110% 65% at 88% 8%, color-mix(in srgb, var(--color-primary) 24%, transparent), transparent 62%),
+    radial-gradient(80% 50% at 0% 100%, rgba(225, 6, 0, 0.08), transparent 70%),
+    linear-gradient(180deg, #07080b 0%, #0b0d12 55%, #07080b 100%);
+}
+
+/* The racing line: one diagonal stroke in league blue. */
+.login-track::after {
+  content: "";
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: 22%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-primary) 45%, transparent);
+  opacity: 0.45;
+  transform: rotate(-7deg);
+}
+
+.login-watermark {
+  font-size: clamp(12rem, 48vw, 34rem);
+}
+
+.login-light {
+  display: block;
+  width: clamp(2.6rem, 12vw, 3.6rem);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #3b0b0b, #170404 72%);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.05);
+  /* Lights come on one by one, then all go out together – like a real start. */
+  animation:
+    login-light-on 0.08s linear calc(0.5s + var(--light) * 0.5s) forwards,
+    login-light-off 0.12s linear 3.4s forwards;
+}
+
+@keyframes login-light-on {
+  to {
+    background: radial-gradient(circle at 35% 30%, #ff7a6e, #e10600 55%, #6e0200);
+    box-shadow: 0 0 26px 5px rgba(225, 6, 0, 0.55), inset 0 0 0 2px rgba(255, 255, 255, 0.14);
+  }
+}
+
+@keyframes login-light-off {
+  to {
+    background: radial-gradient(circle at 35% 30%, #3b0b0b, #170404 72%);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* Lights out → the sign-in lights up. */
+.login-cta {
+  animation: login-go 0.7s ease-out 3.45s both;
+}
+
+@keyframes login-go {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  to {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent), 0 24px 70px -24px var(--color-primary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-light {
+    animation: none;
+  }
+
+  .login-cta {
+    animation: none;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent);
+  }
+}
