@@ -12,7 +12,6 @@ import type { NavigationSettings } from "@/lib/design/theme";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import ActiveNavLink from "./ActiveNavLink";
-import TeamChannelGroup, { type TeamChannelList } from "./TeamChannelGroup";
 import {
   administrationNavigationItems,
   driverNavigationItems,
@@ -22,7 +21,6 @@ import {
 type SidebarProps = {
   user: AuthenticatedUser;
   settings: NavigationSettings;
-  teamChannels: TeamChannelList;
 };
 
 type NavigationItem = {
@@ -32,7 +30,7 @@ type NavigationItem = {
   permission: Permission;
 };
 
-export default function Sidebar({ user, settings, teamChannels }: SidebarProps) {
+export default function Sidebar({ user, settings }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
   const canManageAdministration = hasPermission(
@@ -65,8 +63,7 @@ export default function Sidebar({ user, settings, teamChannels }: SidebarProps) 
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-5 pt-2">
         <SidebarGroup pathname={pathname} label="Rennbetrieb" items={driverNavigationItems.filter((item) => hasPermission(user.roles, item.permission))} />
-        <SidebarGroup pathname={pathname} label="Paddock" items={leagueNavigationItems.filter((item) => item.href !== "/team" && hasPermission(user.roles, item.permission))} />
-        {hasPermission(user.roles, Permission.ViewRaceControl) ? <TeamChannelGroup pathname={pathname} teamChannels={teamChannels} /> : null}
+        <SidebarGroup pathname={pathname} label="Paddock" items={leagueNavigationItems.filter((item) => hasPermission(user.roles, item.permission))} />
         {canManageAdministration ? (
           <SidebarGroup
             pathname={pathname}

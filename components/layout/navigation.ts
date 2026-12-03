@@ -17,7 +17,6 @@ import {
   Map,
   Palette,
   Settings2,
-  Shield,
   Trophy,
   Archive,
   BarChart3,
@@ -39,7 +38,6 @@ export const leagueNavigationItems = [
   { name: "Teams", href: "/teams", icon: Flag, permission: Permission.ViewMasterData },
   { name: "Statistiken", href: "/statistiken", icon: BarChart3, permission: Permission.ViewChampionship },
   { name: "Finanzen", href: "/finance", icon: Landmark, permission: Permission.ViewFinance },
-  { name: "Mein Team", href: "/team", icon: Shield, permission: Permission.ViewRaceControl },
 ] as const;
 
 export const administrationNavigationItems = [

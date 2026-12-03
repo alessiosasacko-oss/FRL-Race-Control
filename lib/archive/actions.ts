@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { normalizeCountryCode } from "@/lib/countries";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { reconcileDriverCareerStatsMany } from "@/lib/drivers/career-stats";
@@ -69,12 +70,14 @@ export async function linkArchiveDriverAction(_previous: ArchiveActionState, for
   const rawDriver = formData.get("driverId");
   const driverKey = typeof rawKey === "string" ? archiveDriverKey(rawKey) : "";
   const driverId = typeof rawDriver === "string" && /^\d+$/.test(rawDriver) ? Number(rawDriver) : null;
+  const rawCountry = formData.get("countryCode");
+  const countryCode = typeof rawCountry === "string" ? normalizeCountryCode(rawCountry) ?? null : null;
   if (!driverKey) return { status: "error", message: "Name fehlt." };
   try {
-    const result = await linkArchiveDriver(driverKey, driverId);
+    const result = await linkArchiveDriver(driverKey, driverId, countryCode);
     await reconcileDriverCareerStatsMany(result.affectedDriverIds);
     refresh();
-    return { status: "success", message: driverId ? `${result.updated} Ergebnisse zugeordnet.` : "Zuordnung entfernt." };
+    return { status: "success", message: driverId ? `${result.updated} Ergebnisse zugeordnet.` : "Gespeichert." };
   } catch {
     return { status: "error", message: "Die Zuordnung konnte nicht gespeichert werden." };
   }
