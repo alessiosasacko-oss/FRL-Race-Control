@@ -1016,3 +1016,27 @@ html {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent);
   }
 }
+
+/* Welcome tour (components/onboarding/WelcomeTour.tsx) */
+.guide-backdrop {
+  animation: guide-fade 0.25s ease-out both;
+}
+.guide-sheet {
+  animation: guide-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.guide-step {
+  animation: guide-fade 0.22s ease-out both;
+}
+@keyframes guide-fade {
+  from { opacity: 0; }
+}
+@keyframes guide-rise {
+  from { opacity: 0; transform: translateY(1.5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-backdrop,
+  .guide-sheet,
+  .guide-step {
+    animation: none;
+  }
+}

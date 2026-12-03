@@ -4,6 +4,8 @@ import type { AuthenticatedUser } from "@/lib/auth/session";
 import { getResolvedThemeForPreference } from "@/lib/design/queries";
 import { getMaintenanceSettings } from "@/lib/maintenance/maintenance";
 import { Construction } from "lucide-react";
+import WelcomeTour from "@/components/onboarding/WelcomeTour";
+import { buildGuide } from "@/lib/onboarding/guide";
 import MobileNavigation from "./MobileNavigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -43,6 +45,11 @@ export default async function AppShell({ children, user }: AppShellProps) {
           user={user}
           canManageAdministration={canManageAdministration}
           settings={theme.config.navigationSettings}
+        />
+        <WelcomeTour
+          userId={user.id}
+          firstName={user.displayName.trim().split(/\s+/)[0] ?? ""}
+          steps={buildGuide(user.roles)}
         />
       </div>
     </ThemeSurface>
