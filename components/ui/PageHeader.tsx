@@ -29,8 +29,8 @@ export default function PageHeader({
   return (
     <header className="page-header relative isolate overflow-hidden border border-[color-mix(in_srgb,var(--color-border)_88%,transparent)] bg-[var(--color-card)] shadow-[var(--shadow-card)]">
       <div aria-hidden="true" className="hero-grid absolute inset-0 -z-10" />
-      <div className="flex flex-col gap-5 py-5 pl-6 pr-5 sm:py-6 sm:pl-7 sm:pr-6 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-5 py-5 pl-6 pr-5 sm:py-6 sm:pl-7 sm:pr-6 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-8 lg:gap-y-5">
+        <div className="min-w-0 lg:flex-[1_1_36rem]">
           {backHref ? (
             <Link
               href={backHref}
@@ -47,7 +47,7 @@ export default function PageHeader({
                 <Icon size={21} />
               </span>
             ) : null}
-            <h1 className="min-w-0 break-words text-[clamp(1.35rem,6.4vw,1.9rem)] font-black uppercase leading-[0.95] tracking-[-0.01em] text-white [overflow-wrap:anywhere] sm:text-4xl lg:text-[2.6rem]">
+            <h1 className="min-w-0 break-words hyphens-auto text-[clamp(1.35rem,6.4vw,1.9rem)] font-black uppercase leading-[0.95] tracking-[-0.01em] text-white sm:text-4xl lg:text-[2.6rem]">
               {title}
             </h1>
           </div>
@@ -58,7 +58,7 @@ export default function PageHeader({
           ) : null}
         </div>
         {children ? (
-          <div className="grid w-full shrink-0 gap-2 sm:grid-cols-2 lg:flex lg:w-auto lg:items-center">
+          <div className="grid w-full shrink-0 gap-2 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center">
             {children}
           </div>
         ) : null}
