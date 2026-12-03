@@ -16,7 +16,6 @@ import {
   driverNavigationItems,
   leagueNavigationItems,
 } from "./navigation";
-import TeamChannelGroup, { type TeamChannelList } from "./TeamChannelGroup";
 
 /** Short labels for the bottom bar so nothing gets cut off on small phones. */
 const mobileLabels: Record<string, string> = {
@@ -25,14 +24,12 @@ const mobileLabels: Record<string, string> = {
   "/calendar": "Kalender",
   "/results": "Ergebnisse",
   "/notifications": "Meldungen",
-  "/team": "Team",
 };
 
 type MobileNavigationProps = {
   user: AuthenticatedUser;
   canManageAdministration: boolean;
   settings: NavigationSettings;
-  teamChannels: TeamChannelList;
 };
 
 type NavigationItem = {
@@ -51,7 +48,6 @@ export default function MobileNavigation({
   user,
   canManageAdministration,
   settings,
-  teamChannels,
 }: MobileNavigationProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -170,12 +166,9 @@ export default function MobileNavigation({
               <NavigationGroup
                 pathname={pathname}
                 label="Paddock"
-                items={leagueNavigationItems.filter((item) => item.href !== "/team" && hasPermission(user.roles, item.permission))}
+                items={leagueNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
                 onNavigate={() => setOpen(false)}
               />
-              {hasPermission(user.roles, Permission.ViewRaceControl) ? (
-                <TeamChannelGroup pathname={pathname} teamChannels={teamChannels} onNavigate={() => setOpen(false)} />
-              ) : null}
               {canManageAdministration ? (
                 <NavigationGroup
                   pathname={pathname}

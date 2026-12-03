@@ -2418,6 +2418,8 @@ model ArchiveResult {
   /// Optional link to a driver of the app (former drivers stay name-only).
   driverId   Int?
   teamName   String?     @db.VarChar(160)
+  /// Nation of a former driver (app drivers use their profile country)
+  countryCode String?    @db.Char(2)
   pole       Boolean     @default(false)
   fastestLap Boolean     @default(false)
   points     Float       @default(0)

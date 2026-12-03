@@ -16,6 +16,17 @@ async function appDriverIdsByKey(): Promise<Map<string, number>> {
   return new Map([...byKey].filter((entry): entry is [string, number] => entry[1] !== null));
 }
 
+/** Nations already set for former drivers stay set when their next season is imported. */
+async function countriesByKey(keys: readonly string[]): Promise<Map<string, string>> {
+  if (!keys.length) return new Map();
+  const rows = await getPrismaClient().archiveResult.findMany({
+    where: { driverKey: { in: [...keys] }, countryCode: { not: null } },
+    distinct: ["driverKey"],
+    select: { driverKey: true, countryCode: true },
+  });
+  return new Map(rows.map((row) => [row.driverKey, row.countryCode as string]));
+}
+
 /** Names that were already linked by hand keep their link in every later import. */
 async function linkedDriverIdsByKey(keys: readonly string[]): Promise<Map<string, number>> {
   if (!keys.length) return new Map();
@@ -35,7 +46,7 @@ async function linkedDriverIdsByKey(keys: readonly string[]): Promise<Map<string
 export async function importArchiveRaces(races: readonly ArchiveRace[]) {
   const prisma = getPrismaClient();
   const keys = [...new Set(races.flatMap((race) => race.results.map((result) => result.driverKey)))];
-  const [linked, appDrivers] = await Promise.all([linkedDriverIdsByKey(keys), appDriverIdsByKey()]);
+  const [linked, appDrivers, countries] = await Promise.all([linkedDriverIdsByKey(keys), appDriverIdsByKey(), countriesByKey(keys)]);
   const driverIdFor = (key: string) => linked.get(key) ?? appDrivers.get(key) ?? null;
 
   const outcome = await prisma.$transaction(async (tx) => {
@@ -55,7 +66,7 @@ export async function importArchiveRaces(races: readonly ArchiveRace[]) {
     const raceIds: number[] = [];
     const rows: {
       raceId: number; position: number | null; status: string; driverName: string; driverKey: string; driverId: number | null;
-      teamName: string | null; pole: boolean; fastestLap: boolean; points: number;
+      teamName: string | null; countryCode: string | null; pole: boolean; fastestLap: boolean; points: number;
     }[] = [];
     for (const race of races) {
       const seasonId = seasonIds.get(`${race.season}\u0000${race.league}`)!;
@@ -75,6 +86,7 @@ export async function importArchiveRaces(races: readonly ArchiveRace[]) {
           driverKey: result.driverKey,
           driverId: driverIdFor(result.driverKey),
           teamName: result.team,
+          countryCode: countries.get(result.driverKey) ?? null,
           pole: result.pole,
           fastestLap: result.fastestLap,
           points: result.points,
@@ -102,15 +114,15 @@ export async function importArchiveRaces(races: readonly ArchiveRace[]) {
   return outcome;
 }
 
-/** Links every archived result of one name to an app driver (or removes the link). */
-export async function linkArchiveDriver(driverKey: string, driverId: number | null) {
+/** Links every archived result of one name to an app driver (or removes the link) and sets its nation. */
+export async function linkArchiveDriver(driverKey: string, driverId: number | null, countryCode: string | null = null) {
   const prisma = getPrismaClient();
   const previous = await prisma.archiveResult.findMany({
     where: { driverKey, driverId: { not: null } },
     distinct: ["driverId"],
     select: { driverId: true },
   });
-  const updated = await prisma.archiveResult.updateMany({ where: { driverKey }, data: { driverId } });
+  const updated = await prisma.archiveResult.updateMany({ where: { driverKey }, data: { driverId, countryCode } });
   return {
     updated: updated.count,
     affectedDriverIds: [...new Set([...previous.map((row) => row.driverId as number), ...(driverId ? [driverId] : [])])],
@@ -145,13 +157,13 @@ export async function getArchiveOverview() {
     prisma.archiveResult.groupBy({
       by: ["driverKey", "driverId"],
       _count: { _all: true },
-      _max: { driverName: true },
+      _max: { driverName: true, countryCode: true },
     }),
     prisma.driver.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
   ]);
 
   const driverNames = new Map(drivers.map((driver) => [driver.id, driver.name]));
-  const people = new Map<string, { driverKey: string; name: string; results: number; driverId: number | null }>();
+  const people = new Map<string, { driverKey: string; name: string; results: number; driverId: number | null; countryCode: string | null }>();
   for (const row of names) {
     const existing = people.get(row.driverKey);
     const results = (existing?.results ?? 0) + row._count._all;
@@ -160,6 +172,7 @@ export async function getArchiveOverview() {
       name: row._max.driverName ?? row.driverKey,
       results,
       driverId: existing?.driverId ?? row.driverId,
+      countryCode: existing?.countryCode ?? row._max.countryCode ?? null,
     });
   }
 

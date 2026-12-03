@@ -13,7 +13,6 @@ const routeLabels = [
   { path: "/statistiken", title: "Statistiken", context: "Siege, Podien & Quoten" },
   { path: "/drivers", title: "Fahrer", context: "Ligaübersicht" },
   { path: "/teams", title: "Teams", context: "Ligaübersicht" },
-  { path: "/team", title: "Mein Team", context: "Setups & Team-Bereich" },
   { path: "/notifications", title: "Benachrichtigungen", context: "Deine Inbox" },
   { path: "/admin/design", title: "Design & Branding", context: "Globale Markensteuerung" },
   { path: "/admin/tracks", title: "Strecken", context: "Layouts & Rennstreckendaten" },
@@ -28,16 +27,11 @@ const routeLabels = [
   { path: "/settings", title: "Einstellungen", context: "Konto & Präferenzen" },
 ] as const;
 
-export default function RouteContext({ teamChannels = [] }: { teamChannels?: ReadonlyArray<{ id: number; name: string }> }) {
+export default function RouteContext() {
   const pathname = usePathname();
-  // Team area: show the real team name (e.g. "Cadillac") instead of "Mein Team".
-  const teamId = Number(pathname.match(/^\/team\/(\d+)/)?.[1]);
-  const team = teamId ? teamChannels.find((channel) => channel.id === teamId) : undefined;
-  const match = team
-    ? { title: team.name, context: pathname.includes("/setups") ? "Team-Channel · Setups" : "Team-Channel" }
-    : routeLabels.find(
-        (route) => pathname === route.path || pathname.startsWith(`${route.path}/`),
-      );
+  const match = routeLabels.find(
+    (route) => pathname === route.path || pathname.startsWith(`${route.path}/`),
+  );
 
   return (
     <div className="min-w-0">

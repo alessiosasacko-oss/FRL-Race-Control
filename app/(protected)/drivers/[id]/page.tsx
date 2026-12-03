@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, BadgeInfo, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BadgeInfo, BarChart3, MessageCircle, ShieldCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import AppLayout from "@/components/layout/AppLayout";
 import CountryFlag from "@/components/ui/CountryFlag";
@@ -50,11 +50,18 @@ export default async function DriverDetailPage({
             <ArrowLeft size={16} />
             Zur Fahrerübersicht
           </Link>
-          {canManage ? (
-            <Link href="/admin/drivers" className="wizard-primary-button">
-              Fahrer verwalten
+          <div className="flex flex-wrap gap-2">
+            {/* Full statistics of this driver across every season and league. */}
+            <Link href={`/statistiken/fahrer/d${driver.id}`} className="wizard-secondary-button">
+              <BarChart3 size={17} />
+              Statistik
             </Link>
-          ) : null}
+            {canManage ? (
+              <Link href="/admin/drivers" className="wizard-primary-button">
+                Fahrer verwalten
+              </Link>
+            ) : null}
+          </div>
         </div>
 
         <section className="master-card overflow-hidden p-0">

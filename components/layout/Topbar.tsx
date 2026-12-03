@@ -12,14 +12,12 @@ import RouteContext from "./RouteContext";
 type TopbarProps = {
   user: AuthenticatedUser;
   unreadNotifications: number;
-  teamChannels?: ReadonlyArray<{ id: number; name: string }>;
   maintenanceEnabled?: boolean;
 };
 
 export default function Topbar({
   user,
   unreadNotifications,
-  teamChannels = [],
   maintenanceEnabled = false,
 }: TopbarProps) {
   const canRefreshDiscord = hasPermission(user.roles, Permission.ManageAdministration);
@@ -35,7 +33,7 @@ export default function Topbar({
           height={34}
           className="shrink-0 rounded-md lg:hidden"
         />
-        <RouteContext teamChannels={teamChannels} />
+        <RouteContext />
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         <GlobalSearch />

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Archive, Link2, Trash2, UserRound } from "lucide-react";
 import { deleteArchiveSeasonAction, linkArchiveDriverAction, type ArchiveActionState } from "@/lib/archive/actions";
 import type { ArchiveOverview } from "@/lib/archive/archive";
+import CountrySelect from "@/components/ui/CountrySelect";
 
 const initialState: ArchiveActionState = { status: "idle", message: "" };
 
@@ -46,10 +47,11 @@ function SeasonRow({ season }: { season: ArchiveOverview["seasons"][number] }) {
 function NameRow({ person, drivers }: { person: ArchiveOverview["names"][number]; drivers: ArchiveOverview["drivers"] }) {
   const [state, action, pending] = useActionState(linkArchiveDriverAction, initialState);
   const [driverId, setDriverId] = useState(person.driverId ? String(person.driverId) : "");
-  const changed = driverId !== (person.driverId ? String(person.driverId) : "");
+  const [touched, setTouched] = useState(false);
+  const changed = touched || driverId !== (person.driverId ? String(person.driverId) : "");
   return (
     <li className="rounded-xl border border-slate-800 p-3">
-      <form action={action} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center">
+      <form action={action} onChange={() => setTouched(true)} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_auto] sm:items-center">
         <input type="hidden" name="driverKey" value={person.driverKey} />
         <div className="min-w-0">
           <p className="truncate font-bold text-white">{person.name}</p>
@@ -59,6 +61,10 @@ function NameRow({ person, drivers }: { person: ArchiveOverview["names"][number]
           <option value="">– kein App-Fahrer –</option>
           {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}{driver.active ? "" : " (inaktiv)"}</option>)}
         </select>
+        {/* Nation for the nation statistics (app drivers use their profile country). */}
+        <div onClick={() => setTouched(true)} className={driverId ? "opacity-50" : undefined} title={driverId ? "Bei App-Fahrern zählt das Land aus dem Profil" : "Nation des ehemaligen Fahrers"}>
+          <CountrySelect name="countryCode" defaultValue={person.countryCode} required={false} className="form-control min-h-10 w-full" />
+        </div>
         <button disabled={!changed || pending} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-500/40 px-3 text-sm font-bold text-blue-200 hover:bg-blue-500/10 disabled:opacity-40"><Link2 size={15} />{pending ? "…" : "Speichern"}</button>
       </form>
       <Status state={state} />
