@@ -25,6 +25,7 @@ const routeLabels = [
   { path: "/admin", title: "Administration", context: "Race-Control-Werkzeuge" },
   { path: "/profile", title: "Profil", context: "Fahreridentität" },
   { path: "/settings", title: "Einstellungen", context: "Konto & Präferenzen" },
+  { path: "/anleitung", title: "Anleitung", context: "So funktioniert die App" },
 ] as const;
 
 export default function RouteContext() {

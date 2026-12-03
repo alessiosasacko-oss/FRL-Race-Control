@@ -20,6 +20,7 @@ import {
   Trophy,
   Archive,
   BarChart3,
+  BookOpen,
   UserCog,
   Users,
 } from "lucide-react";
@@ -38,6 +39,7 @@ export const leagueNavigationItems = [
   { name: "Teams", href: "/teams", icon: Flag, permission: Permission.ViewMasterData },
   { name: "Statistiken", href: "/statistiken", icon: BarChart3, permission: Permission.ViewChampionship },
   { name: "Finanzen", href: "/finance", icon: Landmark, permission: Permission.ViewFinance },
+  { name: "Anleitung", href: "/anleitung", icon: BookOpen, permission: Permission.ViewRaceControl },
 ] as const;
 
 export const administrationNavigationItems = [
