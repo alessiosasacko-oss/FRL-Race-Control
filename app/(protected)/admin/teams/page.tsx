@@ -7,7 +7,7 @@ import TeamLogoUploader from "@/components/master-data/TeamLogoUploader";
 import TeamDriverRenders from "@/components/master-data/TeamDriverRenders";
 import DiscordSyncPanel from "@/components/master-data/DiscordSyncPanel";
 import { getMemberSyncState } from "@/lib/discord/member-sync";
-import { getDiscordGuildRoles } from "@/lib/teams/discord-roles";
+import { getDiscordGuildRoles, getDiscordGuildTextChannels } from "@/lib/teams/discord-roles";
 import { getPrismaClient } from "@/lib/db/prisma";
 import TeamLogo from "@/components/teams/TeamLogo";
 import CountryFlag from "@/components/ui/CountryFlag";
@@ -46,7 +46,7 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
           getPrismaClient().league.findMany({
             where: { active: true },
             orderBy: { displayOrder: "asc" },
-            select: { id: true, code: true, name: true, discordRoleId: true },
+            select: { id: true, code: true, name: true, discordRoleId: true, discordNumberChannelId: true },
           }),
           getPrismaClient().teamOrganization.findMany({
             where: { active: true, archivedAt: null },
@@ -57,6 +57,7 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
             where: { enabled: true },
             select: { role: true, discordRoleId: true },
           }),
+          getDiscordGuildTextChannels(),
         ])
       : Promise.resolve(null),
   ]);
@@ -87,7 +88,8 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
           <DiscordSyncPanel
             roles={discord[0]}
             lastRun={discord[1]}
-            leagues={discord[2].map((league) => ({ id: league.id, code: league.code, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId }))}
+            channels={discord[5]}
+            leagues={discord[2].map((league) => ({ id: league.id, code: league.code, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId, numberChannelId: league.discordNumberChannelId }))}
             teams={discord[3].map((team) => ({ id: team.id, label: team.name, shortName: team.shortName, discordRoleId: team.discordRoleId }))}
             appRoles={[Role.SuperAdmin, Role.Admin, Role.CoOwner, Role.TableEditor, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.Driver].map((role) => ({
               role,
