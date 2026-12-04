@@ -9,7 +9,6 @@ import { guideIcons } from "./guide-icons";
 export const OPEN_GUIDE_EVENT = "frl:open-guide";
 
 type WelcomeTourProps = {
-  userId: number;
   firstName: string;
   steps: GuideStep[];
 };
@@ -21,25 +20,16 @@ const GAP = 14; // between highlighted menu entry and bubble
 const EDGE = 12; // minimum distance to the screen edge
 const PAD = 6; // spotlight padding around the menu entry
 
-function seenKey(userId: number) {
-  return `frl-guide-seen:${userId}`;
-}
+/** Query parameter set after a brand-new account accepted the privacy policy. */
+export const TOUR_START_PARAM = "tour";
 
-function hasSeen(userId: number): boolean {
-  try {
-    return window.localStorage.getItem(seenKey(userId)) === "1";
-  } catch {
-    // Storage blocked: never force the tour on every visit.
-    return true;
-  }
-}
-
-function markSeen(userId: number) {
-  try {
-    window.localStorage.setItem(seenKey(userId), "1");
-  } catch {
-    // ignore
-  }
+/** Opens the tour once if the URL asks for it, then removes the marker from the URL. */
+function consumeStartParam(): boolean {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get(TOUR_START_PARAM) !== "1") return false;
+  url.searchParams.delete(TOUR_START_PARAM);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  return true;
 }
 
 function visible(element: Element | null): element is HTMLElement {
@@ -64,10 +54,11 @@ function clamp(value: number, min: number, max: number) {
 
 /**
  * Guided tour through the app: dims the screen, highlights one menu entry after
- * another and explains it in a bubble next to it. Opens by itself the first
- * time someone uses the app on a device, and again via OPEN_GUIDE_EVENT.
+ * another and explains it in a bubble next to it. Opens by itself right after
+ * a new account signed up (see lib/privacy/actions.ts), otherwise only via
+ * the "Tour starten" button in the profile (OPEN_GUIDE_EVENT).
  */
-export default function WelcomeTour({ userId, firstName, steps }: WelcomeTourProps) {
+export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [target, setTarget] = useState<{ box: Box; viaMore: boolean } | null>(null);
@@ -76,14 +67,11 @@ export default function WelcomeTour({ userId, firstName, steps }: WelcomeTourPro
   const bubbleRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
 
-  const close = useCallback(() => {
-    markSeen(userId);
-    setOpen(false);
-  }, [userId]);
+  const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
-    // Let the splash screen and the page settle first.
-    const timer = hasSeen(userId) ? null : window.setTimeout(() => setOpen(true), 900);
+    // New account: let the page settle first, then start.
+    const timer = consumeStartParam() ? window.setTimeout(() => setOpen(true), 700) : null;
     const replay = () => {
       setIndex(0);
       setOpen(true);
@@ -93,7 +81,7 @@ export default function WelcomeTour({ userId, firstName, steps }: WelcomeTourPro
       if (timer) window.clearTimeout(timer);
       window.removeEventListener(OPEN_GUIDE_EVENT, replay);
     };
-  }, [userId]);
+  }, []);
 
   const last = index === steps.length - 1;
   const next = useCallback(() => {

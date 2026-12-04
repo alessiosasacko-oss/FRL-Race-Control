@@ -3,23 +3,16 @@
 import { PlayCircle } from "lucide-react";
 import { OPEN_GUIDE_EVENT } from "./WelcomeTour";
 
-type ReplayTourButtonProps = {
-  label?: string;
-  variant?: "primary" | "secondary";
-};
-
-const styles = {
-  primary:
-    "flex min-h-12 items-center justify-center gap-2 rounded-md bg-[var(--color-primary)] px-5 text-sm font-bold uppercase tracking-[0.08em] text-white transition hover:brightness-110",
-  secondary: "wizard-secondary-button",
-} as const;
-
-/** Replays the welcome tour (components/onboarding/WelcomeTour.tsx). */
-export default function ReplayTourButton({ label = "Tour starten", variant = "primary" }: ReplayTourButtonProps) {
+/** Small "Tour starten" button (profile) – replays the welcome tour. */
+export default function ReplayTourButton() {
   return (
-    <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_GUIDE_EVENT))} className={styles[variant]}>
-      <PlayCircle size={18} />
-      {label}
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event(OPEN_GUIDE_EVENT))}
+      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white"
+    >
+      <PlayCircle size={15} />
+      Tour starten
     </button>
   );
 }

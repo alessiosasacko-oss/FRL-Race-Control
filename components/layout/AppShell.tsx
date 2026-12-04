@@ -47,7 +47,6 @@ export default async function AppShell({ children, user }: AppShellProps) {
           settings={theme.config.navigationSettings}
         />
         <WelcomeTour
-          userId={user.id}
           firstName={user.displayName.trim().split(/\s+/)[0] ?? ""}
           steps={buildGuide(user.roles)}
         />

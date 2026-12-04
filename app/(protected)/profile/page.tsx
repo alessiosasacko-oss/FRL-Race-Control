@@ -90,12 +90,12 @@ export default async function ProfilePage() {
                   .join(" · ")}
               </p>
             </div>
-            <div className="flex flex-col gap-2 sm:items-stretch">
-              <ReplayTourButton label="Tutorial starten" variant="secondary" />
+            <div className="flex flex-col items-stretch gap-1 sm:items-end">
               <Link href="/settings" className="wizard-secondary-button">
                 <Settings size={18} />
                 Einstellungen
               </Link>
+              <ReplayTourButton />
             </div>
           </div>
         </section>

@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { BookOpen, RefreshCw, ShieldCheck } from "lucide-react";
+import { RefreshCw, ShieldCheck } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import SettingsForms from "@/components/settings/SettingsForms";
 import PwaInstallPanel from "@/components/pwa/PwaInstallPanel";
 import PushPanel from "@/components/push/PushPanel";
-import ReplayTourButton from "@/components/onboarding/ReplayTourButton";
 import { roleLabels } from "@/domain";
 import { reconnectDiscordAccount } from "@/lib/auth/actions";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
@@ -28,26 +27,6 @@ export default async function SettingsPage() {
         <PushPanel publicKey={process.env.VAPID_PUBLIC_KEY?.trim() || null} />
         <SettingsForms data={data} />
         <PwaInstallPanel />
-        <section className="master-card">
-          <div className="flex items-start gap-3">
-            <span className="rounded-xl bg-[color-mix(in_srgb,var(--color-primary)_15%,transparent)] p-3 text-[var(--color-primary)]">
-              <BookOpen size={22} />
-            </span>
-            <div>
-              <h2 className="text-xl font-semibold text-white">Tutorial</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Die Einführung von deinem ersten Login nochmal ansehen – passend zu deinen Rollen.
-              </p>
-            </div>
-          </div>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <ReplayTourButton label="Tutorial starten" variant="secondary" />
-            <Link href="/anleitung" className="wizard-secondary-button">
-              <BookOpen size={17} />
-              Anleitung öffnen
-            </Link>
-          </div>
-        </section>
         <section className="master-card">
           <div className="flex items-start gap-3">
             <span className="rounded-xl bg-green-500/15 p-3 text-green-400">

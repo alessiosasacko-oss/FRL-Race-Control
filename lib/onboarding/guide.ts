@@ -22,13 +22,9 @@ export type GuideStep = {
   title: string;
   text: string;
   points: string[];
-  /** Page this step explains (Anleitung page) – the tour points at its menu entry. */
+  /** Page this step explains – the tour points at its menu entry. */
   href?: string;
-  hrefLabel?: string;
 };
-
-/** Steps that only exist inside the welcome tour, not on the Anleitung page. */
-export const TOUR_ONLY_STEPS = new Set(["welcome", "done"]);
 
 export function roleSummary(roles: readonly Role[]): string {
   const labels = roles.map((role) => roleLabels[role]).filter(Boolean);
@@ -65,7 +61,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
       "Kacheln lassen sich anordnen, so wie es für dich passt",
     ],
     href: "/dashboard",
-    hrefLabel: "Zum Dashboard",
   });
 
   if (can(Permission.ViewMasterData)) {
@@ -79,7 +74,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
         "Du siehst sofort, welches Wochenende als Nächstes ansteht",
       ],
       href: "/calendar",
-      hrefLabel: "Zum Kalender",
     });
   }
 
@@ -95,7 +89,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
         "Strafen und Korrekturen sind direkt eingerechnet",
       ],
       href: "/championship",
-      hrefLabel: "Zur Meisterschaft",
     });
 
     steps.push({
@@ -109,7 +102,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
         "Ewige Rangliste, filterbar nach Liga und Saison",
       ],
       href: "/statistiken",
-      hrefLabel: "Zu den Statistiken",
     });
   }
 
@@ -123,7 +115,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
       "Erinnerungen vor dem nächsten Rennen",
     ],
     href: "/notifications",
-    hrefLabel: "Zu den Benachrichtigungen",
   });
 
   if (can(Permission.ViewMasterData)) {
@@ -137,7 +128,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
         "Jedes Team mit seinen Fahrern von F1 bis F6",
       ],
       href: "/drivers",
-      hrefLabel: "Zum Fahrerfeld",
     });
   }
 
@@ -152,7 +142,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
         "Jede Buchung nachvollziehbar im Journal",
       ],
       href: "/finance",
-      hrefLabel: "Zu den Finanzen",
     });
   }
 
@@ -168,7 +157,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
         "Alte Saisons kommen über das Archiv dazu",
       ],
       href: "/admin/results",
-      hrefLabel: "Zum Ergebnis-Center",
     });
   }
 
@@ -184,7 +172,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
         "Finanzsystem, Ankündigungen, Automationen und Wartungsmodus",
       ],
       href: "/admin",
-      hrefLabel: "Zur Administration",
     });
   }
 
@@ -199,7 +186,6 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
       "Im Profil siehst du deine Karriere-Zahlen und kannst dein Bild ändern",
     ],
     href: "/settings",
-    hrefLabel: "Zu den Einstellungen",
   });
 
   steps.push({
@@ -207,8 +193,8 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
     icon: "check",
     title: "Alles bereit",
     text: "Das war's schon. Viel Erfolg auf der Strecke!",
-    points: ["Die Tour und alles zum Nachlesen findest du jederzeit hier unter „Anleitung“ – oder im Profil."],
-    href: "/anleitung",
+    points: ["Die Tour kannst du jederzeit in deinem Profil neu starten."],
+    href: "/profile",
   });
 
   return steps;
