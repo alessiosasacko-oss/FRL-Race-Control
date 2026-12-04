@@ -773,6 +773,8 @@ model Season {
   active                   Boolean                   @default(true)
   isCurrent                Boolean                   @default(false)
   archivedAt               DateTime?
+  /// FRL Wrapped: visible to the drivers once set (before that only Tabellen, Inhaber, Co-Inhaber, Staff).
+  wrappedPublishedAt       DateTime?
   league                   League                    @relation("LeagueSeasons", fields: [leagueId], references: [id], onDelete: Restrict)
   participatingLeagues     League[]                  @relation("SeasonParticipation")
   currentForLeagues        League[]                  @relation("CurrentSeason")

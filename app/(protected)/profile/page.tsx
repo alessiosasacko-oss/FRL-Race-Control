@@ -8,6 +8,7 @@ import {
   Gauge,
   Medal,
   Settings,
+  Sparkles,
   Trophy,
   UserRound,
 } from "lucide-react";
@@ -20,6 +21,8 @@ import { getDriverById } from "@/lib/master-data/queries";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
 import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 import ReplayTourButton from "@/components/onboarding/ReplayTourButton";
+import { canManageWrapped } from "@/lib/wrapped/access";
+import { listMyPublishedWrapped } from "@/lib/wrapped/queries";
 
 const statConfig = [
   { key: "races", label: "Rennen", icon: Flag },
@@ -32,7 +35,8 @@ const statConfig = [
 
 export default async function ProfilePage() {
   const user = await requireAuthenticatedUser();
-  const data = await getProfileData(user.id);
+  const [data, myWrapped] = await Promise.all([getProfileData(user.id), listMyPublishedWrapped(user.id)]);
+  const latestWrapped = myWrapped[0] ?? null;
   const driverDetail = data.driver ? await getDriverById(data.driver.id) : null;
   const avatarUrl = driverDetail?.imageUrl ?? data.user.avatarUrl;
   const career = driverDetail?.careerStats;
@@ -96,9 +100,33 @@ export default async function ProfilePage() {
                 Einstellungen
               </Link>
               <ReplayTourButton />
+              {canManageWrapped(user.roles) ? (
+                <Link
+                  href="/admin/wrapped"
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white"
+                >
+                  <Sparkles size={15} />
+                  FRL Wrapped verwalten
+                </Link>
+              ) : null}
             </div>
           </div>
         </section>
+
+        {latestWrapped ? (
+          <Link
+            href={`/wrapped/${latestWrapped.seasonId}`}
+            className="group flex items-center gap-4 rounded-2xl border border-[color-mix(in_srgb,var(--color-primary)_45%,transparent)] bg-[color-mix(in_srgb,var(--color-primary)_14%,var(--color-card))] p-5 transition hover:border-[var(--color-primary)]"
+          >
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white">
+              <Sparkles size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-black italic text-white">Dein FRL Wrapped {latestWrapped.seasonName}</span>
+              <span className="block text-sm text-slate-300">Deine Saison in Zahlen – tippe zum Ansehen.</span>
+            </span>
+          </Link>
+        ) : null}
 
         <section>
           <div className="mb-4 flex items-center gap-3">
