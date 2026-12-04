@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const publicRoutes = new Set([
   "/",
   "/login",
+  "/datenschutz",
   "/offline",
   "/start",
   "/manifest.webmanifest",

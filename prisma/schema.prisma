@@ -403,6 +403,9 @@ model User {
   roles                    Role[]                     @default([DRIVER])
   active                   Boolean                    @default(true)
   lockedAt                 DateTime?
+  /// Datenschutz: wann und welcher Version zugestimmt wurde (lib/privacy/policy.ts).
+  privacyAcceptedAt        DateTime?
+  privacyVersion           String?                    @db.VarChar(32)
   driver                   Driver?
   reportedTickets          FiaTicket[]                @relation("TicketReporter")
   archivedTickets          FiaTicket[]                @relation("TicketArchiver")

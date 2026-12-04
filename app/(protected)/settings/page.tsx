@@ -95,12 +95,18 @@ export default async function SettingsPage() {
               </dd>
             </div>
           </dl>
-          <form action={reconnectDiscordAccount} className="mt-5">
-            <button className="wizard-secondary-button">
-              <RefreshCw size={17} />
-              Discord-Verbindung erneut bestätigen
-            </button>
-          </form>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <form action={reconnectDiscordAccount}>
+              <button className="wizard-secondary-button">
+                <RefreshCw size={17} />
+                Discord-Verbindung erneut bestätigen
+              </button>
+            </form>
+            <Link href="/datenschutz" className="wizard-secondary-button">
+              <ShieldCheck size={17} />
+              Datenschutzerklärung
+            </Link>
+          </div>
         </section>
       </div>
     </AppLayout>

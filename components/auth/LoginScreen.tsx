@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import ThemeSurface from "@/components/design/ThemeSurface";
 import { getResolvedTheme } from "@/lib/design/queries";
 import DiscordLoginButton from "./DiscordLoginButton";
@@ -7,7 +8,7 @@ import DiscordLoginButton from "./DiscordLoginButton";
  * Start / sign-in page: one screen, one action. The five start lights go on one
  * after another and out again ("lights out") – then the sign-in button lights up.
  */
-export default async function LoginScreen({ callbackUrl, error }: { callbackUrl?: string; error?: string }) {
+export default async function LoginScreen({ callbackUrl, error, privacyDeclined }: { callbackUrl?: string; error?: string; privacyDeclined?: boolean }) {
   const theme = await getResolvedTheme();
   return (
     <ThemeSurface config={theme.config} mode={theme.mode} scope="LOGIN">
@@ -47,12 +48,23 @@ export default async function LoginScreen({ callbackUrl, error }: { callbackUrl?
                   Die Anmeldung bei Discord wurde nicht abgeschlossen. Tippe noch einmal auf „Mit Discord anmelden“.
                 </p>
               ) : null}
+              {privacyDeclined ? (
+                <p role="status" className="mb-4 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm leading-6 text-slate-200">
+                  Du wurdest abgemeldet, weil du der Datenschutzerklärung nicht zugestimmt hast. Du kannst dich jederzeit wieder anmelden.
+                </p>
+              ) : null}
               <DiscordLoginButton callbackUrl={callbackUrl} />
               <p className="mt-4 text-sm leading-6 text-slate-400">
                 Für Mitglieder des FRL-Discords. Deine Rolle dort bestimmt, was du in der App siehst und bearbeiten darfst.
               </p>
             </div>
-            <p className="mt-4 text-center text-xs text-slate-500 lg:text-left">Du bleibst 30 Tage angemeldet.</p>
+            <p className="mt-4 text-center text-xs leading-5 text-slate-500 lg:text-left">
+              Du bleibst 30 Tage angemeldet. Welche Discord-Daten wir nutzen, steht in der{" "}
+              <Link href="/datenschutz" className="text-slate-300 underline underline-offset-2 hover:text-white">
+                Datenschutzerklärung
+              </Link>
+              .
+            </p>
           </section>
         </div>
 
