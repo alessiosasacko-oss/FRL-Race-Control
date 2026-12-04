@@ -94,7 +94,7 @@ export async function runDiscordSyncAction(
   if (summary.error) return { status: "error", message: errorMessages[summary.error] ?? "Abgleich fehlgeschlagen. Bitte später erneut versuchen." };
   return {
     status: "success",
-    message: `Abgleich fertig: ${summary.created ? `${summary.created} neue Fahrer, ` : ""}${summary.rolesChanged ? `${summary.rolesChanged} Rollen geändert, ` : ""}${summary.principalsChanged ? `${summary.principalsChanged} Teamchefs eingetragen, ` : ""}${summary.cockpitsFilled ? `${summary.cockpitsFilled} Cockpits besetzt, ` : ""}${summary.assigned} zugeordnet, ${summary.removed} entfernt, ${summary.renamed} Namen aktualisiert${summary.issues.length ? `, ${summary.issues.length} Hinweise` : ""}.`,
+    message: `Abgleich fertig: ${summary.created ? `${summary.created} neue Fahrer, ` : ""}${summary.rolesChanged ? `${summary.rolesChanged} Rollen geändert, ` : ""}${summary.principalsChanged ? `${summary.principalsChanged} Teamchefs eingetragen, ` : ""}${summary.cockpitsFilled ? `${summary.cockpitsFilled} Cockpits besetzt, ` : ""}${summary.rosterChanged ? `${summary.rosterChanged} aus Fahrernummer-Listen übernommen, ` : ""}${summary.assigned} zugeordnet, ${summary.removed} entfernt, ${summary.renamed} Namen aktualisiert${summary.issues.length ? `, ${summary.issues.length} Hinweise` : ""}.`,
   };
 }
 

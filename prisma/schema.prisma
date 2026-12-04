@@ -571,6 +571,8 @@ model Driver {
   number                   Int
   flag                     String                   @db.VarChar(16)
   countryCode              String                   @db.Char(2)
+  /// EA / in-game name from the #fX-fahrernummer list in Discord (used to match result screenshots).
+  eaName                   String?                  @db.VarChar(64)
   imageUrl                 String?                  @db.Text
   resultGraphicImageUrl    String?                  @db.Text
   /// Marktwert in Euro (Grundlage für Fahrerkauf). null = noch nicht festgelegt.

@@ -84,6 +84,7 @@ export default function DiscordSyncPanel({
     summary.created ? `${summary.created} neue Fahrer` : null,
     summary.rolesChanged ? `${summary.rolesChanged} Rollen` : null,
     summary.principalsChanged ? `${summary.principalsChanged} Teamchefs` : null,
+    summary.rosterChanged ? `${summary.rosterChanged} aus Fahrernummer-Listen` : null,
     `${summary.assigned} zugeordnet`, `${summary.removed} entfernt`, `${summary.renamed} Namen`,
   ].filter(Boolean).join(" · ") : "";
 
@@ -112,6 +113,14 @@ export default function DiscordSyncPanel({
             {summary.error ? <span className="font-bold text-red-300">fehlgeschlagen</span> : <span className="font-bold text-white">{counts}</span>}
             <span className="text-slate-500"> · {summary.members} Discord-Mitglieder, {summary.linkedUsers} mit App-Konto</span>
           </p>
+          {summary.roster?.length ? (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-sky-200">{summary.roster.length} Änderungen aus den Fahrernummer-Listen</summary>
+              <ul className="mt-2 space-y-1 text-slate-400">
+                {summary.roster.map((change, index) => <li key={index}><strong className="text-slate-200">{change.discordName}</strong> {change.message}</li>)}
+              </ul>
+            </details>
+          ) : null}
           {summary.issues.length ? (
             <details className="mt-2">
               <summary className="cursor-pointer text-amber-200">{summary.issues.length} Hinweise anzeigen</summary>

@@ -254,13 +254,14 @@ export function matchesDriverSearch(
   driver: {
     name: string;
     discordName: string | null;
+    eaName?: string | null;
     number: number;
   },
   query: string,
 ): boolean {
   const normalized = query.trim().toLocaleLowerCase("de-DE");
   if (!normalized) return true;
-  return [driver.name, driver.discordName, String(driver.number)]
+  return [driver.name, driver.discordName, driver.eaName, String(driver.number)]
     .filter((value): value is string => Boolean(value))
     .some((value) =>
       value.toLocaleLowerCase("de-DE").includes(normalized),

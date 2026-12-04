@@ -1,0 +1,155 @@
+import "server-only";
+
+import type { getPrismaClient } from "@/lib/db/prisma";
+import { leagueShortLabel } from "@/lib/championship/league-colors";
+import { logger } from "@/lib/observability/logger";
+import { mergeRoster, rosterChannelLeague, type RosterEntry } from "./driver-roster-parse";
+
+type RosterLoad = { roster: Map<string, RosterEntry>; channels: string[]; problems: string[] };
+type RawChannel = { id: string; name?: string; type?: number };
+type RawMessage = { content?: string };
+
+let cache: { at: number; guildId: string; value: RosterLoad } | null = null;
+const CACHE_MS = 60_000;
+
+async function discordGet<T>(path: string, token: string): Promise<{ status: number; body: T | null }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetch(`https://discord.com/api/v10${path}`, {
+      headers: { Authorization: `Bot ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (response.status === 429) {
+      const retry = Number(((await response.json().catch(() => null)) as { retry_after?: number } | null)?.retry_after ?? 1);
+      await new Promise((resolve) => setTimeout(resolve, Math.min(5, retry) * 1000));
+      continue;
+    }
+    return { status: response.status, body: response.ok ? ((await response.json()) as T) : null };
+  }
+  return { status: 429, body: null };
+}
+
+/**
+ * Reads every "#fX-fahrernummer" channel of the server. Needs the bot to see the
+ * channels and – in the Discord developer portal – the "Message Content Intent".
+ */
+export async function loadDriverRoster(guildId: string): Promise<RosterLoad> {
+  if (cache && cache.guildId === guildId && Date.now() - cache.at < CACHE_MS) return cache.value;
+  const token = process.env.DISCORD_BOT_TOKEN?.trim();
+  if (!token) return { roster: new Map(), channels: [], problems: [] };
+
+  const problems: string[] = [];
+  const channels = await discordGet<RawChannel[]>(`/guilds/${guildId}/channels`, token);
+  if (!channels.body) throw new Error(`DISCORD_CHANNELS_HTTP_${channels.status}`);
+  const lists = channels.body
+    .filter((channel) => channel.type === 0 || channel.type === 5)
+    .map((channel) => ({ id: channel.id, name: channel.name ?? "", leagueCode: rosterChannelLeague(channel.name ?? "") }))
+    .filter((channel): channel is { id: string; name: string; leagueCode: string } => channel.leagueCode !== null);
+
+  const messages: Array<{ leagueCode: string; content: string }> = [];
+  let sawMessagesWithoutText = false;
+  for (const list of lists) {
+    const result = await discordGet<RawMessage[]>(`/channels/${list.id}/messages?limit=50`, token);
+    if (!result.body) {
+      problems.push(`#${list.name}: Bot kann den Kanal nicht lesen (${result.status})`);
+      continue;
+    }
+    // Discord returns newest first – oldest first so newer lists win.
+    for (const message of [...result.body].reverse()) {
+      if (!message.content) {
+        sawMessagesWithoutText = true;
+        continue;
+      }
+      messages.push({ leagueCode: list.leagueCode, content: message.content });
+    }
+  }
+  if (sawMessagesWithoutText && messages.length === 0) {
+    problems.push("Nachrichten ohne Text – im Discord Developer Portal beim Bot den „Message Content Intent“ einschalten");
+  }
+
+  const value = { roster: mergeRoster(messages), channels: lists.map((list) => list.name), problems };
+  cache = { at: Date.now(), guildId, value };
+  return value;
+}
+
+export type RosterChange = { discordName: string; message: string };
+
+type RosterUser = { userId: number; discordId: string; displayName: string };
+
+/**
+ * Discord wins: number, nationality and EA name of the given users' driver
+ * profiles are taken from the lists. A number already used by someone else in
+ * the same league moves that driver to the next free number.
+ */
+export async function applyDriverRoster(
+  prisma: ReturnType<typeof getPrismaClient>,
+  guildId: string,
+  users: readonly RosterUser[],
+): Promise<{ changes: RosterChange[]; issues: RosterChange[] }> {
+  const changes: RosterChange[] = [];
+  const issues: RosterChange[] = [];
+  const { roster, channels, problems } = await loadDriverRoster(guildId);
+  for (const problem of problems) issues.push({ discordName: "Fahrernummern", message: problem });
+  if (channels.length === 0 || roster.size === 0) return { changes, issues };
+
+  const byUser = new Map(users.map((user) => [user.userId, user]));
+  const drivers = await prisma.driver.findMany({
+    where: { userId: { in: users.map((user) => user.userId) } },
+    select: { id: true, userId: true, number: true, countryCode: true, eaName: true, leagueId: true, league: { select: { code: true } } },
+  });
+
+  for (const driver of drivers) {
+    const user = driver.userId ? byUser.get(driver.userId) : undefined;
+    const entry = user ? roster.get(user.discordId) : undefined;
+    if (!user || !entry) continue;
+
+    const driverLeague = driver.league ? leagueShortLabel(driver.league.code) : null;
+    const numberApplies = driver.leagueId !== null && driverLeague === entry.leagueCode;
+    if (!numberApplies && driverLeague && entry.number !== driver.number) {
+      issues.push({ discordName: user.displayName, message: `steht in der ${entry.leagueCode}-Nummernliste, fährt laut Rolle aber ${driverLeague}` });
+    }
+
+    const data: { number?: number; countryCode?: string; flag?: string; eaName?: string } = {};
+    const notes: string[] = [];
+    if (numberApplies && entry.number !== driver.number) {
+      data.number = entry.number;
+      notes.push(`Nummer ${driver.number} → ${entry.number}`);
+    }
+    if (entry.countryCode && entry.countryCode !== driver.countryCode) {
+      data.countryCode = entry.countryCode;
+      data.flag = entry.countryCode;
+      notes.push(`Nation ${driver.countryCode} → ${entry.countryCode}`);
+    }
+    if (entry.eaName && entry.eaName !== driver.eaName) {
+      data.eaName = entry.eaName;
+      notes.push(`EA-Name ${entry.eaName}`);
+    }
+    if (notes.length === 0) continue;
+
+    try {
+      await prisma.$transaction(async (transaction) => {
+        if (data.number !== undefined && driver.leagueId !== null) {
+          const holder = await transaction.driver.findFirst({
+            where: { leagueId: driver.leagueId, number: data.number, id: { not: driver.id } },
+            select: { id: true, name: true },
+          });
+          if (holder) {
+            const taken = new Set(
+              (await transaction.driver.findMany({ where: { leagueId: driver.leagueId }, select: { number: true } })).map((row) => row.number),
+            );
+            let free = 2;
+            while (taken.has(free) || free === data.number) free++;
+            await transaction.driver.update({ where: { id: holder.id }, data: { number: free } });
+            notes.push(`${holder.name} bekommt dafür vorerst die ${free}`);
+          }
+        }
+        await transaction.driver.update({ where: { id: driver.id }, data });
+      });
+      changes.push({ discordName: user.displayName, message: notes.join(", ") });
+    } catch (error: unknown) {
+      logger.warn("Driver roster update failed", { driverId: driver.id, reason: error instanceof Error ? error.message : "unknown" });
+      issues.push({ discordName: user.displayName, message: "Fahrernummer-Liste konnte nicht übernommen werden" });
+    }
+  }
+  return { changes, issues };
+}

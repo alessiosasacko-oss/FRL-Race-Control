@@ -8,6 +8,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
 import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { logger } from "@/lib/observability/logger";
+import { applyDriverRoster } from "./driver-roster";
 import { freeCockpit, planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
 
 /** Automatic runs happen at most this often (page visits and the daily cron trigger them). */
@@ -31,6 +32,9 @@ export type MemberSyncSummary = {
   principalsChanged?: number;
   /** Team drivers put into a free cockpit (Fahrer 1 / 2) that had none. */
   cockpitsFilled?: number;
+  /** Driver profiles updated from the #fX-fahrernummer lists (number, nation, EA name). */
+  rosterChanged?: number;
+  roster?: SyncIssue[];
   issues: SyncIssue[];
   error?: string;
 };
@@ -42,7 +46,7 @@ type RawMember = {
   roles?: unknown;
 };
 
-async function configuredGuildId(): Promise<string | null> {
+export async function configuredGuildId(): Promise<string | null> {
   const fromEnvironment = process.env.DISCORD_GUILD_ID?.trim();
   if (fromEnvironment) return fromEnvironment;
   const settings = await getPrismaClient().discordGuildSettings.findFirst({
@@ -423,7 +427,26 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
     }
     if (!trustworthy) summary.issues.push({ discordName: "Discord", message: "Mitgliederliste unvollständig – Entfernen wurde zur Sicherheit übersprungen" });
 
-    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled) {
+    // Number, nationality and EA name from the #fX-fahrernummer lists – Discord wins.
+    try {
+      const guildId = await configuredGuildId();
+      if (guildId) {
+        const rosterUsers = linked
+          .filter((user) => members.has(user.discordId))
+          .map((user) => ({ userId: user.userId, discordId: user.discordId, displayName: user.displayName }));
+        const roster = await applyDriverRoster(prisma, guildId, rosterUsers);
+        if (roster.changes.length) {
+          summary.rosterChanged = roster.changes.length;
+          summary.roster = roster.changes.slice(0, 40);
+          await writeSystemAudit(prisma, { action: "DISCORD_SYNC_DRIVER_ROSTER", entityType: "Driver", metadata: { changes: roster.changes.slice(0, 40) } });
+        }
+        summary.issues.push(...roster.issues);
+      }
+    } catch (error: unknown) {
+      summary.issues.push({ discordName: "Fahrernummern", message: `Liste konnte nicht gelesen werden (${error instanceof Error ? error.message : "unbekannt"})` });
+    }
+
+    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled || summary.rosterChanged) {
       for (const path of ["/admin/teams", "/admin/users", "/teams", "/drivers", "/championship"]) revalidatePath(path);
       await touchAppDataRevisionSafely(prisma, ["teams", "drivers", "users"]);
     }
