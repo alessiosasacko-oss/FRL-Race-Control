@@ -35,6 +35,8 @@ export type MemberSyncSummary = {
   /** Driver profiles updated from the #fX-fahrernummer lists (number, nation, EA name). */
   rosterChanged?: number;
   roster?: SyncIssue[];
+  /** What was read from the lists: channel names and number of entries. */
+  rosterRead?: { channels: string[]; entries: number };
   issues: SyncIssue[];
   error?: string;
 };
@@ -436,6 +438,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
           .map((user) => ({ userId: user.userId, discordId: user.discordId, displayName: user.displayName }));
         // Full runs also match drivers without an app account (or written without @) by name.
         const roster = await applyDriverRoster(prisma, guildId, rosterUsers, { members, includeUnlinked: !onlyUserId });
+        summary.rosterRead = roster.read;
         if (roster.changes.length) {
           summary.rosterChanged = roster.changes.length;
           summary.roster = roster.changes.slice(0, 40);
