@@ -5,11 +5,7 @@ import {
   CircleCheckBig,
   Flag,
   Home,
-  Landmark,
-  ShieldCheck,
-  Smartphone,
   Trophy,
-  Upload,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -22,10 +18,6 @@ export const guideIcons: Record<GuideIcon, LucideIcon> = {
   trophy: Trophy,
   chart: BarChart3,
   users: Users,
-  wallet: Landmark,
-  upload: Upload,
-  shield: ShieldCheck,
-  smartphone: Smartphone,
   bell: Bell,
   check: CircleCheckBig,
 };
