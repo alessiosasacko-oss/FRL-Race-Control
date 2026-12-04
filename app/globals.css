@@ -1058,3 +1058,60 @@ html {
 .privacy-text li::marker {
   color: var(--color-primary);
 }
+
+/* FRL Wrapped (components/wrapped/WrappedStory.tsx) */
+.wrapped-card {
+  isolation: isolate;
+  text-shadow: 0 1px 18px rgba(0, 0, 0, 0.25);
+}
+.wrapped-tone-team {
+  background:
+    linear-gradient(160deg,
+      color-mix(in srgb, var(--wrapped-color) var(--wrapped-strength, 85%), black) 0%,
+      color-mix(in srgb, var(--wrapped-color) 35%, black) 100%);
+}
+.wrapped-tone-dark {
+  background:
+    radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--wrapped-color) 45%, transparent), transparent 60%),
+    #09090c;
+}
+.wrapped-tone-ink {
+  background: #050506;
+}
+/* The racing line from the sign-in page, in the team colour. */
+.wrapped-tone-ink::before,
+.wrapped-tone-team::before {
+  content: "";
+  position: absolute;
+  inset: -20% -40% auto auto;
+  z-index: -1;
+  width: 140%;
+  height: 55%;
+  border-bottom: 10px solid color-mix(in srgb, var(--wrapped-color) 70%, white);
+  border-radius: 0 0 100% 0;
+  opacity: 0.35;
+  transform: rotate(-12deg);
+}
+.wrapped-tone-team::before {
+  border-bottom-color: rgba(255, 255, 255, 0.35);
+}
+.wrapped-poster {
+  background:
+    linear-gradient(150deg,
+      color-mix(in srgb, var(--wrapped-color) var(--wrapped-strength, 85%), black),
+      color-mix(in srgb, var(--wrapped-color) 25%, black));
+}
+.wrapped-step {
+  animation: wrapped-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes wrapped-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-step {
+    animation: none;
+  }
+}

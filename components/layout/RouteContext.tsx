@@ -22,9 +22,11 @@ const routeLabels = [
   { path: "/admin/finance", title: "Finanzsystem", context: "Teamkonten & Buchungsjournal" },
   { path: "/finance", title: "Teamfinanzen", context: "Kontostand & Buchungsjournal" },
   { path: "/admin/users", title: "Benutzer & Rollen", context: "Zugriffe & sportliche Zuordnung" },
+  { path: "/admin/wrapped", title: "FRL Wrapped", context: "Saisonrückblick verwalten" },
   { path: "/admin", title: "Administration", context: "Race-Control-Werkzeuge" },
   { path: "/profile", title: "Profil", context: "Fahreridentität" },
   { path: "/settings", title: "Einstellungen", context: "Konto & Präferenzen" },
+  { path: "/wrapped", title: "FRL Wrapped", context: "Deine Saison in Zahlen" },
 ] as const;
 
 export default function RouteContext() {
