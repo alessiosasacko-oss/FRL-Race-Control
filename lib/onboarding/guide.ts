@@ -1,4 +1,4 @@
-import { roleLabels, type Role } from "@/domain";
+import type { Role } from "@/domain";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 
 /** Icon keys – resolved to lucide icons in components/onboarding/guide-icons.tsx. */
@@ -9,10 +9,6 @@ export type GuideIcon =
   | "trophy"
   | "chart"
   | "users"
-  | "wallet"
-  | "upload"
-  | "shield"
-  | "smartphone"
   | "bell"
   | "check";
 
@@ -26,14 +22,9 @@ export type GuideStep = {
   href?: string;
 };
 
-export function roleSummary(roles: readonly Role[]): string {
-  const labels = roles.map((role) => roleLabels[role]).filter(Boolean);
-  return labels.length > 0 ? labels.join(", ") : "Mitglied";
-}
-
 /**
- * Builds the guide for the given Discord roles. Every step only describes
- * what this person can actually open, so a driver never reads about admin tools.
+ * The welcome tour for new drivers: what the FRL Race Control is and where to
+ * find the things a driver needs. Steps for pages this person can't open are left out.
  */
 export function buildGuide(roles: readonly Role[]): GuideStep[] {
   const can = (permission: Permission) => hasPermission(roles, permission);
@@ -43,23 +34,19 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
     id: "welcome",
     icon: "flag",
     title: "Willkommen in der FRL Race Control",
-    text: "Hier läuft alles rund um die F1 Realistic League zusammen. In ein paar Schritten siehst du, was du hier machen kannst – dauert keine Minute.",
+    text: "Das ist die App der F1 Realistic League. Hier siehst du alles rund um deine Rennen: wann gefahren wird, wie du abgeschnitten hast und wo du in der WM stehst.",
     points: [
-      `Deine Rolle: ${roleSummary(roles)}`,
-      "Was du siehst und bearbeiten darfst, kommt automatisch aus deinen Rollen im FRL-Discord.",
+      "Eintragen musst du nichts – Ergebnisse und Tabellen pflegt die Liga-Leitung.",
+      "Was du siehst, richtet sich nach deinen Rollen im FRL-Discord.",
     ],
   });
 
   steps.push({
     id: "dashboard",
     icon: "home",
-    title: "Dein Dashboard",
-    text: "Deine persönliche Startseite. Hier siehst du auf einen Blick, was gerade wichtig ist.",
-    points: [
-      "Nächstes Rennen mit Countdown und Startzeit",
-      "Deine WM-Position, Punkte und dein letztes Ergebnis",
-      "Kacheln lassen sich anordnen, so wie es für dich passt",
-    ],
+    title: "Deine Startseite",
+    text: "Hier siehst du sofort dein nächstes Rennen mit Countdown, deine WM-Position und dein letztes Ergebnis.",
+    points: [],
     href: "/dashboard",
   });
 
@@ -67,12 +54,9 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
     steps.push({
       id: "calendar",
       icon: "calendar",
-      title: "Rennkalender",
-      text: "Alle Rennwochenenden der Saison in der richtigen Reihenfolge – mit Strecke und Startzeit jeder Liga.",
-      points: [
-        "Tippe auf ein Rennen für alle Details",
-        "Du siehst sofort, welches Wochenende als Nächstes ansteht",
-      ],
+      title: "Kalender",
+      text: "Wann und wo gefahren wird – alle Rennwochenenden der Saison mit Strecke und Startzeit.",
+      points: [],
       href: "/calendar",
     });
   }
@@ -81,27 +65,19 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
     steps.push({
       id: "championship",
       icon: "trophy",
-      title: "Meisterschaft & Ergebnisse",
-      text: "Fahrer- und Team-WM jeder Liga von F1 bis F6. Sobald ein Ergebnis veröffentlicht ist, rechnen sich die Tabellen von selbst neu.",
-      points: [
-        "Gesamt-Team-WM über alle Ligen zusammen",
-        "Unter Ergebnisse: Qualifying und Rennen jedes Wochenendes",
-        "Strafen und Korrekturen sind direkt eingerechnet",
-      ],
+      title: "Meisterschaft",
+      text: "Die Fahrer- und Team-WM deiner Liga. Sobald ein Rennen ausgewertet ist, aktualisiert sich die Tabelle von selbst.",
+      points: [],
       href: "/championship",
     });
 
     steps.push({
-      id: "statistics",
+      id: "results",
       icon: "chart",
-      title: "Statistiken",
-      text: "Die Geschichte der Liga in Zahlen – auch aus den vergangenen Saisons.",
-      points: [
-        "Siege, Podien, Poles und Quoten pro Fahrer",
-        "Weltmeister, TCWM-Sieger und Siege pro Nation",
-        "Ewige Rangliste, filterbar nach Liga und Saison",
-      ],
-      href: "/statistiken",
+      title: "Ergebnisse",
+      text: "Qualifying und Rennen jedes Wochenendes zum Nachlesen – mit Zeiten, Abständen und Strafen.",
+      points: [],
+      href: "/results",
     });
   }
 
@@ -109,92 +85,26 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
     id: "notifications",
     icon: "bell",
     title: "Benachrichtigungen",
-    text: "Hier landet alles, was dich betrifft – auch wenn du gerade nicht in der App bist.",
-    points: [
-      "Neue Ergebnisse, Strafen und Ankündigungen der Liga",
-      "Erinnerungen vor dem nächsten Rennen",
-    ],
+    text: "Neue Ergebnisse, Strafen und Ankündigungen landen hier. Schalte in den Einstellungen Push ein, dann bekommst du sie aufs Handy.",
+    points: [],
     href: "/notifications",
   });
 
-  if (can(Permission.ViewMasterData)) {
-    steps.push({
-      id: "paddock",
-      icon: "users",
-      title: "Fahrer & Teams",
-      text: "Wer fährt wo? Das komplette Fahrerfeld und alle Teams mit ihrer Besetzung.",
-      points: [
-        "Startnummern, Nationen und Teamzuordnung",
-        "Jedes Team mit seinen Fahrern von F1 bis F6",
-      ],
-      href: "/drivers",
-    });
-  }
-
-  if (can(Permission.ViewFinance) && !can(Permission.ManageFinance)) {
-    steps.push({
-      id: "finance",
-      icon: "wallet",
-      title: "Teamfinanzen",
-      text: "Als Teamchef siehst du das Konto deines Teams.",
-      points: [
-        "Aktueller Kontostand",
-        "Jede Buchung nachvollziehbar im Journal",
-      ],
-      href: "/finance",
-    });
-  }
-
-  if (can(Permission.ManageResults)) {
-    steps.push({
-      id: "results-center",
-      icon: "upload",
-      title: "Ergebnis-Center",
-      text: "Hier trägst du Qualifying und Rennen ein. Am schnellsten geht es mit Screenshots aus dem Spiel.",
-      points: [
-        "Screenshots per Drag & Drop oder Strg+V einfügen – die Tabelle füllt sich selbst",
-        "Alles prüfen, unbekannte Gamertags einem Fahrer zuordnen, dann veröffentlichen",
-        "Alte Saisons kommen über das Archiv dazu",
-      ],
-      href: "/admin/results",
-    });
-  }
-
-  if (can(Permission.ManageAdministration)) {
-    steps.push({
-      id: "admin",
-      icon: "shield",
-      title: "Administration",
-      text: "Alle Werkzeuge, um die Liga zu führen, findest du im Bereich Administration.",
-      points: [
-        "Ligen, Saisons, Rennen und Strecken pflegen",
-        "Benutzer & Rollen, Fahrer und Teams verwalten",
-        "Finanzsystem, Ankündigungen, Automationen und Wartungsmodus",
-      ],
-      href: "/admin",
-    });
-  }
-
   steps.push({
-    id: "setup",
-    icon: "smartphone",
-    title: "Profil, Push & App",
-    text: "Drei kleine Dinge, damit du nichts verpasst.",
-    points: [
-      "In den Einstellungen Push-Benachrichtigungen einschalten",
-      "iPhone: in Safari auf Teilen → Zum Home-Bildschirm – dann läuft die App wie eine echte App",
-      "Im Profil siehst du deine Karriere-Zahlen und kannst dein Bild ändern",
-    ],
-    href: "/settings",
+    id: "profile",
+    icon: "users",
+    title: "Dein Profil",
+    text: "Deine Karriere in Zahlen: Rennen, Siege, Podien und Poles. Hier kannst du auch dein Profilbild ändern und diese Tour jederzeit neu starten.",
+    points: [],
+    href: "/profile",
   });
 
   steps.push({
     id: "done",
     icon: "check",
-    title: "Alles bereit",
-    text: "Das war's schon. Viel Erfolg auf der Strecke!",
-    points: ["Die Tour kannst du jederzeit in deinem Profil neu starten."],
-    href: "/profile",
+    title: "Startklar!",
+    text: "Das war's schon. Tipp: Auf dem iPhone in Safari auf Teilen → Zum Home-Bildschirm, dann hast du die App immer griffbereit. Viel Erfolg auf der Strecke!",
+    points: [],
   });
 
   return steps;

@@ -38,12 +38,13 @@ function visible(element: Element | null): element is HTMLElement {
   return rect.width > 0 && rect.height > 0;
 }
 
-/** The menu entry a step points at: sidebar on desktop, bottom bar on phones, else "Mehr". */
+/** The menu entry a step points at: sidebar on desktop, bottom bar or top bar on phones, else "Mehr". */
 function findTarget(href: string | undefined): { element: HTMLElement; viaMore: boolean } | null {
   if (!href) return null;
-  const selector = `.app-sidebar a[href="${href}"], .app-mobile-nav a[href="${href}"]`;
-  const direct = Array.from(document.querySelectorAll(selector)).find(visible);
-  if (direct) return { element: direct, viaMore: false };
+  for (const area of [".app-sidebar", ".app-mobile-nav", ".app-topbar"]) {
+    const direct = Array.from(document.querySelectorAll(`${area} a[href="${href}"]`)).find(visible);
+    if (direct) return { element: direct, viaMore: false };
+  }
   const more = document.querySelector('.app-mobile-nav [data-tour="more"]');
   return visible(more) ? { element: more, viaMore: true } : null;
 }
