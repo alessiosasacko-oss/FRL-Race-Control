@@ -27,7 +27,9 @@ export default async function ArchivePage() {
         >
           <Link href="/statistiken" className="wizard-secondary-button"><BarChart3 size={17} />Statistiken ansehen</Link>
         </PageHeader>
-        <ArchiveImporter visionReady={visionConfigured()} />
+        <div data-tour="archive-import">
+          <ArchiveImporter visionReady={visionConfigured()} />
+        </div>
         <ArchiveManager overview={overview} />
       </div>
     </AppLayout>

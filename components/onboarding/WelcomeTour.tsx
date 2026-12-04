@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Loader2, X } from "lucide-react";
 import type { GuideStep } from "@/lib/onboarding/guide";
 import { guideIcons } from "./guide-icons";
 
@@ -14,7 +15,7 @@ type WelcomeTourProps = {
 };
 
 type Box = { top: number; left: number; width: number; height: number };
-type Placement = "right" | "above" | "below" | "center";
+type Placement = "right" | "above" | "below" | "overlay" | "center";
 
 const GAP = 14; // between highlighted menu entry and bubble
 const EDGE = 12; // minimum distance to the screen edge
@@ -38,8 +39,16 @@ function visible(element: Element | null): element is HTMLElement {
   return rect.width > 0 && rect.height > 0;
 }
 
-/** The menu entry a step points at: sidebar on desktop, bottom bar or top bar on phones, else "Mehr". */
-function findTarget(href: string | undefined): { element: HTMLElement; viaMore: boolean } | null {
+/**
+ * What a step points at: an element on the page (data-tour), otherwise its menu
+ * entry – sidebar on desktop, bottom bar or top bar on phones, else "Mehr".
+ */
+function findTarget(step: GuideStep): { element: HTMLElement; viaMore: boolean } | null {
+  if (step.target) {
+    const element = Array.from(document.querySelectorAll(`[data-tour="${step.target}"]`)).find(visible);
+    if (element) return { element, viaMore: false };
+  }
+  const href = step.href;
   if (!href) return null;
   for (const area of [".app-sidebar", ".app-mobile-nav", ".app-topbar"]) {
     const direct = Array.from(document.querySelectorAll(`${area} a[href="${href}"]`)).find(visible);
@@ -54,8 +63,9 @@ function clamp(value: number, min: number, max: number) {
 }
 
 /**
- * Guided tour through the app: dims the screen, highlights one menu entry after
- * another and explains it in a bubble next to it. Opens by itself right after
+ * Guided tour through the app: dims the screen, highlights one menu entry (or,
+ * in the staff tour, one part of a page it opens) after another and explains
+ * it in a bubble next to it. Opens by itself right after
  * a new account signed up (see lib/privacy/actions.ts), otherwise only via
  * the "Tour starten" button in the profile (OPEN_GUIDE_EVENT).
  */
@@ -65,6 +75,10 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
   const [target, setTarget] = useState<{ box: Box; viaMore: boolean } | null>(null);
   const [bubble, setBubble] = useState<{ width: number; height: number } | null>(null);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  // True while the tour opens another page or waits for its element to appear.
+  const [waiting, setWaiting] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
   const bubbleRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
 
@@ -93,28 +107,61 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
 
   const step = steps[index];
 
-  // Find and measure the highlighted menu entry; follow resizes and scrolling.
+  // Open the step's page if needed, then find and measure what it points at.
   useLayoutEffect(() => {
     if (!open || !step) return;
+    if (step.route && pathname !== step.route) {
+      setWaiting(true);
+      setTarget(null);
+      router.push(step.route);
+      return; // runs again once the new page is shown (pathname changes)
+    }
+
     let frame = 0;
+    let element: HTMLElement | null = null;
+    let viaMore = false;
     const measure = () => {
       setViewport({ width: window.innerWidth, height: window.innerHeight });
-      const found = findTarget(step.href);
-      if (!found) {
+      if (!element || !element.isConnected) {
         setTarget(null);
         return;
       }
-      const rect = found.element.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
+      // Only the visible part of tall elements (e.g. the results table) is highlighted.
+      const top = Math.max(rect.top - PAD, EDGE / 2);
+      const bottom = Math.min(rect.bottom + PAD, window.innerHeight - EDGE / 2);
       setTarget({
-        box: { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 },
-        viaMore: found.viaMore,
+        box: { top, left: rect.left - PAD, width: rect.width + PAD * 2, height: Math.max(bottom - top, 24) },
+        viaMore,
       });
     };
-    const found = findTarget(step.href);
-    found?.element.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    measure();
-    // Re-measure once the smooth scroll has settled.
-    const settle = window.setTimeout(measure, 350);
+    const attach = (found: { element: HTMLElement; viaMore: boolean } | null) => {
+      element = found?.element ?? null;
+      viaMore = found?.viaMore ?? false;
+      if (element) {
+        const tall = element.getBoundingClientRect().height > window.innerHeight * 0.5;
+        element.scrollIntoView({ block: tall ? "start" : "center", behavior: "smooth" });
+      }
+      measure();
+      setWaiting(false);
+    };
+
+    // Elements on a freshly opened page can take a moment to render.
+    const startedAt = Date.now();
+    let poll = 0;
+    const tryFind = () => {
+      const found = findTarget(step);
+      if (found || Date.now() - startedAt > 4000) {
+        attach(found);
+        return;
+      }
+      setWaiting(true);
+      poll = window.setTimeout(tryFind, 150);
+    };
+    tryFind();
+
+    // Re-measure once the smooth scroll has settled, and on every resize/scroll.
+    const settle = window.setTimeout(measure, 450);
     const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
@@ -122,12 +169,13 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
     return () => {
+      window.clearTimeout(poll);
       window.clearTimeout(settle);
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);
     };
-  }, [open, step]);
+  }, [open, step, pathname, router]);
 
   // Measure the bubble so it can be placed next to the menu entry.
   useLayoutEffect(() => {
@@ -174,14 +222,16 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
   if (box && bubble && viewport.width > 0) {
     const centerX = box.left + box.width / 2;
     const centerY = box.top + box.height / 2;
+    const spaceAbove = box.top - EDGE;
+    const spaceBelow = viewport.height - (box.top + box.height) - EDGE;
+    const left = clamp(centerX - bubble.width / 2, EDGE, viewport.width - bubble.width - EDGE);
     if (viewport.width - (box.left + box.width) >= bubble.width + GAP + EDGE) {
       placement = "right";
       const top = clamp(centerY - 32, EDGE, viewport.height - bubble.height - EDGE);
       position = { top, left: box.left + box.width + GAP };
       arrow = { top: clamp(centerY - top - 6, 16, bubble.height - 28), left: -6 };
-    } else {
-      placement = centerY > viewport.height / 2 ? "above" : "below";
-      const left = clamp(centerX - bubble.width / 2, EDGE, viewport.width - bubble.width - EDGE);
+    } else if (Math.max(spaceAbove, spaceBelow) >= bubble.height + GAP) {
+      placement = spaceBelow >= bubble.height + GAP && (spaceBelow >= spaceAbove || centerY < viewport.height / 2) ? "below" : "above";
       const top =
         placement === "above"
           ? Math.max(EDGE, box.top - GAP - bubble.height)
@@ -191,6 +241,10 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
         placement === "above"
           ? { bottom: -6, left: clamp(centerX - left - 6, 16, bubble.width - 28) }
           : { top: -6, left: clamp(centerX - left - 6, 16, bubble.width - 28) };
+    } else {
+      // Large element (e.g. a table): the bubble sits on top of it at the bottom edge.
+      placement = "overlay";
+      position = { top: viewport.height - bubble.height - EDGE, left };
     }
   }
   const centered = placement === "center";
@@ -210,6 +264,12 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
       ) : (
         <div className="guide-backdrop absolute inset-0 bg-black/72" />
       )}
+      {waiting ? (
+        <p className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-2 text-sm font-semibold text-slate-200">
+          <Loader2 size={18} className="animate-spin" />
+          Seite wird geöffnet …
+        </p>
+      ) : null}
 
       <div
         ref={bubbleRef}
@@ -221,8 +281,8 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
         }`}
         style={{
           ...position,
-          // First pass: measure the bubble before it is placed next to the menu entry.
-          visibility: box && !bubble ? "hidden" : "visible",
+          // First pass: measure the bubble before it is placed next to the element.
+          visibility: waiting || (box && !bubble) ? "hidden" : "visible",
         }}
       >
         {arrow ? (
