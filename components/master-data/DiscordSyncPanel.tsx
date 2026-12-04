@@ -12,12 +12,15 @@ import {
   type DiscordSyncActionState,
 } from "@/lib/discord/member-sync-actions";
 import type { MemberSyncSummary } from "@/lib/discord/member-sync";
+import { rosterChannelLeague } from "@/lib/discord/driver-roster-parse";
+import { leagueShortLabel } from "@/lib/championship/league-colors";
 import { matchAppRole, matchLeagueRole, matchTeamRole } from "@/lib/discord/role-matching";
 
 const initialState: DiscordSyncActionState = { status: "idle", message: "" };
 
 type RoleOption = { id: string; name: string };
-type LeagueLink = { id: number; code: string; label: string; discordRoleId: string | null };
+type ChannelOption = { id: string; name: string };
+type LeagueLink = { id: number; code: string; label: string; discordRoleId: string | null; numberChannelId: string | null };
 type TeamLink = { id: number; label: string; shortName: string; discordRoleId: string | null };
 type AppRoleLink = { role: string; label: string; discordRoleId: string | null };
 
@@ -39,17 +42,38 @@ function RoleSelect({ name, value, roles, label, onChange }: { name: string; val
   );
 }
 
+function ChannelSelect({ name, value, channels, label, onChange }: { name: string; value: string; channels: ChannelOption[] | null; label: string; onChange: (value: string) => void }) {
+  const known = !value || channels?.some((channel) => channel.id === value);
+  return (
+    <label className="master-label min-w-0">
+      {label}
+      {channels ? (
+        <select name={name} value={value} onChange={(event) => onChange(event.target.value)} className={`form-control mt-1.5 min-h-11 ${value ? "" : "text-slate-500"}`}>
+          <option value="">— automatisch am Namen —</option>
+          {!known && value ? <option value={value}>Unbekannter Kanal ({value})</option> : null}
+          {channels.map((channel) => <option key={channel.id} value={channel.id}>#{channel.name}</option>)}
+        </select>
+      ) : (
+        <input name={name} value={value} onChange={(event) => onChange(event.target.value)} inputMode="numeric" placeholder="Kanal-ID" className="form-control mt-1.5 min-h-11" />
+      )}
+    </label>
+  );
+}
+
 export default function DiscordSyncPanel({
   leagues,
   teams,
   appRoles,
   roles,
+  channels = null,
   lastRun,
 }: {
   leagues: LeagueLink[];
   teams: TeamLink[];
   appRoles: AppRoleLink[];
   roles: RoleOption[] | null;
+  /** Text channels for the driver-number list picker. */
+  channels?: ChannelOption[] | null;
   lastRun: { finishedAt: string | null; summary: MemberSyncSummary | null } | null;
 }) {
   const [saveState, save, saving] = useActionState(saveDiscordRoleLinksAction, initialState);
@@ -58,21 +82,29 @@ export default function DiscordSyncPanel({
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries([
     ...appRoles.map((link) => [`app-${link.role}`, link.discordRoleId ?? ""]),
     ...leagues.map((link) => [`league-${link.id}`, link.discordRoleId ?? ""]),
+    ...leagues.map((link) => [`numbers-${link.id}`, link.numberChannelId ?? ""]),
     ...teams.map((link) => [`team-${link.id}`, link.discordRoleId ?? ""]),
   ]));
   const [matchNote, setMatchNote] = useState("");
   const set = (name: string) => (value: string) => setValues((current) => ({ ...current, [name]: value }));
 
   function autoMatch() {
-    if (!roles) return;
     let found = 0;
     const next = { ...values };
     const fill = (name: string, match: string | null) => { if (!next[name] && match) { next[name] = match; found += 1; } };
+    for (const link of leagues) {
+      fill(`numbers-${link.id}`, channels?.find((channel) => rosterChannelLeague(channel.name) === leagueShortLabel(link.code))?.id ?? null);
+    }
+    if (!roles) {
+      setValues(next);
+      setMatchNote(found ? `${found} Kanäle zugeordnet – bitte prüfen und dann speichern.` : "Nichts Passendes gefunden.");
+      return;
+    }
     for (const link of appRoles) fill(`app-${link.role}`, matchAppRole(link.role as Role, roles));
     for (const link of leagues) fill(`league-${link.id}`, matchLeagueRole(link.code, roles));
     for (const link of teams) fill(`team-${link.id}`, matchTeamRole({ name: link.label, shortName: link.shortName }, roles));
     setValues(next);
-    setMatchNote(found ? `${found} Rollen anhand des Namens zugeordnet – bitte prüfen und dann „Rollen speichern“.` : "Keine weiteren passenden Rollen gefunden.");
+    setMatchNote(found ? `${found} Rollen und Kanäle anhand des Namens zugeordnet – bitte prüfen und dann „Rollen speichern“.` : "Keine weiteren passenden Rollen gefunden.");
   }
 
   const summary = lastRun?.summary;
@@ -140,7 +172,7 @@ export default function DiscordSyncPanel({
       ) : null}
 
       <form action={save} className="mt-5 space-y-6">
-        {!roles ? <p className="text-sm text-amber-200">Discord-Rollen konnten nicht geladen werden – du kannst die Rollen-IDs auch direkt eintragen (Discord → Rolle → Rechtsklick → ID kopieren).</p> : (
+        {!roles && !channels ? <p className="text-sm text-amber-200">Discord-Rollen konnten nicht geladen werden – du kannst die Rollen-IDs auch direkt eintragen (Discord → Rolle → Rechtsklick → ID kopieren).</p> : (
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={autoMatch} className="wizard-secondary-button"><Wand2 size={16} /> Automatisch zuordnen</button>
             {matchNote ? <p role="status" className="text-sm text-slate-300">{matchNote}</p> : <p className="text-xs text-slate-500">Erkennt Rollen wie „F2“, „Ferrari“, „Tabellen“ oder „Teamchef“ am Namen.</p>}
@@ -160,6 +192,16 @@ export default function DiscordSyncPanel({
           </div>
         </div>
         <div>
+          <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">Fahrernummer-Kanäle</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Kanal mit der Liste „Nummer – @Fahrer – Flagge – EA-Name“ je Liga. Daraus kommen Fahrernummer, Nation und EA-Name.
+            Ohne Auswahl sucht die App den Kanal am Namen (z. B. „f2-fahrernummer“).
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {leagues.map((link) => <ChannelSelect key={link.id} name={`numbers-${link.id}`} value={values[`numbers-${link.id}`] ?? ""} onChange={set(`numbers-${link.id}`)} channels={channels} label={link.label} />)}
+          </div>
+        </div>
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">Team-Rollen</h3>
           </div>
@@ -170,7 +212,7 @@ export default function DiscordSyncPanel({
           ) : <p className="mt-2 text-sm text-slate-400">Noch keine Teams angelegt – unten mit einem Klick alle F1-Teams anlegen.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={saving} className="wizard-primary-button"><Save size={16} /> Rollen speichern</button>
+          <button type="submit" disabled={saving} className="wizard-primary-button"><Save size={16} /> Rollen & Kanäle speichern</button>
           <FormMessage state={saveState} />
         </div>
       </form>

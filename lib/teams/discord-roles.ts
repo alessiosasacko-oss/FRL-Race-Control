@@ -64,6 +64,26 @@ export async function getDiscordMemberRoleIds(
 }
 
 export type DiscordRoleOption = { id: string; name: string; color: string | null };
+export type DiscordChannelOption = { id: string; name: string };
+
+/** Text channels of the server, in Discord's order (for the driver-number list picker). */
+export async function getDiscordGuildTextChannels(): Promise<DiscordChannelOption[] | null> {
+  try {
+    const guild = await guildId();
+    if (!guild) return null;
+    const channels = await discordGet<Array<{ id: string; name?: string; type?: number; position?: number }>>(`/guilds/${guild}/channels`);
+    if (!channels) return null;
+    return channels
+      .filter((channel) => channel.type === 0 || channel.type === 5)
+      .sort((left, right) => (left.position ?? 0) - (right.position ?? 0))
+      .map((channel) => ({ id: channel.id, name: channel.name ?? channel.id }));
+  } catch (error: unknown) {
+    logger.warn("Discord guild channels unavailable", {
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
+}
 
 /** Guild roles for the admin role picker (managed/bot roles and @everyone excluded). */
 export async function getDiscordGuildRoles(): Promise<DiscordRoleOption[] | null> {

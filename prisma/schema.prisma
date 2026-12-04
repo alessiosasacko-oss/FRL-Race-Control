@@ -731,6 +731,8 @@ model League {
   color                            String?                   @db.Char(7)
   /// Discord role of this league (e.g. "F3"): members are placed in this league automatically.
   discordRoleId                    String?                   @db.VarChar(32)
+  /// Channel with this league's driver-number list (#fX-fahrernummer). Empty = found by its name.
+  discordNumberChannelId           String?                   @db.VarChar(32)
   /// Erlaubte Marktwert-Spanne der Fahrer dieser Liga (z. B. F1: 8–12 Mio. €).
   marketValueMinEuro               BigInt?
   marketValueMaxEuro               BigInt?

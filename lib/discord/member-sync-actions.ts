@@ -43,6 +43,7 @@ export async function saveDiscordRoleLinksAction(
 ): Promise<DiscordSyncActionState> {
   if (!(await requireAdmin())) return { status: "error", message: "Nur Admins können Discord-Rollen verknüpfen." };
   const leagueRoles: Array<[number, string | null]> = [];
+  const numberChannels: Array<[number, string | null]> = [];
   const teamRoles: Array<[number, string | null]> = [];
   const appRoles: Array<[Role, string | null]> = [];
   const linkableRoles = new Set<string>(linkableAppRoles);
@@ -51,6 +52,8 @@ export async function saveDiscordRoleLinksAction(
     if (value && !isDiscordSnowflake(value)) return { status: "error", message: "Ungültige Discord-Rollen-ID." };
     const app = /^app-([A-Z_]+)$/.exec(key);
     if (app && linkableRoles.has(app[1])) { appRoles.push([app[1] as Role, value || null]); continue; }
+    const channel = /^numbers-(\d+)$/.exec(key);
+    if (channel) { numberChannels.push([Number(channel[1]), value || null]); continue; }
     const match = /^(league|team)-(\d+)$/.exec(key);
     if (!match) continue;
     (match[1] === "league" ? leagueRoles : teamRoles).push([Number(match[2]), value || null]);
@@ -58,6 +61,10 @@ export async function saveDiscordRoleLinksAction(
   const used = [...leagueRoles, ...teamRoles].flatMap(([, role]) => role ? [role] : []);
   if (new Set(used).size !== used.length) {
     return { status: "error", message: "Eine Discord-Rolle kann nur einer Liga oder einem Team gehören." };
+  }
+  const channelsUsed = numberChannels.flatMap(([, channel]) => channel ? [channel] : []);
+  if (new Set(channelsUsed).size !== channelsUsed.length) {
+    return { status: "error", message: "Jede Liga braucht ihren eigenen Fahrernummer-Kanal." };
   }
   const appUsed = appRoles.flatMap(([, role]) => role ? [role] : []);
   if (new Set(appUsed).size !== appUsed.length) {
@@ -70,6 +77,7 @@ export async function saveDiscordRoleLinksAction(
   }
   await prisma.$transaction([
     ...leagueRoles.map(([id, discordRoleId]) => prisma.league.update({ where: { id }, data: { discordRoleId } })),
+    ...numberChannels.map(([id, discordNumberChannelId]) => prisma.league.update({ where: { id }, data: { discordNumberChannelId } })),
     ...teamRoles.map(([id, discordRoleId]) => prisma.teamOrganization.update({ where: { id }, data: { discordRoleId } })),
     ...(guild ? appRoles.map(([role, discordRoleId]) => discordRoleId
       ? prisma.discordRoleMapping.upsert({
@@ -81,7 +89,7 @@ export async function saveDiscordRoleLinksAction(
   ]);
   revalidatePath("/admin/teams");
   revalidatePath("/team");
-  return { status: "success", message: "Rollen gespeichert. Der nächste Abgleich übernimmt sie automatisch – oder jetzt „Jetzt abgleichen“ klicken." };
+  return { status: "success", message: "Rollen und Kanäle gespeichert. Der nächste Abgleich übernimmt sie automatisch – oder jetzt „Jetzt abgleichen“ klicken." };
 }
 
 export async function runDiscordSyncAction(

@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { getPrismaClient } from "@/lib/db/prisma";
+import { getPrismaClient } from "@/lib/db/prisma";
 import { leagueShortLabel } from "@/lib/championship/league-colors";
 import { logger } from "@/lib/observability/logger";
 import { mergeRoster, rosterChannelLeague, rosterNameKey, type RosterEntry } from "./driver-roster-parse";
@@ -9,7 +9,7 @@ type RosterLoad = { roster: Map<string, RosterEntry>; channels: string[]; proble
 type RawChannel = { id: string; name?: string; type?: number };
 type RawMessage = { content?: string };
 
-let cache: { at: number; guildId: string; value: RosterLoad } | null = null;
+let cache: { at: number; key: string; value: RosterLoad } | null = null;
 const CACHE_MS = 60_000;
 
 async function discordGet<T>(path: string, token: string): Promise<{ status: number; body: T | null }> {
@@ -30,21 +30,39 @@ async function discordGet<T>(path: string, token: string): Promise<{ status: num
 }
 
 /**
- * Reads every "#fX-fahrernummer" channel of the server. Needs the bot to see the
- * channels and – in the Discord developer portal – the "Message Content Intent".
+ * Reads the driver-number list of every league: the channel picked in the
+ * Discord settings, otherwise the one named "#fX-fahrernummer". Needs the bot to
+ * see the channels and – in the Discord developer portal – the "Message Content Intent".
+ * fresh = skip the one-minute cache (manual refresh).
  */
-export async function loadDriverRoster(guildId: string): Promise<RosterLoad> {
-  if (cache && cache.guildId === guildId && Date.now() - cache.at < CACHE_MS) return cache.value;
+export async function loadDriverRoster(guildId: string, fresh = false): Promise<RosterLoad> {
+  const configured = await getPrismaClient().league.findMany({
+    where: { discordNumberChannelId: { not: null } },
+    select: { code: true, discordNumberChannelId: true },
+  });
+  const key = `${guildId}|${configured.map((league) => `${league.code}:${league.discordNumberChannelId}`).join(",")}`;
+  if (!fresh && cache && cache.key === key && Date.now() - cache.at < CACHE_MS) return cache.value;
   const token = process.env.DISCORD_BOT_TOKEN?.trim();
   if (!token) return { roster: new Map(), channels: [], problems: [] };
 
   const problems: string[] = [];
   const channels = await discordGet<RawChannel[]>(`/guilds/${guildId}/channels`, token);
   if (!channels.body) throw new Error(`DISCORD_CHANNELS_HTTP_${channels.status}`);
-  const lists = channels.body
-    .filter((channel) => channel.type === 0 || channel.type === 5)
-    .map((channel) => ({ id: channel.id, name: channel.name ?? "", leagueCode: rosterChannelLeague(channel.name ?? "") }))
-    .filter((channel): channel is { id: string; name: string; leagueCode: string } => channel.leagueCode !== null);
+  const textChannels = channels.body.filter((channel) => channel.type === 0 || channel.type === 5);
+  const picked = new Map(configured.map((league) => [leagueShortLabel(league.code), league.discordNumberChannelId as string]));
+  const pickedIds = new Set(picked.values());
+  const lists: Array<{ id: string; name: string; leagueCode: string }> = [];
+  for (const [leagueCode, channelId] of picked) {
+    const channel = textChannels.find((candidate) => candidate.id === channelId);
+    if (!channel) problems.push(`${leagueCode}: der eingestellte Fahrernummer-Kanal existiert nicht mehr`);
+    else lists.push({ id: channel.id, name: channel.name ?? channel.id, leagueCode });
+  }
+  // Leagues without a picked channel: found by the channel name.
+  for (const channel of textChannels) {
+    const leagueCode = rosterChannelLeague(channel.name ?? "");
+    if (!leagueCode || picked.has(leagueCode) || pickedIds.has(channel.id)) continue;
+    lists.push({ id: channel.id, name: channel.name ?? "", leagueCode });
+  }
 
   const messages: Array<{ leagueCode: string; content: string }> = [];
   let sawMessagesWithoutText = false;
@@ -68,7 +86,7 @@ export async function loadDriverRoster(guildId: string): Promise<RosterLoad> {
   }
 
   const value = { roster: mergeRoster(messages), channels: lists.map((list) => list.name), problems };
-  cache = { at: Date.now(), guildId, value };
+  cache = { at: Date.now(), key, value };
   return value;
 }
 
@@ -99,11 +117,11 @@ export async function applyDriverRoster(
   prisma: ReturnType<typeof getPrismaClient>,
   guildId: string,
   users: readonly RosterUser[],
-  options: { members?: ReadonlyMap<string, MemberNames>; includeUnlinked?: boolean } = {},
+  options: { members?: ReadonlyMap<string, MemberNames>; includeUnlinked?: boolean; fresh?: boolean } = {},
 ): Promise<{ changes: RosterChange[]; issues: RosterChange[]; read: { channels: string[]; entries: number } }> {
   const changes: RosterChange[] = [];
   const issues: RosterChange[] = [];
-  const { roster, channels, problems } = await loadDriverRoster(guildId);
+  const { roster, channels, problems } = await loadDriverRoster(guildId, options.fresh);
   const read = { channels, entries: roster.size };
   for (const problem of problems) issues.push({ discordName: "Fahrernummern", message: problem });
   if (channels.length === 0) issues.push({ discordName: "Fahrernummern", message: "Keine #fX-fahrernummer-Kanäle gefunden (oder der Bot sieht sie nicht)" });
