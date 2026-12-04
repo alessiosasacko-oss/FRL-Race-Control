@@ -100,12 +100,14 @@ export async function applyDriverRoster(
   guildId: string,
   users: readonly RosterUser[],
   options: { members?: ReadonlyMap<string, MemberNames>; includeUnlinked?: boolean } = {},
-): Promise<{ changes: RosterChange[]; issues: RosterChange[] }> {
+): Promise<{ changes: RosterChange[]; issues: RosterChange[]; read: { channels: string[]; entries: number } }> {
   const changes: RosterChange[] = [];
   const issues: RosterChange[] = [];
   const { roster, channels, problems } = await loadDriverRoster(guildId);
+  const read = { channels, entries: roster.size };
   for (const problem of problems) issues.push({ discordName: "Fahrernummern", message: problem });
-  if (channels.length === 0 || roster.size === 0) return { changes, issues };
+  if (channels.length === 0) issues.push({ discordName: "Fahrernummern", message: "Keine #fX-fahrernummer-Kanäle gefunden (oder der Bot sieht sie nicht)" });
+  if (channels.length === 0 || roster.size === 0) return { changes, issues, read };
 
   const byUser = new Map(users.map((user) => [user.userId, user]));
   const drivers: RosterDriver[] = await prisma.driver.findMany({
@@ -210,5 +212,5 @@ export async function applyDriverRoster(
       issues.push({ discordName: driver.name, message: `passt auf ${matches.length} Zeilen der Fahrernummer-Listen – bitte eindeutig schreiben` });
     }
   }
-  return { changes, issues };
+  return { changes, issues, read };
 }

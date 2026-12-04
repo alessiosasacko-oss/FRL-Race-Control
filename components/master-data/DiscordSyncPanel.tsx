@@ -113,6 +113,13 @@ export default function DiscordSyncPanel({
             {summary.error ? <span className="font-bold text-red-300">fehlgeschlagen</span> : <span className="font-bold text-white">{counts}</span>}
             <span className="text-slate-500"> · {summary.members} Discord-Mitglieder, {summary.linkedUsers} mit App-Konto</span>
           </p>
+          {summary.rosterRead ? (
+            <p className="mt-2 text-slate-400">
+              Fahrernummer-Listen: {summary.rosterRead.entries} Einträge aus {summary.rosterRead.channels.length}{" "}
+              {summary.rosterRead.channels.length === 1 ? "Kanal" : "Kanälen"}
+              {summary.rosterRead.channels.length ? ` (${summary.rosterRead.channels.join(", ")})` : ""}
+            </p>
+          ) : null}
           {summary.roster?.length ? (
             <details className="mt-2">
               <summary className="cursor-pointer text-sky-200">{summary.roster.length} Änderungen aus den Fahrernummer-Listen</summary>
