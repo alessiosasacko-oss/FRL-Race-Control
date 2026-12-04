@@ -91,7 +91,7 @@ export default async function ChampionshipPage({
           icon={Trophy}
         >
           {canEnterResults ? (
-            <Link href="/admin/results" className="wizard-primary-button">
+            <Link href="/admin/results" data-tour="enter-results" className="wizard-primary-button">
               <ClipboardPen size={17} />
               Ergebnis eintragen
             </Link>

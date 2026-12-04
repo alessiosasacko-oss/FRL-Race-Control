@@ -59,7 +59,7 @@ export default function ResultsContextHeader({ race, session, raceDate, publishe
           <Radio aria-hidden="true" className="shrink-0 opacity-70" size={24} />
         </div>
       </div>
-      {actions ? <div className="hidden items-center justify-end gap-2 border-t border-white/10 px-4 py-3 lg:flex">{actions}</div> : null}
+      {actions ? <div data-tour="results-publish" className="hidden items-center justify-end gap-2 border-t border-white/10 px-4 py-3 lg:flex">{actions}</div> : null}
       <div className="border-t border-white/10 px-4 py-2 text-center text-[.68rem] font-bold uppercase tracking-[.12em] text-slate-400 lg:hidden">FRL {race.season.league.code} · {race.revealMystery ? race.circuit : "Mystery Track"} · Round {round} · {resultSessionLabels[session]}</div>
     </section>
   );

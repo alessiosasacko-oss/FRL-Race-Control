@@ -145,6 +145,7 @@ export default async function ResultsAdminPage({
 
         <form
           action="/admin/results"
+          data-tour="results-event"
           className="surface-panel grid gap-3 p-4 md:grid-cols-[13rem_minmax(0,1fr)_auto] md:items-end"
         >
           {activeLeagueId ? (
@@ -195,7 +196,7 @@ export default async function ResultsAdminPage({
         </form>
 
         {selected && data.weekendLeagueResults.length > 0 ? (
-          <section aria-labelledby="weekend-board-heading">
+          <section aria-labelledby="weekend-board-heading" data-tour="results-sessions">
             <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <h2
                 id="weekend-board-heading"

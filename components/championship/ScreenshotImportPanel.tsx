@@ -195,6 +195,7 @@ export default function ScreenshotImportPanel({
 
   return (
     <section
+      data-tour="results-screenshots"
       onDragOver={(event) => { if (visionReady && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={onDrop}

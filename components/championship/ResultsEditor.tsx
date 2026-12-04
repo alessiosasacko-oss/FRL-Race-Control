@@ -1005,6 +1005,7 @@ export default function ResultsEditor({
 
       <form
         id="result-editor-form"
+        data-tour="results-table"
         action={action}
         className="space-y-5"
       >
@@ -1171,7 +1172,7 @@ export default function ResultsEditor({
           </div>
         </details>
         <ActionMessage state={contextualState} />
-        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-2 gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--page-accent)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-background-elevated)_95%,transparent)] p-3 shadow-[var(--shadow-card)] backdrop-blur lg:hidden">
+        <div data-tour="results-publish" className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-2 gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--page-accent)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-background-elevated)_95%,transparent)] p-3 shadow-[var(--shadow-card)] backdrop-blur lg:hidden">
           <button
             name="intent"
             value="DRAFT"
