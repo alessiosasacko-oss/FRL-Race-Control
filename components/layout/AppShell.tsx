@@ -37,7 +37,8 @@ export default async function AppShell({ children, user }: AppShellProps) {
               Wartungsmodus aktiv – nur Inhaber, Co-Inhaber und Race-Control Staff sehen die App. Alle anderen sehen die Update-Seite.
             </p>
           ) : null}
-          <main className="app-content mobile-safe-bottom min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-9">
+          {/* Only top padding here: the bottom space comes from mobile-safe-bottom (room for the phone menu bar). */}
+          <main className="app-content mobile-safe-bottom min-h-[calc(100vh-4rem)] px-4 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-9 lg:pt-9">
             <div className="page-container">{children}</div>
           </main>
         </div>

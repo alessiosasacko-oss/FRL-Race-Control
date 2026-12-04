@@ -24,7 +24,7 @@ function Kicker({ children }: { children: ReactNode }) {
 
 function Big({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <p className={`wrapped-big font-black italic leading-[0.85] tracking-[-0.04em] text-white ${className}`}>{children}</p>
+    <p className={`wrapped-big font-black italic leading-[0.88] tracking-[-0.04em] text-white [overflow-wrap:break-word] ${className}`}>{children}</p>
   );
 }
 
@@ -78,7 +78,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
     body: (
       <>
         <Kicker>FRL Wrapped</Kicker>
-        <Big className="mt-3 text-[clamp(4rem,22vw,7rem)]">{seasonName}</Big>
+        <Big className="mt-3 text-[clamp(3rem,14vw,5.25rem)]">{seasonName}</Big>
         <Line>
           {firstName}, das war deine Saison im {data.team.name} – {data.league}.
         </Line>
@@ -147,7 +147,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
           ))}
         </dl>
         <Line>
-          {data.pointsFinishes} Mal in den Punkten
+          {data.pointsFinishes > 0 ? `${data.pointsFinishes} Mal in den Punkten` : "Noch ohne Punkteplatzierung"}
           {data.dnfs > 0 ? `, ${data.dnfs} ${data.dnfs === 1 ? "Ausfall" : "Ausfälle"}` : ", kein einziger Ausfall"}.
         </Line>
       </>
@@ -166,7 +166,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
             {data.bestResult.countryCode ? <CountryFlag countryCode={data.bestResult.countryCode} size="lg" /> : null}
             {data.bestResult.raceName}
           </p>
-          <Line>Runde {data.bestResult.round} der Saison.{data.bestResult.position === 1 ? " Ganz oben auf dem Podium." : ""}</Line>
+          <Line>{data.bestResult.position === 1 ? "Ganz oben auf dem Podium." : data.bestResult.position <= 3 ? "Ab aufs Podium." : "Dein stärkster Auftritt der Saison."}</Line>
         </>
       ),
     });
@@ -246,7 +246,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
       body: (
         <>
           <Kicker>Dein Rivale</Kicker>
-          <Big className="mt-3 text-[clamp(3rem,15vw,5.5rem)]">{data.rival.name}</Big>
+          <Big className="mt-3 text-[clamp(2rem,9vw,3.25rem)]">{data.rival.name}</Big>
           <Line>{data.rival.battles} Mal seid ihr direkt nebeneinander über die Ziellinie gefahren.</Line>
         </>
       ),
@@ -260,7 +260,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
       data.penalties.count === 0 ? (
         <>
           <Kicker>Strafen</Kicker>
-          <Big className="mt-2 text-[clamp(4rem,20vw,7.5rem)]">Saubere Weste</Big>
+          <Big className="mt-2 text-[clamp(3rem,13vw,4.75rem)]">Saubere Weste</Big>
           <Line>Keine einzige Strafe in der ganzen Saison. Hart, aber fair.</Line>
         </>
       ) : (
@@ -282,7 +282,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
     body: (
       <>
         <Kicker>Dein Fahrertyp</Kicker>
-        <Big className="mt-3 text-[clamp(3.25rem,16vw,6rem)]">{data.persona.title}</Big>
+        <Big className="mt-3 text-[clamp(2.25rem,10vw,3.5rem)]">{data.persona.title}</Big>
         <Line>{data.persona.text}</Line>
       </>
     ),
@@ -373,7 +373,8 @@ export default function WrappedStory({ data, seasonName, preview, closeHref }: W
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-stretch justify-center bg-black sm:items-center sm:p-6"
+      lang="de"
+      className="fixed inset-0 z-[90] flex items-stretch justify-center bg-black [overflow-wrap:normal] sm:items-center sm:p-6"
       style={{ "--wrapped-color": teamColor, "--wrapped-strength": strength } as React.CSSProperties}
     >
       <section
