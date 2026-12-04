@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Bell,
   Calendar,
   CircleCheckBig,
   Flag,
@@ -25,5 +26,6 @@ export const guideIcons: Record<GuideIcon, LucideIcon> = {
   upload: Upload,
   shield: ShieldCheck,
   smartphone: Smartphone,
+  bell: Bell,
   check: CircleCheckBig,
 };

@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import type { GuideStep } from "@/lib/onboarding/guide";
 import { guideIcons } from "./guide-icons";
 
-/** Fired by "Anleitung starten" buttons to replay the tour. */
+/** Fired by "Tutorial starten" buttons to replay the tour. */
 export const OPEN_GUIDE_EVENT = "frl:open-guide";
 
 type WelcomeTourProps = {
@@ -13,6 +13,13 @@ type WelcomeTourProps = {
   firstName: string;
   steps: GuideStep[];
 };
+
+type Box = { top: number; left: number; width: number; height: number };
+type Placement = "right" | "above" | "below" | "center";
+
+const GAP = 14; // between highlighted menu entry and bubble
+const EDGE = 12; // minimum distance to the screen edge
+const PAD = 6; // spotlight padding around the menu entry
 
 function seenKey(userId: number) {
   return `frl-guide-seen:${userId}`;
@@ -35,14 +42,38 @@ function markSeen(userId: number) {
   }
 }
 
+function visible(element: Element | null): element is HTMLElement {
+  if (!(element instanceof HTMLElement)) return false;
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+/** The menu entry a step points at: sidebar on desktop, bottom bar on phones, else "Mehr". */
+function findTarget(href: string | undefined): { element: HTMLElement; viaMore: boolean } | null {
+  if (!href) return null;
+  const selector = `.app-sidebar a[href="${href}"], .app-mobile-nav a[href="${href}"]`;
+  const direct = Array.from(document.querySelectorAll(selector)).find(visible);
+  if (direct) return { element: direct, viaMore: false };
+  const more = document.querySelector('.app-mobile-nav [data-tour="more"]');
+  return visible(more) ? { element: more, viaMore: true } : null;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), Math.max(min, max));
+}
+
 /**
- * Short welcome tour. Opens by itself the first time someone uses the app
- * on a device, and again whenever OPEN_GUIDE_EVENT is dispatched.
+ * Guided tour through the app: dims the screen, highlights one menu entry after
+ * another and explains it in a bubble next to it. Opens by itself the first
+ * time someone uses the app on a device, and again via OPEN_GUIDE_EVENT.
  */
 export default function WelcomeTour({ userId, firstName, steps }: WelcomeTourProps) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const [target, setTarget] = useState<{ box: Box; viaMore: boolean } | null>(null);
+  const [bubble, setBubble] = useState<{ width: number; height: number } | null>(null);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const bubbleRef = useRef<HTMLDivElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
 
   const close = useCallback(() => {
@@ -71,6 +102,55 @@ export default function WelcomeTour({ userId, firstName, steps }: WelcomeTourPro
   }, [close, last, steps.length]);
   const back = useCallback(() => setIndex((value) => Math.max(value - 1, 0)), []);
 
+  const step = steps[index];
+
+  // Find and measure the highlighted menu entry; follow resizes and scrolling.
+  useLayoutEffect(() => {
+    if (!open || !step) return;
+    let frame = 0;
+    const measure = () => {
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+      const found = findTarget(step.href);
+      if (!found) {
+        setTarget(null);
+        return;
+      }
+      const rect = found.element.getBoundingClientRect();
+      setTarget({
+        box: { top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 },
+        viaMore: found.viaMore,
+      });
+    };
+    const found = findTarget(step.href);
+    found?.element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    measure();
+    // Re-measure once the smooth scroll has settled.
+    const settle = window.setTimeout(measure, 350);
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
+    return () => {
+      window.clearTimeout(settle);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+    };
+  }, [open, step]);
+
+  // Measure the bubble so it can be placed next to the menu entry.
+  useLayoutEffect(() => {
+    if (!open || !bubbleRef.current) return;
+    const rect = bubbleRef.current.getBoundingClientRect();
+    setBubble((current) =>
+      current && Math.abs(current.width - rect.width) < 1 && Math.abs(current.height - rect.height) < 1
+        ? current
+        : { width: rect.width, height: rect.height },
+    );
+  });
+
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
@@ -91,110 +171,167 @@ export default function WelcomeTour({ userId, firstName, steps }: WelcomeTourPro
     if (open) primaryRef.current?.focus({ preventScroll: true });
   }, [open, index]);
 
-  if (!open || steps.length === 0) return null;
+  if (!open || !step) return null;
 
-  const step = steps[index];
   const Icon = guideIcons[step.icon];
   const title = step.id === "welcome" && firstName ? `Hey ${firstName}!` : step.title;
   const text = step.id === "welcome" && firstName ? `${step.title}. ${step.text}` : step.text;
+  const box = target?.box ?? null;
+
+  // Where the bubble goes: right of the sidebar, above the bottom bar, or centred.
+  let placement: Placement = "center";
+  let position: React.CSSProperties = {};
+  let arrow: React.CSSProperties | null = null;
+  if (box && bubble && viewport.width > 0) {
+    const centerX = box.left + box.width / 2;
+    const centerY = box.top + box.height / 2;
+    if (viewport.width - (box.left + box.width) >= bubble.width + GAP + EDGE) {
+      placement = "right";
+      const top = clamp(centerY - 32, EDGE, viewport.height - bubble.height - EDGE);
+      position = { top, left: box.left + box.width + GAP };
+      arrow = { top: clamp(centerY - top - 6, 16, bubble.height - 28), left: -6 };
+    } else {
+      placement = centerY > viewport.height / 2 ? "above" : "below";
+      const left = clamp(centerX - bubble.width / 2, EDGE, viewport.width - bubble.width - EDGE);
+      const top =
+        placement === "above"
+          ? Math.max(EDGE, box.top - GAP - bubble.height)
+          : Math.min(viewport.height - bubble.height - EDGE, box.top + box.height + GAP);
+      position = { top, left };
+      arrow =
+        placement === "above"
+          ? { bottom: -6, left: clamp(centerX - left - 6, 16, bubble.width - 28) }
+          : { top: -6, left: clamp(centerX - left - 6, 16, bubble.width - 28) };
+    }
+  }
+  const centered = placement === "center";
 
   return (
-    <div className="fixed inset-0 z-[105] flex items-end justify-center sm:items-center sm:p-6">
-      <button
-        type="button"
-        aria-label="Anleitung schließen"
-        tabIndex={-1}
-        onClick={close}
-        className="guide-backdrop absolute inset-0 bg-black/70"
-      />
+    <div className="fixed inset-0 z-[105]" role="presentation">
+      {/* Blocks the page while the tour runs; the spotlight cuts the highlighted entry out. */}
+      {box ? (
+        <>
+          <div className="absolute inset-0" />
+          <div
+            aria-hidden="true"
+            className="guide-spotlight pointer-events-none absolute rounded-xl ring-2 ring-[var(--color-primary)]"
+            style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
+          />
+        </>
+      ) : (
+        <div className="guide-backdrop absolute inset-0 bg-black/72" />
+      )}
+
       <div
-        ref={dialogRef}
+        ref={bubbleRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="guide-title"
-        className="guide-sheet relative flex max-h-[min(100svh,46rem)] w-full flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[var(--color-card)] text-white shadow-2xl sm:max-w-[34rem] sm:rounded-3xl"
+        className={`guide-bubble absolute w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-white/12 bg-[var(--color-card)] text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] ${
+          centered ? "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:w-[26rem]" : ""
+        }`}
+        style={{
+          ...position,
+          // First pass: measure the bubble before it is placed next to the menu entry.
+          visibility: box && !bubble ? "hidden" : "visible",
+        }}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-[color-mix(in_srgb,var(--color-primary)_22%,transparent)] blur-3xl"
-        />
+        {arrow ? (
+          <span
+            aria-hidden="true"
+            className="absolute size-3 rotate-45 border-white/12 bg-[var(--color-card)]"
+            style={{
+              ...arrow,
+              borderLeftWidth: placement === "right" || placement === "below" ? 1 : 0,
+              borderTopWidth: placement === "below" ? 1 : 0,
+              borderBottomWidth: placement === "right" || placement === "above" ? 1 : 0,
+              borderRightWidth: placement === "above" ? 1 : 0,
+            }}
+          />
+        ) : null}
 
-        <div className="relative flex items-center gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
-          <ol className="flex flex-1 gap-1.5" aria-label={`Schritt ${index + 1} von ${steps.length}`}>
-            {steps.map((item, position) => (
-              <li
-                key={item.id}
-                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                  position <= index ? "bg-[var(--color-primary)]" : "bg-white/12"
-                }`}
-              />
-            ))}
-          </ol>
-          <span className="shrink-0 text-xs font-bold tabular-nums text-slate-400">
-            {index + 1}/{steps.length}
-          </span>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Anleitung schließen"
-            className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <X size={18} />
-          </button>
-        </div>
+        <div key={step.id} className="guide-step relative p-5">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--color-primary)_18%,transparent)] text-[var(--color-primary)]">
+              <Icon size={20} strokeWidth={2.2} />
+            </span>
+            <p className="flex-1 text-xs font-bold tabular-nums text-slate-400">
+              {index + 1} von {steps.length}
+            </p>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Tour beenden"
+              className="-mr-2 -mt-1 flex size-10 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-white"
+            >
+              <X size={18} />
+            </button>
+          </div>
 
-        <div key={step.id} className="guide-step relative overflow-y-auto px-5 pb-2 pt-6 sm:px-7 sm:pt-7">
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--color-primary)_18%,transparent)] text-[var(--color-primary)] ring-1 ring-[color-mix(in_srgb,var(--color-primary)_35%,transparent)]">
-            <Icon size={26} strokeWidth={2.2} />
-          </span>
-          <h2 id="guide-title" className="mt-5 text-2xl font-black leading-tight tracking-[-0.01em] sm:text-[1.75rem]">
+          <h2 id="guide-title" className="mt-4 text-xl font-black leading-tight tracking-[-0.01em]">
             {title}
           </h2>
-          <p className="mt-2.5 text-[0.95rem] leading-6 text-slate-300">{text}</p>
+          {target?.viaMore ? (
+            <p className="mt-1.5 text-xs font-semibold text-[var(--color-primary)]">Zu finden unter „Mehr“</p>
+          ) : null}
+          <p className="mt-2 text-sm leading-6 text-slate-300">{text}</p>
           {step.points.length > 0 ? (
-            <ul className="mt-5 space-y-2.5">
+            <ul className="mt-3 space-y-1.5">
               {step.points.map((point) => (
-                <li key={point} className="flex gap-3 text-sm leading-6 text-slate-200">
-                  <span aria-hidden="true" className="mt-[0.6rem] h-0.5 w-3 shrink-0 rounded-full bg-[var(--color-primary)]" />
+                <li key={point} className="flex gap-2.5 text-sm leading-6 text-slate-300">
+                  <span aria-hidden="true" className="mt-[0.65rem] h-0.5 w-2.5 shrink-0 rounded-full bg-[var(--color-primary)]" />
                   <span>{point}</span>
                 </li>
               ))}
             </ul>
           ) : null}
-        </div>
 
-        <div className="relative mt-4 flex items-center gap-2 border-t border-white/8 px-5 pb-[max(1.1rem,env(safe-area-inset-bottom))] pt-4 sm:px-7 sm:pb-6">
-          {last ? (
-            <span />
-          ) : (
-            <button
-              type="button"
-              onClick={close}
-              className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-400 transition hover:text-white"
-            >
-              Überspringen
-            </button>
-          )}
-          <div className="ml-auto flex items-center gap-2">
-            {index > 0 ? (
+          <div className="mt-5 flex items-center gap-2">
+            <div className="flex flex-1 gap-1" aria-hidden="true">
+              {steps.map((item, position) => (
+                <span
+                  key={item.id}
+                  className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                    position <= index ? "bg-[var(--color-primary)]" : "bg-white/12"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2">
+            {last ? (
+              <span />
+            ) : (
               <button
                 type="button"
-                onClick={back}
-                aria-label="Zurück"
-                className="flex size-12 items-center justify-center rounded-xl border border-white/12 text-slate-200 transition hover:bg-white/8"
+                onClick={close}
+                className="min-h-11 rounded-xl px-2 text-sm font-semibold text-slate-400 transition hover:text-white"
               >
-                <ArrowLeft size={18} />
+                Überspringen
               </button>
-            ) : null}
-            <button
-              ref={primaryRef}
-              type="button"
-              onClick={next}
-              className="flex min-h-12 items-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-sm font-bold text-white shadow-[0_10px_30px_-12px_var(--color-primary)] transition hover:brightness-110"
-            >
-              {last ? "Los geht's" : index === 0 ? "Zeig mir alles" : "Weiter"}
-              {last ? null : <ArrowRight size={17} />}
-            </button>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              {index > 0 ? (
+                <button
+                  type="button"
+                  onClick={back}
+                  aria-label="Zurück"
+                  className="flex size-11 items-center justify-center rounded-xl border border-white/12 text-slate-200 transition hover:bg-white/8"
+                >
+                  <ArrowLeft size={18} />
+                </button>
+              ) : null}
+              <button
+                ref={primaryRef}
+                type="button"
+                onClick={next}
+                className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 text-sm font-bold text-white transition hover:brightness-110"
+              >
+                {last ? "Los geht's" : index === 0 ? "Tour starten" : "Weiter"}
+                {last ? null : <ArrowRight size={17} />}
+              </button>
+            </div>
           </div>
         </div>
       </div>

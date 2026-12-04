@@ -106,6 +106,7 @@ export default function MobileNavigation({
         <button
           type="button"
           onClick={() => setOpen(true)}
+          data-tour="more"
           aria-expanded={open}
           aria-controls="mobile-navigation-drawer"
           className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[0.72rem] font-semibold text-[var(--color-text-muted)]"
