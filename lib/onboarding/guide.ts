@@ -13,6 +13,7 @@ export type GuideIcon =
   | "upload"
   | "shield"
   | "smartphone"
+  | "bell"
   | "check";
 
 export type GuideStep = {
@@ -21,7 +22,7 @@ export type GuideStep = {
   title: string;
   text: string;
   points: string[];
-  /** Page this step explains (used by the Anleitung page). */
+  /** Page this step explains (Anleitung page) – the tour points at its menu entry. */
   href?: string;
   hrefLabel?: string;
 };
@@ -112,6 +113,19 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
     });
   }
 
+  steps.push({
+    id: "notifications",
+    icon: "bell",
+    title: "Benachrichtigungen",
+    text: "Hier landet alles, was dich betrifft – auch wenn du gerade nicht in der App bist.",
+    points: [
+      "Neue Ergebnisse, Strafen und Ankündigungen der Liga",
+      "Erinnerungen vor dem nächsten Rennen",
+    ],
+    href: "/notifications",
+    hrefLabel: "Zu den Benachrichtigungen",
+  });
+
   if (can(Permission.ViewMasterData)) {
     steps.push({
       id: "paddock",
@@ -193,7 +207,8 @@ export function buildGuide(roles: readonly Role[]): GuideStep[] {
     icon: "check",
     title: "Alles bereit",
     text: "Das war's schon. Viel Erfolg auf der Strecke!",
-    points: ["Diese Anleitung findest du jederzeit wieder unter „Anleitung“ im Menü."],
+    points: ["Die Tour und alles zum Nachlesen findest du jederzeit hier unter „Anleitung“ – oder im Profil."],
+    href: "/anleitung",
   });
 
   return steps;
