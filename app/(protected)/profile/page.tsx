@@ -19,6 +19,7 @@ import { getProfileData } from "@/lib/profile/queries";
 import { getDriverById } from "@/lib/master-data/queries";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
 import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
+import ReplayTourButton from "@/components/onboarding/ReplayTourButton";
 
 const statConfig = [
   { key: "races", label: "Rennen", icon: Flag },
@@ -89,10 +90,13 @@ export default async function ProfilePage() {
                   .join(" · ")}
               </p>
             </div>
-            <Link href="/settings" className="wizard-secondary-button">
-              <Settings size={18} />
-              Einstellungen
-            </Link>
+            <div className="flex flex-col gap-2 sm:items-stretch">
+              <ReplayTourButton label="Tutorial starten" variant="secondary" />
+              <Link href="/settings" className="wizard-secondary-button">
+                <Settings size={18} />
+                Einstellungen
+              </Link>
+            </div>
           </div>
         </section>
 
