@@ -43,9 +43,13 @@ function visible(element: Element | null): element is HTMLElement {
  * What a step points at: an element on the page (data-tour), otherwise its menu
  * entry – sidebar on desktop, bottom bar or top bar on phones, else "Mehr".
  */
+function findPageElement(target: string): HTMLElement | null {
+  return Array.from(document.querySelectorAll(`[data-tour="${target}"]`)).find(visible) ?? null;
+}
+
 function findTarget(step: GuideStep): { element: HTMLElement; viaMore: boolean } | null {
   if (step.target) {
-    const element = Array.from(document.querySelectorAll(`[data-tour="${step.target}"]`)).find(visible);
+    const element = findPageElement(step.target);
     if (element) return { element, viaMore: false };
   }
   const href = step.href;
@@ -77,6 +81,8 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   // True while the tour opens another page or waits for its element to appear.
   const [waiting, setWaiting] = useState(false);
+  // Only very slow page loads show a small spinner; normal ones just fade over.
+  const [slow, setSlow] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -150,9 +156,10 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
     const startedAt = Date.now();
     let poll = 0;
     const tryFind = () => {
-      const found = findTarget(step);
-      if (found || Date.now() - startedAt > 4000) {
-        attach(found);
+      // Menu entries are always there; page elements may still be rendering.
+      const timedOut = Date.now() - startedAt > 4000;
+      if (!step.target || timedOut || findPageElement(step.target)) {
+        attach(findTarget(step));
         return;
       }
       setWaiting(true);
@@ -176,6 +183,15 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
       window.removeEventListener("scroll", schedule, true);
     };
   }, [open, step, pathname, router]);
+
+  useEffect(() => {
+    if (!waiting) {
+      setSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlow(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
 
   // Measure the bubble so it can be placed next to the menu entry.
   useLayoutEffect(() => {
@@ -264,11 +280,12 @@ export default function WelcomeTour({ firstName, steps }: WelcomeTourProps) {
       ) : (
         <div className="guide-backdrop absolute inset-0 bg-black/72" />
       )}
-      {waiting ? (
-        <p className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-2 text-sm font-semibold text-slate-200">
-          <Loader2 size={18} className="animate-spin" />
-          Seite wird geöffnet …
-        </p>
+      {waiting && slow ? (
+        <Loader2
+          aria-label="Lädt"
+          size={22}
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 animate-spin text-slate-300"
+        />
       ) : null}
 
       <div
