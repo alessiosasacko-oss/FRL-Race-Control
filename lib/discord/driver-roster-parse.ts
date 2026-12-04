@@ -5,41 +5,65 @@
  *   "8 - <@123456789012345678> 🇨🇿 Garrovin"
  *
  * The mention carries the Discord user id, the flag the nationality and the
- * rest of the line the EA name. Lines without a mention are free numbers.
+ * rest of the line the EA name. Lines without a mention but with a written
+ * name ("13 - Louis Senna [F2] 🇩🇪 soulix013") are matched by name instead.
+ * Lines with only a number ("9 -") are free numbers.
  */
 import { normalizeCountryCode } from "@/lib/countries";
 
 export type RosterEntry = {
   leagueCode: string;
   number: number;
-  discordId: string;
+  /** null when the line names the driver as plain text instead of an @mention. */
+  discordId: string | null;
+  /** The written name of a line without @mention. */
+  name: string | null;
   countryCode: string | null;
   eaName: string | null;
 };
+
+/**
+ * Comparable form of a driver name: without tags like "[F2]", "F2", "CoTC",
+ * case, accents and punctuation – "Louis Senna [F2]" and "Louis Senna F2" match.
+ */
+export function rosterNameKey(value: string | null | undefined): string {
+  if (!value) return "";
+  return value
+    .replace(/\[[^\]]*\]|\([^)]*\)/g, " ")
+    .split(/\s+/)
+    .filter((token) => !/^(f\d(\/\w+)?|co-?tc|tc|cotc|res|ersatz)$/i.test(token))
+    .join(" ")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
 
 const REGIONAL_A = 0x1f1e6;
 const REGIONAL_Z = 0x1f1ff;
 
 /** "🇩🇪" → "DE"; England/Scotland/Wales tag flags → "GB". */
-function flagToCountry(text: string): { code: string | null; rest: string } {
+function flagToCountry(text: string): { code: string | null; rest: string; before: string; after: string } {
   const symbols = [...text];
   for (let index = 0; index < symbols.length; index++) {
     const first = symbols[index].codePointAt(0) ?? 0;
     const second = symbols[index + 1]?.codePointAt(0) ?? 0;
     if (first >= REGIONAL_A && first <= REGIONAL_Z && second >= REGIONAL_A && second <= REGIONAL_Z) {
       const code = String.fromCharCode(first - REGIONAL_A + 65, second - REGIONAL_A + 65);
-      symbols.splice(index, 2);
-      return { code: normalizeCountryCode(code), rest: symbols.join("") };
+      const before = symbols.slice(0, index).join("");
+      const after = symbols.slice(index + 2).join("");
+      return { code: normalizeCountryCode(code), rest: before + after, before, after };
     }
     // 🏴 followed by tag characters (gbeng, gbsct, gbwls) and a cancel tag.
     if (first === 0x1f3f4 && (symbols[index + 1]?.codePointAt(0) ?? 0) >= 0xe0061) {
       let end = index + 1;
       while (end < symbols.length && (symbols[end].codePointAt(0) ?? 0) >= 0xe0020 && (symbols[end].codePointAt(0) ?? 0) <= 0xe007f) end++;
-      symbols.splice(index, end - index);
-      return { code: "GB", rest: symbols.join("") };
+      const before = symbols.slice(0, index).join("");
+      const after = symbols.slice(end).join("");
+      return { code: "GB", rest: before + after, before, after };
     }
   }
-  return { code: null, rest: text };
+  return { code: null, rest: text, before: text, after: "" };
 }
 
 function cleanEaName(value: string): string | null {
@@ -65,11 +89,32 @@ export function parseRosterMessage(content: string, leagueCode: string): RosterE
     const match = LINE.exec(line);
     if (!match) continue;
     const number = Number(match[1]);
+    if (!Number.isInteger(number)) continue;
     const mention = MENTION.exec(match[2]);
-    if (!mention || !Number.isInteger(number)) continue;
-    const afterMention = match[2].slice((mention.index ?? 0) + mention[0].length);
-    const { code, rest } = flagToCountry(afterMention);
-    entries.push({ leagueCode, number, discordId: mention[1], countryCode: code, eaName: cleanEaName(rest) });
+    if (mention) {
+      const afterMention = match[2].slice((mention.index ?? 0) + mention[0].length);
+      const { code, rest } = flagToCountry(afterMention);
+      entries.push({ leagueCode, number, discordId: mention[1], name: null, countryCode: code, eaName: cleanEaName(rest) });
+      continue;
+    }
+    // No @mention: "Name [F2] 🇩🇪 EA-Name" – the flag (or the closing tag bracket) separates the two.
+    const text = match[2];
+    const flag = flagToCountry(text);
+    const code = flag.code;
+    let name: string | null = null;
+    let ea: string | null = null;
+    if (code) {
+      name = cleanEaName(flag.before);
+      ea = cleanEaName(flag.after);
+    } else if (text.includes("]")) {
+      const at = text.lastIndexOf("]") + 1;
+      name = cleanEaName(text.slice(0, at));
+      ea = cleanEaName(text.slice(at));
+    } else {
+      name = cleanEaName(text);
+    }
+    if (!name && !ea) continue; // free number
+    entries.push({ leagueCode, number, discordId: null, name, countryCode: code, eaName: ea });
   }
   return entries;
 }
@@ -87,7 +132,9 @@ export function rosterChannelLeague(channelName: string): string | null {
 export function mergeRoster(messages: ReadonlyArray<{ leagueCode: string; content: string }>): Map<string, RosterEntry> {
   const roster = new Map<string, RosterEntry>();
   for (const message of messages) {
-    for (const entry of parseRosterMessage(message.content, message.leagueCode)) roster.set(entry.discordId, entry);
+    for (const entry of parseRosterMessage(message.content, message.leagueCode)) {
+      roster.set(entry.discordId ?? `name:${entry.leagueCode}:${rosterNameKey(entry.name ?? entry.eaName)}`, entry);
+    }
   }
   return roster;
 }

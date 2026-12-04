@@ -434,7 +434,8 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
         const rosterUsers = linked
           .filter((user) => members.has(user.discordId))
           .map((user) => ({ userId: user.userId, discordId: user.discordId, displayName: user.displayName }));
-        const roster = await applyDriverRoster(prisma, guildId, rosterUsers);
+        // Full runs also match drivers without an app account (or written without @) by name.
+        const roster = await applyDriverRoster(prisma, guildId, rosterUsers, { members, includeUnlinked: !onlyUserId });
         if (roster.changes.length) {
           summary.rosterChanged = roster.changes.length;
           summary.roster = roster.changes.slice(0, 40);

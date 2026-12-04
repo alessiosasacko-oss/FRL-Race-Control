@@ -3,7 +3,7 @@ import "server-only";
 import type { getPrismaClient } from "@/lib/db/prisma";
 import { leagueShortLabel } from "@/lib/championship/league-colors";
 import { logger } from "@/lib/observability/logger";
-import { mergeRoster, rosterChannelLeague, type RosterEntry } from "./driver-roster-parse";
+import { mergeRoster, rosterChannelLeague, rosterNameKey, type RosterEntry } from "./driver-roster-parse";
 
 type RosterLoad = { roster: Map<string, RosterEntry>; channels: string[]; problems: string[] };
 type RawChannel = { id: string; name?: string; type?: number };
@@ -75,16 +75,31 @@ export async function loadDriverRoster(guildId: string): Promise<RosterLoad> {
 export type RosterChange = { discordName: string; message: string };
 
 type RosterUser = { userId: number; discordId: string; displayName: string };
+type MemberNames = { nickname: string | null; globalName: string | null; username: string };
+
+type RosterDriver = {
+  id: number;
+  userId: number | null;
+  name: string;
+  number: number;
+  countryCode: string;
+  eaName: string | null;
+  leagueId: number | null;
+  league: { code: string } | null;
+};
 
 /**
- * Discord wins: number, nationality and EA name of the given users' driver
- * profiles are taken from the lists. A number already used by someone else in
- * the same league moves that driver to the next free number.
+ * Discord wins: number, nationality and EA name of the drivers are taken from
+ * the lists. Registered drivers are found by their Discord id; everyone else
+ * (no app account, or a line written without @mention) by name or EA name –
+ * but only when exactly one line fits. A number already used by someone else
+ * in the same league moves that driver to the next free number.
  */
 export async function applyDriverRoster(
   prisma: ReturnType<typeof getPrismaClient>,
   guildId: string,
   users: readonly RosterUser[],
+  options: { members?: ReadonlyMap<string, MemberNames>; includeUnlinked?: boolean } = {},
 ): Promise<{ changes: RosterChange[]; issues: RosterChange[] }> {
   const changes: RosterChange[] = [];
   const issues: RosterChange[] = [];
@@ -93,20 +108,18 @@ export async function applyDriverRoster(
   if (channels.length === 0 || roster.size === 0) return { changes, issues };
 
   const byUser = new Map(users.map((user) => [user.userId, user]));
-  const drivers = await prisma.driver.findMany({
-    where: { userId: { in: users.map((user) => user.userId) } },
-    select: { id: true, userId: true, number: true, countryCode: true, eaName: true, leagueId: true, league: { select: { code: true } } },
+  const drivers: RosterDriver[] = await prisma.driver.findMany({
+    where: options.includeUnlinked
+      ? { OR: [{ userId: { in: users.map((user) => user.userId) } }, { active: true }] }
+      : { userId: { in: users.map((user) => user.userId) } },
+    select: { id: true, userId: true, name: true, number: true, countryCode: true, eaName: true, leagueId: true, league: { select: { code: true } } },
   });
 
-  for (const driver of drivers) {
-    const user = driver.userId ? byUser.get(driver.userId) : undefined;
-    const entry = user ? roster.get(user.discordId) : undefined;
-    if (!user || !entry) continue;
-
+  const apply = async (driver: RosterDriver, entry: RosterEntry, label: string, how: string) => {
     const driverLeague = driver.league ? leagueShortLabel(driver.league.code) : null;
     const numberApplies = driver.leagueId !== null && driverLeague === entry.leagueCode;
     if (!numberApplies && driverLeague && entry.number !== driver.number) {
-      issues.push({ discordName: user.displayName, message: `steht in der ${entry.leagueCode}-Nummernliste, fährt laut Rolle aber ${driverLeague}` });
+      issues.push({ discordName: label, message: `steht in der ${entry.leagueCode}-Nummernliste, fährt laut Rolle aber ${driverLeague}` });
     }
 
     const data: { number?: number; countryCode?: string; flag?: string; eaName?: string } = {};
@@ -124,7 +137,7 @@ export async function applyDriverRoster(
       data.eaName = entry.eaName;
       notes.push(`EA-Name ${entry.eaName}`);
     }
-    if (notes.length === 0) continue;
+    if (notes.length === 0) return;
 
     try {
       await prisma.$transaction(async (transaction) => {
@@ -145,10 +158,56 @@ export async function applyDriverRoster(
         }
         await transaction.driver.update({ where: { id: driver.id }, data });
       });
-      changes.push({ discordName: user.displayName, message: notes.join(", ") });
+      changes.push({ discordName: label, message: `${notes.join(", ")}${how}` });
     } catch (error: unknown) {
       logger.warn("Driver roster update failed", { driverId: driver.id, reason: error instanceof Error ? error.message : "unknown" });
-      issues.push({ discordName: user.displayName, message: "Fahrernummer-Liste konnte nicht übernommen werden" });
+      issues.push({ discordName: label, message: "Fahrernummer-Liste konnte nicht übernommen werden" });
+    }
+  };
+
+  // 1. Registered drivers: by Discord id.
+  const usedEntries = new Set<RosterEntry>();
+  const handled = new Set<number>();
+  for (const driver of drivers) {
+    const user = driver.userId ? byUser.get(driver.userId) : undefined;
+    const entry = user ? roster.get(user.discordId) : undefined;
+    if (!user || !entry) continue;
+    usedEntries.add(entry);
+    handled.add(driver.id);
+    await apply(driver, entry, user.displayName, "");
+  }
+  // Lines of registered users are theirs – never handed to someone else by name.
+  for (const user of users) {
+    const entry = roster.get(user.discordId);
+    if (entry) usedEntries.add(entry);
+  }
+
+  // 2. Everyone else: by name (written name, Discord name behind the @, or EA name).
+  const open = [...roster.values()].filter((entry) => !usedEntries.has(entry));
+  const entryKeys = new Map(
+    open.map((entry) => {
+      const member = entry.discordId ? options.members?.get(entry.discordId) : undefined;
+      const names = entry.discordId
+        ? [member?.nickname, member?.globalName, member?.username, entry.eaName]
+        : [entry.name, entry.eaName];
+      return [entry, new Set(names.map(rosterNameKey).filter((key) => key.length >= 3))];
+    }),
+  );
+  for (const driver of drivers) {
+    if (handled.has(driver.id)) continue;
+    const keys = [rosterNameKey(driver.name), rosterNameKey(driver.eaName)].filter((key) => key.length >= 3);
+    if (keys.length === 0) continue;
+    const driverLeague = driver.league ? leagueShortLabel(driver.league.code) : null;
+    let matches = open.filter((entry) => keys.some((key) => entryKeys.get(entry)?.has(key)));
+    // Same name in two leagues: the driver's own league decides.
+    if (matches.length > 1 && driverLeague) {
+      const sameLeague = matches.filter((entry) => entry.leagueCode === driverLeague);
+      if (sameLeague.length > 0) matches = sameLeague;
+    }
+    if (matches.length === 1) {
+      await apply(driver, matches[0], driver.name, " (über den Namen erkannt)");
+    } else if (matches.length > 1) {
+      issues.push({ discordName: driver.name, message: `passt auf ${matches.length} Zeilen der Fahrernummer-Listen – bitte eindeutig schreiben` });
     }
   }
   return { changes, issues };

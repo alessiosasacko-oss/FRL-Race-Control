@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergeRoster, parseRosterMessage, rosterChannelLeague } from "./driver-roster-parse";
+import { mergeRoster, parseRosterMessage, rosterChannelLeague, rosterNameKey } from "./driver-roster-parse";
 
 const message = [
   "__**FAHRERNUMMERN F2**__",
@@ -20,8 +20,8 @@ const message = [
 test("reads number, Discord id, nationality and EA name", () => {
   const entries = parseRosterMessage(message, "F2");
   assert.equal(entries.length, 8);
-  assert.deepEqual(entries[0], { leagueCode: "F2", number: 2, discordId: "111111111111111111", countryCode: "NL", eaName: "Vito_MV3" });
-  assert.deepEqual(entries[2], { leagueCode: "F2", number: 15, discordId: "333333333333333333", countryCode: "CH", eaName: "tomshovav" });
+  assert.deepEqual(entries[0], { leagueCode: "F2", number: 2, discordId: "111111111111111111", name: null, countryCode: "NL", eaName: "Vito_MV3" });
+  assert.deepEqual(entries[2], { leagueCode: "F2", number: 15, discordId: "333333333333333333", name: null, countryCode: "CH", eaName: "tomshovav" });
 });
 
 test("strips markdown but keeps underscores", () => {
@@ -58,4 +58,31 @@ test("newer messages win", () => {
   ]);
   assert.equal(roster.get("222222222222222222")?.number, 17);
   assert.equal(roster.get("222222222222222222")?.leagueCode, "F3");
+});
+
+test("lines without @mention are read by name", () => {
+  const entries = parseRosterMessage(
+    [
+      "13 - Louis Senna [F2] 🇩🇪 soulix013",
+      "20 - PASI_FTS 🇩🇪 PASI_FTS",
+      "21 - Peter Verstappen [F2] Peter78721",
+      "22 - Nur Ein Name",
+      "26 -",
+    ].join("\n"),
+    "F2",
+  );
+  assert.deepEqual(entries[0], { leagueCode: "F2", number: 13, discordId: null, name: "Louis Senna [F2]", countryCode: "DE", eaName: "soulix013" });
+  assert.deepEqual(entries[1], { leagueCode: "F2", number: 20, discordId: null, name: "PASI_FTS", countryCode: "DE", eaName: "PASI_FTS" });
+  assert.equal(entries[2].name, "Peter Verstappen [F2]");
+  assert.equal(entries[2].eaName, "Peter78721");
+  assert.equal(entries[3].name, "Nur Ein Name");
+  assert.equal(entries[3].eaName, null);
+  assert.equal(entries.length, 4);
+});
+
+test("name keys ignore league tags, case and accents", () => {
+  assert.equal(rosterNameKey("Louis Senna [F2]"), rosterNameKey("louis senna F2"));
+  assert.equal(rosterNameKey("Max Goozle F4 CoTC"), "maxgoozle");
+  assert.equal(rosterNameKey("Thierry Méndes F2"), "thierrymendes");
+  assert.equal(rosterNameKey("Steffen Tigges [F2/CoTC]"), "steffentigges");
 });
