@@ -256,6 +256,8 @@ export type ResultAdminData = {
     number: number;
     flag: string;
     discordName: string | null;
+    /** In-game name from the Discord driver-number list. */
+    eaName: string | null;
     teamId: number | null;
     teamName: string | null;
     registered: boolean;

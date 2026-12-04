@@ -41,7 +41,7 @@ export type ScreenshotRow = {
 
 export type ScreenshotReading = { kind: ScreenshotKind; rows: ScreenshotRow[] };
 
-export type LeagueDriver = { id: number; name: string; number: number; discordName: string | null; teamId: number | null };
+export type LeagueDriver = { id: number; name: string; number: number; discordName: string | null; eaName?: string | null; teamId: number | null };
 export type LeagueTeam = { id: number; name: string; shortName: string };
 
 const rowProperties = {
@@ -206,7 +206,7 @@ export function matchScreenshotDriver<T extends LeagueDriver>(name: string, driv
   const key = looseNameKey(name);
   if (key.length < 2) return null;
   const candidates = (test: (value: string) => boolean) => {
-    const found = drivers.filter((driver) => [driver.name, driver.discordName ?? ""].some((value) => {
+    const found = drivers.filter((driver) => [driver.eaName ?? "", driver.name, driver.discordName ?? ""].some((value) => {
       const other = looseNameKey(value);
       return other.length >= 2 && test(other);
     }));
@@ -224,10 +224,10 @@ export function matchScreenshotDriver<T extends LeagueDriver>(name: string, driv
  * How close a typed / read name is to a driver (0 = contains it, higher = less similar).
  * Used to list "similar drivers" when a gamertag matches nobody exactly.
  */
-export function driverSimilarity(query: string, driver: { name: string; discordName: string | null }): number {
+export function driverSimilarity(query: string, driver: { name: string; discordName: string | null; eaName?: string | null }): number {
   const key = nameKey(query);
   if (!key) return 0;
-  return Math.min(...[driver.name, driver.discordName ?? ""].map((value) => {
+  return Math.min(...[driver.eaName ?? "", driver.name, driver.discordName ?? ""].map((value) => {
     const other = nameKey(value);
     if (!other) return Number.POSITIVE_INFINITY;
     if (other.includes(key) || key.includes(other)) return 0;

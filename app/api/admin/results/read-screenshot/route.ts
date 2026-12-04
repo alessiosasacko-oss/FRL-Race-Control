@@ -37,7 +37,11 @@ export async function POST(request: Request) {
       prompt: screenshotPrompt({
         league: leagueShortLabel(selected.race.season.league.code),
         race: selected.race.name,
-        knownDrivers: data.drivers.flatMap((driver) => [driver.name, ...(driver.discordName && driver.discordName !== driver.name ? [driver.discordName] : [])]).slice(0, 200),
+        // EA names first: that is exactly what the game shows on the screenshot.
+        knownDrivers: data.drivers
+          .flatMap((driver) => [driver.eaName ?? "", driver.name, ...(driver.discordName && driver.discordName !== driver.name ? [driver.discordName] : [])])
+          .filter(Boolean)
+          .slice(0, 200),
       }),
       toolSchema: screenshotToolSchema,
       geminiSchema: screenshotGeminiSchema,

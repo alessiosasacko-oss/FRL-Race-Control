@@ -82,6 +82,12 @@ export default async function ProfilePage() {
                   </span>
                   <span>·</span>
                   <span>{data.driver.league?.code ?? "Ohne aktuelle Liga"}</span>
+                  {data.driver.eaName ? (
+                    <>
+                      <span>·</span>
+                      <span>EA: {data.driver.eaName}</span>
+                    </>
+                  ) : null}
                 </div>
               ) : (
                 <p className="mt-3 text-slate-300">

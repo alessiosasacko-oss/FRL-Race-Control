@@ -807,6 +807,7 @@ export async function getResultAdminData(
       number: driver.number,
       flag: driver.flag,
       discordName: driver.user?.displayName ?? null,
+      eaName: driver.eaName ?? null,
       teamId,
       teamName: teams.find((team) => team.id === teamId)?.name ?? null,
       registered: true,

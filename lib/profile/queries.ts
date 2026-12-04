@@ -73,6 +73,7 @@ export async function getProfileData(
       number: user.driver.number,
       flag: user.driver.flag,
       countryCode: user.driver.countryCode,
+      eaName: user.driver.eaName ?? null,
       team: user.driver.team,
       league: user.driver.league,
     },

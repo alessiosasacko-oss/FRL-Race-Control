@@ -194,3 +194,12 @@ test("a later picture with only gaps uses the pole time already in the draft", (
   const draft = buildScreenshotDraft({ session: ResultSession.Qualifying, rows: [row({ position: "15", driver: "Dizzell_", gap: "+1.806" })], drivers, teams, qualifyingFormat: QualifyingFormat.Short, poleTime: "1:32.835" });
   assert.equal(draft.rows[0].qualifyingTimeInput, "1:34.641");
 });
+
+test("matches a gamertag through the EA name from the Discord list", () => {
+  const drivers = [
+    { id: 1, name: "Niklas Bärmen [F2]", number: 8, discordName: null, eaName: "Garrovin", teamId: null },
+    { id: 2, name: "Louis Senna [F2]", number: 13, discordName: null, eaName: "soulix013", teamId: null },
+  ];
+  assert.equal(matchScreenshotDriver("Garrovin", drivers)?.id, 1);
+  assert.equal(matchScreenshotDriver("SOULIX013", drivers)?.id, 2);
+});

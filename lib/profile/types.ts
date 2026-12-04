@@ -12,6 +12,8 @@ export type ProfileData = {
     number: number;
     flag: string;
     countryCode: string;
+    /** In-game name from the Discord driver-number list. */
+    eaName: string | null;
     team: {
       id: number;
       name: string;
