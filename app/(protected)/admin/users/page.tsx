@@ -5,8 +5,12 @@ import AppLayout from "@/components/layout/AppLayout";
 import CountryFlag from "@/components/ui/CountryFlag";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
+import DiscordSyncPanel from "@/components/master-data/DiscordSyncPanel";
+import { getMemberSyncState } from "@/lib/discord/member-sync";
+import { getDiscordGuildRoles, getDiscordGuildTextChannels } from "@/lib/teams/discord-roles";
+import { getPrismaClient } from "@/lib/db/prisma";
 import { DriverLineupStatus, Role, roleLabels } from "@/domain";
-import { Permission } from "@/lib/auth/permissions";
+import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import {
   getUserAdminList,
@@ -23,9 +27,10 @@ type UsersPageProps = {
 const assignableRoles = [Role.Driver, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.TableEditor, Role.Admin, Role.CoOwner, Role.SuperAdmin] as const;
 
 export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
-  await requirePermission(Permission.ManageUsers);
+  const viewer = await requirePermission(Permission.ManageUsers);
+  const canSyncDiscord = hasPermission(viewer.roles, Permission.ManageAdministration);
   const query = parseUserListQuery(await searchParams);
-  const [users, optionsResult, qualityResult] = await Promise.all([
+  const [users, optionsResult, qualityResult, discord] = await Promise.all([
     getUserAdminList(query),
     getUserAdminOptions()
       .then((data) => ({ data, failed: false as const }))
@@ -39,6 +44,27 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
         logUserAdministrationFailure("user-list-quality-report", error);
         return { data: { usersWithoutDriver: 0, driversWithoutTeam: 0, invalidCountryCodes: [], overfilledPrimarySlots: 0 }, failed: true as const };
       }),
+    canSyncDiscord
+      ? Promise.all([
+          getDiscordGuildRoles(),
+          getMemberSyncState(),
+          getPrismaClient().league.findMany({
+            where: { active: true },
+            orderBy: { displayOrder: "asc" },
+            select: { id: true, code: true, name: true, discordRoleId: true, discordNumberChannelId: true },
+          }),
+          getPrismaClient().teamOrganization.findMany({
+            where: { active: true, archivedAt: null },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, shortName: true, discordRoleId: true },
+          }),
+          getPrismaClient().discordRoleMapping.findMany({
+            where: { enabled: true },
+            select: { role: true, discordRoleId: true },
+          }),
+          getDiscordGuildTextChannels(),
+        ])
+      : Promise.resolve(null),
   ]);
   const options = optionsResult.data;
   const quality = qualityResult.data;
@@ -53,6 +79,23 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
           subtitle="Systemrollen, sportliche Zuordnung und effektive Berechtigungen sicher verwalten."
           icon={UserCog}
         />
+
+        {discord ? (
+          <div id="discord" className="scroll-mt-24">
+            <DiscordSyncPanel
+              roles={discord[0]}
+              lastRun={discord[1]}
+              channels={discord[5]}
+              leagues={discord[2].map((league) => ({ id: league.id, code: league.code, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId, numberChannelId: league.discordNumberChannelId }))}
+              teams={discord[3].map((team) => ({ id: team.id, label: team.name, shortName: team.shortName, discordRoleId: team.discordRoleId }))}
+              appRoles={[Role.SuperAdmin, Role.Admin, Role.CoOwner, Role.TableEditor, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.Driver].map((role) => ({
+                role,
+                label: roleLabels[role],
+                discordRoleId: discord[4].find((mapping) => mapping.role === role)?.discordRoleId ?? null,
+              }))}
+            />
+          </div>
+        ) : null}
 
         {optionalDataWarning ? <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">Einzelne optionale Zuordnungsdaten konnten nicht geladen werden. Benutzerkonten und Rollen bleiben verfügbar; Details stehen im sicheren Serverlog.</p> : null}
 

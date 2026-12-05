@@ -138,3 +138,51 @@ export function mergeRoster(messages: ReadonlyArray<{ leagueCode: string; conten
   }
   return roster;
 }
+
+export type RosterCandidate<T> = { item: T; leagueCode: string; keys: ReadonlySet<string> };
+export type RosterNameMatch<T> =
+  | { kind: "exact" | "similar"; item: T; key: string }
+  | { kind: "ambiguous"; count: number }
+  | { kind: "none" };
+
+/** "pasi" ↔ "pasifts": one name contains the other, the shorter has at least 4 characters. */
+function similarKeys(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return short.length >= 4 && long.includes(short);
+}
+
+/**
+ * Finds the list line of a driver without a Discord link. Exact names first
+ * (own league wins on doubles); only if nothing matches exactly, a similar name
+ * in the driver's own league – and only when exactly one line fits.
+ */
+export function matchRosterName<T>(
+  driverKeys: readonly string[],
+  driverLeague: string | null,
+  candidates: ReadonlyArray<RosterCandidate<T>>,
+): RosterNameMatch<T> {
+  const keys = driverKeys.filter((key) => key.length >= 3);
+  if (keys.length === 0) return { kind: "none" };
+
+  let exact = candidates.filter((candidate) => keys.some((key) => candidate.keys.has(key)));
+  if (exact.length > 1 && driverLeague) {
+    const sameLeague = exact.filter((candidate) => candidate.leagueCode === driverLeague);
+    if (sameLeague.length > 0) exact = sameLeague;
+  }
+  if (exact.length === 1) {
+    const key = [...exact[0].keys].find((value) => keys.includes(value)) ?? keys[0];
+    return { kind: "exact", item: exact[0].item, key };
+  }
+  if (exact.length > 1) return { kind: "ambiguous", count: exact.length };
+  if (!driverLeague) return { kind: "none" };
+
+  const similar = candidates.filter(
+    (candidate) => candidate.leagueCode === driverLeague && [...candidate.keys].some((entryKey) => keys.some((key) => similarKeys(key, entryKey))),
+  );
+  if (similar.length === 1) {
+    const key = [...similar[0].keys].find((entryKey) => keys.some((value) => similarKeys(value, entryKey))) ?? keys[0];
+    return { kind: "similar", item: similar[0].item, key };
+  }
+  if (similar.length > 1) return { kind: "ambiguous", count: similar.length };
+  return { kind: "none" };
+}

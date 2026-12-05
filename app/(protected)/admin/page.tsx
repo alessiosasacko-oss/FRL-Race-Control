@@ -48,7 +48,7 @@ const areas = [
   {
     href: "/admin/users",
     title: "Benutzer & Rollen",
-    description: "Systemrollen, sportliche Zuordnung und Berechtigungen",
+    description: "Discord-Abgleich, Rollen, Fahrernummer-Kanäle und Berechtigungen",
     icon: Users,
   },
   {
