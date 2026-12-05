@@ -118,14 +118,16 @@ export async function applyDriverRoster(
   guildId: string,
   users: readonly RosterUser[],
   options: { members?: ReadonlyMap<string, MemberNames>; includeUnlinked?: boolean; fresh?: boolean } = {},
-): Promise<{ changes: RosterChange[]; issues: RosterChange[]; read: { channels: string[]; entries: number } }> {
+): Promise<{ changes: RosterChange[]; issues: RosterChange[]; read: { channels: string[]; entries: number }; discordIds: Map<number, string> }> {
   const changes: RosterChange[] = [];
+  /** Driver → Discord account of his list line (for drivers without an app account: the profile picture). */
+  const discordIds = new Map<number, string>();
   const issues: RosterChange[] = [];
   const { roster, channels, problems } = await loadDriverRoster(guildId, options.fresh);
   const read = { channels, entries: roster.size };
   for (const problem of problems) issues.push({ discordName: "Fahrernummern", message: problem });
   if (channels.length === 0) issues.push({ discordName: "Fahrernummern", message: "Keine #fX-fahrernummer-Kanäle gefunden (oder der Bot sieht sie nicht)" });
-  if (channels.length === 0 || roster.size === 0) return { changes, issues, read };
+  if (channels.length === 0 || roster.size === 0) return { changes, issues, read, discordIds };
 
   const byUser = new Map(users.map((user) => [user.userId, user]));
   const drivers: RosterDriver[] = await prisma.driver.findMany({
@@ -136,6 +138,7 @@ export async function applyDriverRoster(
   });
 
   const apply = async (driver: RosterDriver, entry: RosterEntry, label: string, how: string) => {
+    if (entry.discordId) discordIds.set(driver.id, entry.discordId);
     const driverLeague = driver.league ? leagueShortLabel(driver.league.code) : null;
     const numberApplies = driver.leagueId !== null && driverLeague === entry.leagueCode;
     if (!numberApplies && driverLeague && entry.number !== driver.number) {
@@ -232,5 +235,5 @@ export async function applyDriverRoster(
       });
     }
   }
-  return { changes, issues, read };
+  return { changes, issues, read, discordIds };
 }

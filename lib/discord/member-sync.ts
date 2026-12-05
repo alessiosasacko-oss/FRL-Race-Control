@@ -9,6 +9,7 @@ import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
 import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { logger } from "@/lib/observability/logger";
 import { applyDriverRoster } from "./driver-roster";
+import { nextDriverImage } from "./driver-avatar";
 import { freeCockpit, planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
 
 /** Automatic runs happen at most this often (page visits and the daily cron trigger them). */
@@ -37,6 +38,8 @@ export type MemberSyncSummary = {
   roster?: SyncIssue[];
   /** What was read from the lists: channel names and number of entries. */
   rosterRead?: { channels: string[]; entries: number };
+  /** Drivers without an own picture that now show their Discord profile picture. */
+  avatarsUpdated?: number;
   issues: SyncIssue[];
   error?: string;
 };
@@ -125,6 +128,34 @@ async function fetchGuildMember(discordId: string): Promise<DiscordMember | null
     nickname: raw.nick ?? null, globalName: raw.user?.global_name ?? null, username: raw.user?.username ?? "",
     avatarUrl: avatarUrl(guildId, raw),
   };
+}
+
+/**
+ * Gives every driver without an own picture his Discord profile picture: app users
+ * via their account, everyone else via the @ in his #fX-fahrernummer line.
+ */
+async function applyDriverAvatars(
+  prisma: ReturnType<typeof getPrismaClient>,
+  members: ReadonlyMap<string, DiscordMember>,
+  users: ReadonlyArray<{ userId: number; discordId: string }>,
+  rosterDiscordIds: ReadonlyMap<number, string>,
+): Promise<number> {
+  const byUser = new Map(users.map((user) => [user.userId, user.discordId]));
+  const drivers = await prisma.driver.findMany({
+    where: { OR: [{ userId: { in: [...byUser.keys()] } }, { id: { in: [...rosterDiscordIds.keys()] } }] },
+    select: { id: true, userId: true, imageUrl: true },
+  });
+  let updated = 0;
+  for (const driver of drivers) {
+    const discordId = (driver.userId ? byUser.get(driver.userId) : undefined) ?? rosterDiscordIds.get(driver.id);
+    const member = discordId ? members.get(discordId) : undefined;
+    const next = nextDriverImage(driver.imageUrl, member ? member.avatarUrl : undefined);
+    if (next === undefined) continue;
+    // Only if nobody uploaded a picture in the meantime.
+    const changed = await prisma.driver.updateMany({ where: { id: driver.id, imageUrl: driver.imageUrl }, data: { imageUrl: next } });
+    updated += changed.count;
+  }
+  return updated;
 }
 
 /** Lowest free car number of a league (2–99, then above), so new drivers never collide. */
@@ -430,6 +461,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
     if (!trustworthy) summary.issues.push({ discordName: "Discord", message: "Mitgliederliste unvollständig – Entfernen wurde zur Sicherheit übersprungen" });
 
     // Number, nationality and EA name from the #fX-fahrernummer lists – Discord wins.
+    let rosterDiscordIds = new Map<number, string>();
     try {
       const guildId = await configuredGuildId();
       if (guildId) {
@@ -439,6 +471,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
         // Full runs also match drivers without an app account (or written without @) by name.
         const roster = await applyDriverRoster(prisma, guildId, rosterUsers, { members, includeUnlinked: !onlyUserId, fresh: trigger === "manual" });
         summary.rosterRead = roster.read;
+        rosterDiscordIds = roster.discordIds;
         if (roster.changes.length) {
           summary.rosterChanged = roster.changes.length;
           summary.roster = roster.changes.slice(0, 40);
@@ -450,7 +483,15 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
       summary.issues.push({ discordName: "Fahrernummern", message: `Liste konnte nicht gelesen werden (${error instanceof Error ? error.message : "unbekannt"})` });
     }
 
-    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled || summary.rosterChanged) {
+    // Standard picture: drivers without an own upload show their Discord profile picture.
+    try {
+      const avatars = await applyDriverAvatars(prisma, members, linked, rosterDiscordIds);
+      if (avatars) summary.avatarsUpdated = avatars;
+    } catch (error: unknown) {
+      summary.issues.push({ discordName: "Profilbilder", message: `konnten nicht übernommen werden (${error instanceof Error ? error.message : "unbekannt"})` });
+    }
+
+    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled || summary.rosterChanged || summary.avatarsUpdated) {
       for (const path of ["/admin/teams", "/admin/users", "/teams", "/drivers", "/championship"]) revalidatePath(path);
       await touchAppDataRevisionSafely(prisma, ["teams", "drivers", "users"]);
     }
