@@ -117,6 +117,7 @@ export default function DiscordSyncPanel({
     summary.rolesChanged ? `${summary.rolesChanged} Rollen` : null,
     summary.principalsChanged ? `${summary.principalsChanged} Teamchefs` : null,
     summary.rosterChanged ? `${summary.rosterChanged} aus Fahrernummer-Listen` : null,
+    summary.avatarsUpdated ? `${summary.avatarsUpdated} Profilbilder` : null,
     `${summary.assigned} zugeordnet`, `${summary.removed} entfernt`, `${summary.renamed} Namen`,
   ].filter(Boolean).join(" · ") : "";
 

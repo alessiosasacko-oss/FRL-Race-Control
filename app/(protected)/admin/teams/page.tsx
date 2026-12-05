@@ -67,16 +67,18 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
           </Link>
         ) : null}
 
-        <section className="master-card">
-          <div className="mb-5 flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Plus size={20} /></span>
-            <div>
-              <h2 className="text-xl font-bold text-white">Neues Team erstellen</h2>
-              <p className="mt-1 text-sm text-slate-400">Ohne Liga-, Saison- oder Fahrer-Auswahl.</p>
-            </div>
+        <details className="group master-card p-0">
+          <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300 transition-transform group-open:rotate-45 motion-reduce:transition-none"><Plus size={20} aria-hidden="true" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xl font-bold text-white">Neues Team erstellen</span>
+              <span className="mt-1 block text-sm text-slate-400">Ohne Liga-, Saison- oder Fahrer-Auswahl.</span>
+            </span>
+          </summary>
+          <div className="border-t border-slate-800 p-4 sm:p-6">
+            <TeamOrganizationForm options={options} discordRoles={discordRoles ?? undefined} />
           </div>
-          <TeamOrganizationForm options={options} discordRoles={discordRoles ?? undefined} />
-        </section>
+        </details>
 
         <nav aria-label="Teamfilter" className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-slate-950/35 p-2 sm:flex sm:w-fit">
           {[
