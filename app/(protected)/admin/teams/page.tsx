@@ -1,18 +1,14 @@
 import Link from "next/link";
-import { Plus, ShieldCheck, UserPlus } from "lucide-react";
+import { Plus, ShieldCheck, UserCog, UserPlus } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import TeamLifecycleActions from "@/components/master-data/TeamLifecycleActions";
 import TeamOrganizationForm from "@/components/master-data/TeamOrganizationForm";
 import TeamLogoUploader from "@/components/master-data/TeamLogoUploader";
 import TeamDriverRenders from "@/components/master-data/TeamDriverRenders";
-import DiscordSyncPanel from "@/components/master-data/DiscordSyncPanel";
-import { getMemberSyncState } from "@/lib/discord/member-sync";
-import { getDiscordGuildRoles, getDiscordGuildTextChannels } from "@/lib/teams/discord-roles";
-import { getPrismaClient } from "@/lib/db/prisma";
+import { getDiscordGuildRoles } from "@/lib/teams/discord-roles";
 import TeamLogo from "@/components/teams/TeamLogo";
 import CountryFlag from "@/components/ui/CountryFlag";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
-import { Role, roleLabels } from "@/domain";
 import { requirePermission } from "@/lib/auth/session";
 import {
   getMasterDataOptions,
@@ -36,30 +32,10 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
       ? requestedView
       : "active";
   const notice = first(raw.notice);
-  const [teams, options, discord] = await Promise.all([
+  const [teams, options, discordRoles] = await Promise.all([
     getTeamOrganizationItems(view),
     getMasterDataOptions(),
-    canSyncDiscord
-      ? Promise.all([
-          getDiscordGuildRoles(),
-          getMemberSyncState(),
-          getPrismaClient().league.findMany({
-            where: { active: true },
-            orderBy: { displayOrder: "asc" },
-            select: { id: true, code: true, name: true, discordRoleId: true, discordNumberChannelId: true },
-          }),
-          getPrismaClient().teamOrganization.findMany({
-            where: { active: true, archivedAt: null },
-            orderBy: { name: "asc" },
-            select: { id: true, name: true, shortName: true, discordRoleId: true },
-          }),
-          getPrismaClient().discordRoleMapping.findMany({
-            where: { enabled: true },
-            select: { role: true, discordRoleId: true },
-          }),
-          getDiscordGuildTextChannels(),
-        ])
-      : Promise.resolve(null),
+    canSyncDiscord ? getDiscordGuildRoles() : Promise.resolve(null),
   ]);
 
   return (
@@ -84,19 +60,11 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
           </div>
         ) : null}
 
-        {discord ? (
-          <DiscordSyncPanel
-            roles={discord[0]}
-            lastRun={discord[1]}
-            channels={discord[5]}
-            leagues={discord[2].map((league) => ({ id: league.id, code: league.code, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId, numberChannelId: league.discordNumberChannelId }))}
-            teams={discord[3].map((team) => ({ id: team.id, label: team.name, shortName: team.shortName, discordRoleId: team.discordRoleId }))}
-            appRoles={[Role.SuperAdmin, Role.Admin, Role.CoOwner, Role.TableEditor, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.Driver].map((role) => ({
-              role,
-              label: roleLabels[role],
-              discordRoleId: discord[4].find((mapping) => mapping.role === role)?.discordRoleId ?? null,
-            }))}
-          />
+        {canSyncDiscord ? (
+          <Link href="/admin/users#discord" className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/35 px-4 py-3 text-sm text-slate-300 hover:border-blue-500/40 hover:text-blue-100">
+            <UserCog size={18} className="shrink-0 text-blue-300" />
+            <span>Discord-Abgleich, Rollen und Fahrernummer-Kanäle findest du unter <strong className="text-white">Benutzer &amp; Rollen</strong>.</span>
+          </Link>
         ) : null}
 
         <section className="master-card">
@@ -107,7 +75,7 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
               <p className="mt-1 text-sm text-slate-400">Ohne Liga-, Saison- oder Fahrer-Auswahl.</p>
             </div>
           </div>
-          <TeamOrganizationForm options={options} discordRoles={discord ? discord[0] : undefined} />
+          <TeamOrganizationForm options={options} discordRoles={discordRoles ?? undefined} />
         </section>
 
         <nav aria-label="Teamfilter" className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-slate-950/35 p-2 sm:flex sm:w-fit">
@@ -124,7 +92,7 @@ export default async function TeamAdminPage({ searchParams }: TeamAdminPageProps
 
         <div className="space-y-5">
           {teams.map((team) => (
-            <TeamCard key={team.id} team={team} options={options} discordRoles={discord ? discord[0] : undefined} />
+            <TeamCard key={team.id} team={team} options={options} discordRoles={discordRoles ?? undefined} />
           ))}
         </div>
         {teams.length === 0 ? (

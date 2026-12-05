@@ -3,7 +3,7 @@ import "server-only";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { leagueShortLabel } from "@/lib/championship/league-colors";
 import { logger } from "@/lib/observability/logger";
-import { mergeRoster, rosterChannelLeague, rosterNameKey, type RosterEntry } from "./driver-roster-parse";
+import { matchRosterName, mergeRoster, rosterChannelLeague, rosterNameKey, type RosterEntry } from "./driver-roster-parse";
 
 type RosterLoad = { roster: Map<string, RosterEntry>; channels: string[]; problems: string[] };
 type RawChannel = { id: string; name?: string; type?: number };
@@ -204,30 +204,32 @@ export async function applyDriverRoster(
 
   // 2. Everyone else: by name (written name, Discord name behind the @, or EA name).
   const open = [...roster.values()].filter((entry) => !usedEntries.has(entry));
-  const entryKeys = new Map(
-    open.map((entry) => {
-      const member = entry.discordId ? options.members?.get(entry.discordId) : undefined;
-      const names = entry.discordId
-        ? [member?.nickname, member?.globalName, member?.username, entry.eaName]
-        : [entry.name, entry.eaName];
-      return [entry, new Set(names.map(rosterNameKey).filter((key) => key.length >= 3))];
-    }),
-  );
+  const candidates = open.map((entry) => {
+    const member = entry.discordId ? options.members?.get(entry.discordId) : undefined;
+    const names = entry.discordId
+      ? [member?.nickname, member?.globalName, member?.username, entry.eaName]
+      : [entry.name, entry.eaName];
+    return { item: entry, leagueCode: entry.leagueCode, keys: new Set(names.map(rosterNameKey).filter((key) => key.length >= 3)) };
+  });
+  const entryLabel = (entry: RosterEntry) => {
+    const member = entry.discordId ? options.members?.get(entry.discordId) : undefined;
+    return member?.nickname ?? member?.globalName ?? member?.username ?? entry.name ?? entry.eaName ?? `#${entry.number}`;
+  };
   for (const driver of drivers) {
     if (handled.has(driver.id)) continue;
-    const keys = [rosterNameKey(driver.name), rosterNameKey(driver.eaName)].filter((key) => key.length >= 3);
-    if (keys.length === 0) continue;
     const driverLeague = driver.league ? leagueShortLabel(driver.league.code) : null;
-    let matches = open.filter((entry) => keys.some((key) => entryKeys.get(entry)?.has(key)));
-    // Same name in two leagues: the driver's own league decides.
-    if (matches.length > 1 && driverLeague) {
-      const sameLeague = matches.filter((entry) => entry.leagueCode === driverLeague);
-      if (sameLeague.length > 0) matches = sameLeague;
-    }
-    if (matches.length === 1) {
-      await apply(driver, matches[0], driver.name, " (über den Namen erkannt)");
-    } else if (matches.length > 1) {
-      issues.push({ discordName: driver.name, message: `passt auf ${matches.length} Zeilen der Fahrernummer-Listen – bitte eindeutig schreiben` });
+    const match = matchRosterName([rosterNameKey(driver.name), rosterNameKey(driver.eaName)], driverLeague, candidates);
+    if (match.kind === "exact") {
+      await apply(driver, match.item, driver.name, " (über den Namen erkannt)");
+    } else if (match.kind === "similar") {
+      await apply(driver, match.item, driver.name, ` (ähnlicher Name „${entryLabel(match.item)}“ in der ${match.item.leagueCode}-Liste)`);
+    } else if (match.kind === "ambiguous") {
+      issues.push({ discordName: driver.name, message: `passt auf ${match.count} Zeilen der Fahrernummer-Listen – bitte eindeutig schreiben` });
+    } else if (!driver.userId) {
+      issues.push({
+        discordName: driver.name,
+        message: `in keiner Fahrernummer-Liste gefunden${driverLeague ? ` (${driverLeague})` : ""} – Namen in der Liste prüfen oder einmal mit Discord anmelden`,
+      });
     }
   }
   return { changes, issues, read };

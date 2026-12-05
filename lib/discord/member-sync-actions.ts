@@ -87,6 +87,7 @@ export async function saveDiscordRoleLinksAction(
         })
       : prisma.discordRoleMapping.deleteMany({ where: { guildSettingsId: guild.id, role } })) : []),
   ]);
+  revalidatePath("/admin/users");
   revalidatePath("/admin/teams");
   revalidatePath("/team");
   return { status: "success", message: "Rollen und Kanäle gespeichert. Der nächste Abgleich übernimmt sie automatisch – oder jetzt „Jetzt abgleichen“ klicken." };
@@ -140,6 +141,7 @@ export async function createDefaultTeamsAction(
     await writeSystemAudit(prisma, { actorId: user.id, action: "TEAM_CREATED", entityType: "TeamOrganization", entityId: organization.id, metadata: { name: team.name, shortName: team.shortName, source: "default-teams" } });
     created += 1;
   }
+  revalidatePath("/admin/users");
   revalidatePath("/admin/teams");
   revalidatePath("/teams");
   if (!created) return { status: "success", message: "Alle F1-Teams sind schon angelegt." };

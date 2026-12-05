@@ -86,3 +86,19 @@ test("name keys ignore league tags, case and accents", () => {
   assert.equal(rosterNameKey("Thierry Méndes F2"), "thierrymendes");
   assert.equal(rosterNameKey("Steffen Tigges [F2/CoTC]"), "steffentigges");
 });
+
+test("matchRosterName: exact first, then a unique similar name in the own league", async () => {
+  const { matchRosterName } = await import("./driver-roster-parse");
+  const line = (item: string, leagueCode: string, ...names: string[]) => ({ item, leagueCode, keys: new Set(names.map(rosterNameKey)) });
+  const lines = [line("pasi-f6", "F6", "[F6] Pasi", "Pasi_EA"), line("pasta-f2", "F2", "Pastaman"), line("max-f6", "F6", "Max")];
+
+  assert.deepEqual(matchRosterName([rosterNameKey("PASI_FTS")], "F6", lines), { kind: "similar", item: "pasi-f6", key: "pasi" });
+  assert.deepEqual(matchRosterName([rosterNameKey("Pastaman")], "F6", lines), { kind: "exact", item: "pasta-f2", key: "pastaman" });
+  // Similar names only inside the own league.
+  assert.deepEqual(matchRosterName([rosterNameKey("PASI_FTS")], "F2", lines), { kind: "none" });
+  // Too short to guess ("max" < 4 characters).
+  assert.deepEqual(matchRosterName([rosterNameKey("Maximilian")], "F6", lines), { kind: "none" });
+  // Two similar lines → nothing is guessed.
+  const doubled = [...lines, line("pasif-f6", "F6", "PasiF")];
+  assert.deepEqual(matchRosterName([rosterNameKey("PASI_FTS")], "F6", doubled), { kind: "ambiguous", count: 2 });
+});
