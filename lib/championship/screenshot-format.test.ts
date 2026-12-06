@@ -203,3 +203,17 @@ test("matches a gamertag through the EA name from the Discord list", () => {
   assert.equal(matchScreenshotDriver("Garrovin", drivers)?.id, 1);
   assert.equal(matchScreenshotDriver("SOULIX013", drivers)?.id, 2);
 });
+
+test("Teamschmiede: the team on the screenshot wins over the driver's own team", () => {
+  const draft = buildScreenshotDraft({ session: ResultSession.Race, rows: [row({ team: "Williams", time: "45:00.000" }), row({ position: "2", driver: "Lando Norris", team: "", gap: "+1.000" })], drivers, teams });
+  assert.equal(draft.rows[0].representedTeamId, 12);
+  assert.ok(draft.warnings.some((warning) => warning.includes("Max Verstappen fährt laut Bild für Williams (in der App: Red Bull Racing)")));
+  // No team readable → the driver's own team.
+  assert.equal(draft.rows[1].representedTeamId, 11);
+});
+
+test("same team on the screenshot gives no Teamschmiede hint", () => {
+  const draft = buildScreenshotDraft({ session: ResultSession.Race, rows: [row({ team: "Red Bull Racing", time: "45:00.000" })], drivers, teams });
+  assert.equal(draft.rows[0].representedTeamId, 10);
+  assert.ok(!draft.warnings.some((warning) => warning.includes("fährt laut Bild")));
+});

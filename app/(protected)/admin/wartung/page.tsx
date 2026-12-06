@@ -12,7 +12,7 @@ export default async function MaintenancePage() {
   return (
     <AppLayout>
       <div className="page-stack min-w-0">
-        <PageHeader title="Wartungsmodus" subtitle="Update-Seite für alle Spieler einschalten, während ihr testet. Inhaber, Co-Inhaber und Race-Control Staff sehen die App weiter ganz normal." eyebrow="Inhaber · Co-Inhaber · Race-Control Staff" icon={Construction} backHref="/admin" backLabel="Zurück zur Administration" />
+        <PageHeader title="Wartungsmodus" subtitle="Update-Seite für alle Spieler einschalten, während ihr testet. Inhaber, Co-Inhaber und Head of FRL Race Control sehen die App weiter ganz normal." eyebrow="Inhaber · Co-Inhaber · Head of FRL Race Control" icon={Construction} backHref="/admin" backLabel="Zurück zur Administration" />
         <MaintenanceSettingsForm settings={settings} />
       </div>
     </AppLayout>

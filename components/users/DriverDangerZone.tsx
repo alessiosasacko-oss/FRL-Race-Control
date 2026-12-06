@@ -114,7 +114,7 @@ function DriverAdministrationDangerZone({
         <div className="rounded-xl border border-red-500/25 bg-red-500/5 p-4">
           <h3 className="font-bold text-white">Personendaten anonymisieren</h3>
           <p className="mt-2 text-sm text-slate-400">Erhält Ergebnisse und Punkte, entfernt aber personenbezogene Fahrer- und gegebenenfalls Discord-Daten.</p>
-          {!actorIsSuperAdmin ? <p className="mt-3 text-sm text-amber-200">Nur für Race-Control Staff.</p> : null}
+          {!actorIsSuperAdmin ? <p className="mt-3 text-sm text-amber-200">Nur für Head of FRL Race Control.</p> : null}
           <button
             type="button"
             disabled={!actorIsSuperAdmin}
@@ -209,7 +209,7 @@ function UserAdministrationDangerZone({
         <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4">
           <h3 className="font-bold text-white">Benutzer und Fahrer löschen</h3>
           <p className="mt-2 text-sm text-slate-400">Entfernt zusätzlich Auth.js-Accounts, Sessions, Einstellungen und nicht historische persönliche Daten.</p>
-          {!actorIsSuperAdmin ? <p className="mt-3 text-sm text-amber-200">Nur für Race-Control Staff.</p> : !snapshot.canDeleteUserAndDriver ? <p className="mt-3 text-sm font-bold text-amber-200">Historische Abhängigkeiten sperren die vollständige Löschung.</p> : null}
+          {!actorIsSuperAdmin ? <p className="mt-3 text-sm text-amber-200">Nur für Head of FRL Race Control.</p> : !snapshot.canDeleteUserAndDriver ? <p className="mt-3 text-sm font-bold text-amber-200">Historische Abhängigkeiten sperren die vollständige Löschung.</p> : null}
           <button type="button" disabled={!actorIsSuperAdmin || !snapshot.canDeleteUserAndDriver} onClick={() => userDialog.current?.showModal()} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 font-bold text-white hover:bg-red-600 disabled:opacity-40"><Trash2 size={18} />Benutzer und Fahrer löschen</button>
           {actorIsSuperAdmin && snapshot.driver ? <button type="button" onClick={() => anonymizeDialog.current?.showModal()} className="wizard-secondary-button mt-3 min-h-11 w-full"><ShieldX size={18} />Fahrerdaten anonymisieren</button> : null}
         </div>

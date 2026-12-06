@@ -75,10 +75,10 @@ export default function Topbar({
             </span>
           )}
           <span className="hidden min-w-0 lg:block">
-            <span className="block max-w-36 truncate text-xs font-bold text-white">
+            <span className="block max-w-44 truncate text-xs font-bold text-white">
               {user.displayName}
             </span>
-            <span className="block max-w-36 truncate text-[0.62rem] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            <span className="block max-w-44 truncate text-[0.62rem] font-semibold uppercase tracking-[0.08em] text-slate-400">
               {roleLabels[user.roles[0]]}
             </span>
           </span>
