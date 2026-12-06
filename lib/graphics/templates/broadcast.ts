@@ -1,6 +1,6 @@
 import { leagueAccentColor, leagueShortLabel } from "@/lib/championship/league-colors";
-import { outlineGraphicText } from "../fonts";
-import { escapeXml, image, initials, safeColor } from "./primitives";
+import { outlineGraphicText, type GraphicFontRole } from "../fonts";
+import { escapeXml, image, safeColor } from "./primitives";
 import type { GraphicDriver, GraphicRow, ResultGraphicRenderData } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -53,9 +53,9 @@ type Anchor = "start" | "middle" | "end";
 type Run = { svg: string; start: number; end: number };
 
 /** Outlined text (no fonts needed at render time) that also reports its extent. */
-export function run(x: number, y: number, value: string, size: number, width: number, color: string, weight = 700, anchor: Anchor = "start"): Run {
+export function run(x: number, y: number, value: string, size: number, width: number, color: string, weight = 700, anchor: Anchor = "start", role: GraphicFontRole = "text"): Run {
   if (!value.trim()) return { svg: "", start: x, end: x };
-  const outline = outlineGraphicText(value, x, y, size, Math.max(1, width), weight, anchor);
+  const outline = outlineGraphicText(value, x, y, size, Math.max(1, width), weight, anchor, role);
   return {
     svg: `<g aria-label="${escapeXml(outline.value)}"><path fill="${color}" d="${outline.path}"/></g>`,
     start: outline.bounds.x1, end: outline.bounds.x2,
@@ -66,8 +66,16 @@ const tx = (...args: Parameters<typeof run>) => run(...args).svg;
 /** Outline-only text (big car numbers behind the driver). */
 function strokeText(x: number, y: number, value: string, size: number, width: number, color: string, strokeWidth: number, anchor: Anchor = "middle", opacity = 1) {
   if (!value.trim()) return "";
-  const outline = outlineGraphicText(value, x, y, size, width, 900, anchor);
-  return `<path d="${outline.path}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linejoin="round" opacity="${opacity}"/>`;
+  const outline = outlineGraphicText(value, x, y, size, width, 900, anchor, "display");
+  // Fonts build digits from overlapping pieces; stroking them directly draws every
+  // inner overlap. A mask keeps only the stroke OUTSIDE the filled shape: one clean
+  // contour per digit (twice the width, as the inner half is masked away).
+  const id = clipId("number");
+  const pad = strokeWidth * 2;
+  const { x1, y1, x2, y2 } = outline.bounds;
+  const box = `x="${(x1 - pad).toFixed(1)}" y="${(y1 - pad).toFixed(1)}" width="${(x2 - x1 + pad * 2).toFixed(1)}" height="${(y2 - y1 + pad * 2).toFixed(1)}"`;
+  return `<defs><mask id="${id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#FFFFFF"/><path d="${outline.path}" fill="#000000"/></mask></defs>
+    <path d="${outline.path}" fill="none" stroke="${color}" stroke-width="${strokeWidth * 2}" stroke-linejoin="round" opacity="${opacity}" mask="url(#${id})"/>`;
 }
 
 /** Italic-looking text through a skew around the baseline. */
@@ -127,13 +135,8 @@ export function artwork(driver: { imageDataUrl?: string | null; imageKind?: "ren
   const url = driver.imageDataUrl;
   const id = clipId("art");
   const clip = `<defs><clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath></defs>`;
-  if (!url || !/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(url)) {
-    const cx = x + w / 2;
-    return `${clip}<g clip-path="url(#${id})" opacity=".9">
-      <circle cx="${cx}" cy="${y + h * 0.34}" r="${Math.min(w, h) * 0.16}" fill="#24252D"/>
-      <path d="M${x + w * 0.12} ${y + h}C${x + w * 0.14} ${y + h * 0.62} ${x + w * 0.3} ${y + h * 0.53} ${cx} ${y + h * 0.53}C${x + w * 0.7} ${y + h * 0.53} ${x + w * 0.86} ${y + h * 0.62} ${x + w * 0.88} ${y + h}Z" fill="#1B1C23"/>
-      ${tx(cx, y + h * 0.37, initials(driver.name), Math.min(w, h) * 0.1, w * 0.5, "#4A4B57", 900, "middle")}</g>`;
-  }
+  // No picture: leave the space to the big car number instead of a placeholder figure.
+  if (!url || !/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(url)) return "";
   if (driver.imageKind !== "render") return `${clip}<g clip-path="url(#${id})">${image(url, x, y, w, h, "slice", "xMidYMin")}</g>`;
   const size = pngSize(url);
   const ratio = size ? size.height / size.width : 1.3;
@@ -175,12 +178,12 @@ function logoMark(data: ResultGraphicRenderData, x: number, y: number, accent: s
   const logo = data.frlLogoDataUrl ? image(data.frlLogoDataUrl, x, y, 120, 58) : tx(x, y + 46, "FRL", 44, 110, broadcast.white, 900);
   const tagX = x + 136;
   return `${logo}<path d="M${tagX + 16} ${y + 4}h${92}l-16 50h-92z" fill="${accent}"/>
-    ${tx(tagX + 46, y + 44, label, 34, 76, inkOn(accent), 900, "middle")}`;
+    ${tx(tagX + 46, y + 44, label, 30, 70, inkOn(accent), 900, "middle", "display")}`;
 }
 
 function frame(data: ResultGraphicRenderData, width: number, height: number, accent: string, body: string) {
   const watermark = data.draft
-    ? `<g opacity=".18" transform="rotate(-18 ${width / 2} ${height / 2})">${tx(width / 2, height / 2 + 80, "ENTWURF", 220, width * 0.7, broadcast.white, 900, "middle")}</g>`
+    ? `<g opacity=".18" transform="rotate(-18 ${width / 2} ${height / 2})">${tx(width / 2, height / 2 + 80, "ENTWURF", 220, width * 0.7, broadcast.white, 900, "middle", "display")}</g>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
     <title>${escapeXml(`${data.title} · ${contextLine(data)}`)}</title>
@@ -195,7 +198,7 @@ function frame(data: ResultGraphicRenderData, width: number, height: number, acc
 
 /** Header of the landscape tables: logo, league tag, context and accent bars. */
 function tableHeader(data: ResultGraphicRenderData, width: number, accent: string) {
-  const context = run(330, 82, contextLine(data), 46, Math.min(1500, width - 900), broadcast.white, 900);
+  const context = run(330, 80, contextLine(data), 38, Math.min(1500, width - 900), broadcast.white, 900, "start", "display");
   const barStart = Math.max(context.end + 70, 1100);
   return `${logoMark(data, 40, 30, accent)}
     ${italic(context.svg, 0, 82)}
@@ -207,7 +210,7 @@ function tableHeader(data: ResultGraphicRenderData, width: number, accent: strin
 /* Tables                                                              */
 /* ------------------------------------------------------------------ */
 
-type Cell = { value: string; color?: string; weight?: number; size?: number };
+type Cell = { value: string; color?: string; weight?: number; size?: number; role?: GraphicFontRole };
 export type Column = {
   label: string; x: number; width: number; align: Anchor;
   cell: (row: GraphicRow, index: number) => Cell | string | null;
@@ -253,7 +256,7 @@ function table(data: ResultGraphicRenderData, accent: string, columns: Column[],
       if (raw === null || raw === "") return "";
       const cell: Cell = typeof raw === "string" ? { value: raw } : raw;
       const color = highlightInk ?? cell.color ?? broadcast.white;
-      return tx(column.x, baseline, cell.value, cell.size ?? Math.min(26, rh * 0.4), column.width, color, cell.weight ?? 700, column.align);
+      return tx(column.x, baseline, cell.value, cell.size ?? Math.min(26, rh * 0.4), column.width, color, cell.weight ?? 700, column.align, cell.role ?? "text");
     }).join("");
     return `<g class="result-row">
       ${fill === "none" ? "" : `<rect x="${x}" y="${y}" width="${width}" height="${rh - 3}" fill="${fill}"/>`}
@@ -273,7 +276,7 @@ function table(data: ResultGraphicRenderData, accent: string, columns: Column[],
 
 /** Right-hand card: big outlined number, driver render, name and team. */
 function leaderCard(driver: GraphicDriver | null, label: string, accent: string, x: number, labelY: number, top: number, width: number, height: number) {
-  const heading = `${italic(tx(x + width / 2, labelY, label, 104, width, broadcast.white, 900, "middle"), 0, labelY)}
+  const heading = `${italic(tx(x + width / 2, labelY - 4, label, 84, width, broadcast.white, 900, "middle", "display"), 0, labelY - 4, -8)}
     <rect x="${x}" y="${top - 56}" width="${width}" height="4" fill="${accent}"/>`;
   if (!driver) return heading;
   const color = onDark(driver.teamColor);
@@ -290,11 +293,11 @@ function leaderCard(driver: GraphicDriver | null, label: string, accent: string,
     ? driver.lineupNames.slice(0, 2).map((name, index) => {
       const parts = splitName(name);
       const cx = x + width * (index === 0 ? 0.27 : 0.73);
-      return `${italic(tx(cx, nameY - 40, parts.first, 34, width * 0.42, broadcast.white, 400, "middle"), 0, nameY - 40, -12)}
-        ${tx(cx, nameY + 18, parts.last.toUpperCase(), 54, width * 0.46, color, 900, "middle")}`;
+      return `${tx(cx, nameY - 34, parts.first, 64, width * 0.42, broadcast.white, 400, "middle", "script")}
+        ${tx(cx, nameY + 18, parts.last.toUpperCase(), 46, width * 0.46, color, 900, "middle", "display")}`;
     }).join("")
-    : `<g aria-label="${escapeXml(driver.name)}">${first ? italic(tx(x + width / 2 + 40, nameY - 56, first, 52, width * 0.6, broadcast.white, 400, "middle"), 0, nameY - 56, -12) : ""}
-       ${tx(x + width / 2, nameY + 40, last.toUpperCase(), 112, width - 30, color, 900, "middle")}</g>`;
+    : `<g aria-label="${escapeXml(driver.name)}">${first ? tx(x + width / 2 - 30, nameY - 40, first, 104, width * 0.62, broadcast.white, 400, "middle", "script") : ""}
+       ${tx(x + width / 2, nameY + 40, last.toUpperCase(), 96, width - 40, color, 900, "middle", "display")}</g>`;
   return `${heading}
     ${strokeText(x + width / 2, artTop + artHeight * 0.62, driver.badge ?? (driver.number ? String(driver.number) : ""), 520, width * 0.98, color, 14)}
     ${duo}
@@ -323,10 +326,10 @@ function tableLayout(data: ResultGraphicRenderData, spec: TableSpec) {
   const panelX = x + tableWidth + 50;
   const footerY = top + count * rowHeight + 58;
   const footer = data.footer
-    ? `${tx(x + 20, footerY, data.footer.label, 30, 260, accent, 900)}${nameRun(x + 300, footerY, data.footer.name, 28, 500, broadcast.white)}${tx(x + 840, footerY, data.footer.value, 30, 260, broadcast.purple, 800)}`
+    ? `${tx(x + 20, footerY, data.footer.label, 26, 260, accent, 900, "start", "display")}${nameRun(x + 300, footerY, data.footer.name, 30, 500, broadcast.white)}${tx(x + 840, footerY, data.footer.value, 28, 260, broadcast.purple, 700, "start", "mono")}`
     : "";
   const body = `${tableHeader(data, spec.width, accent)}
-    ${italic(tx(x + 30, 236, data.title.toUpperCase(), 108, tableWidth - 60, broadcast.white, 900), 0, 236)}
+    ${italic(tx(x + 30, 232, data.title.toUpperCase(), 84, tableWidth - 60, broadcast.white, 900, "start", "display"), 0, 232, -8)}
     ${table(data, accent, spec.columns(x), { x, top, width: tableWidth, rowHeight, showChange: spec.showChange, nameLabel: spec.nameLabel, teamColumn: spec.teamColumn })}
     ${footer}
     ${leaderCard(data.leader, data.leaderLabel, accent, panelX, 236, top, spec.width - panelX - 40, height - top)}
@@ -356,11 +359,11 @@ function standingsColumns(data: ResultGraphicRenderData, start: number, spacing:
     const stats = data.statColumns ?? [];
     return [
       { label: "PUNKTE", x: base, width: 110, align: "middle", cell: (row) => ({ value: row.primary, weight: 900, size: 30 }) },
-      { label: "INT.", x: base + 100, width: 80, align: "middle", cell: (row) => ({ value: row.interval ?? "", color: broadcast.white, weight: 600 }) },
-      { label: "GAP", x: base + 190, width: 90, align: "middle", cell: (row) => ({ value: row.gap ?? "", color: broadcast.muted, weight: 600 }) },
+      { label: "INT.", x: base + 100, width: 80, align: "middle", cell: (row) => ({ value: row.interval ?? "", color: broadcast.white, weight: 400, role: "mono", size: 22 }) },
+      { label: "GAP", x: base + 190, width: 90, align: "middle", cell: (row) => ({ value: row.gap ?? "", color: broadcast.muted, weight: 400, role: "mono", size: 22 }) },
       ...stats.map((label, index): Column => ({
         label, x: base + 290 + index * spacing, width: spacing - 8, align: "middle",
-        cell: (row) => { const value = row.stats?.[index] ?? ""; return value ? { value, color: statTone(label, value) } : null; },
+        cell: (row) => { const value = row.stats?.[index] ?? ""; return value ? { value, color: statTone(label, value), role: "mono", weight: 700, size: 22 } : null; },
       })),
     ];
   };
@@ -373,13 +376,13 @@ function raceColumns(data: ResultGraphicRenderData) {
     return [
       { label: "TIME / GAP", x: base, width: 200, align: "middle", cell: (row) => {
         const status = row.status && !["FINISHED", "CLASSIFIED"].includes(row.status) ? row.status : null;
-        return status ? { value: status, color: broadcast.red, weight: 900 } : { value: row.primary, weight: 700 };
+        return status ? { value: status, color: broadcast.red, weight: 900 } : { value: row.primary, weight: 700, role: "mono", size: 24 };
       } },
-      { label: "STRAFE", x: base + 175, width: 120, align: "middle", cell: (row) => row.penalty ? { value: row.penalty, color: broadcast.red, size: 20, weight: 700 } : null },
-      { label: "BEST", x: base + 320, width: 150, align: "middle", cell: (row) => row.bestLap && row.bestLap !== "—" ? { value: row.bestLap, color: row.fastest ? broadcast.purple : broadcast.white } : null },
+      { label: "STRAFE", x: base + 175, width: 120, align: "middle", cell: (row) => row.penalty ? { value: row.penalty, color: broadcast.red, size: 20, weight: 700, role: "mono" } : null },
+      { label: "BEST", x: base + 320, width: 150, align: "middle", cell: (row) => row.bestLap && row.bestLap !== "—" ? { value: row.bestLap, color: row.fastest ? broadcast.purple : broadcast.white, role: "mono", weight: row.fastest ? 700 : 400, size: 22 } : null },
       { label: "PUNKTE", x: base + 465, width: 90, align: "middle", cell: (row) => row.points ? { value: row.points, weight: 900 } : null },
-      ...(hasLaps ? [{ label: "RUNDEN", x: base + 565, width: 80, align: "middle" as const, cell: (row: GraphicRow) => row.laps ?? null }] : []),
-      { label: "GRID", x: base + (hasLaps ? 655 : 575), width: 70, align: "middle", cell: (row) => row.grid && row.grid !== "—" ? row.grid : null },
+      ...(hasLaps ? [{ label: "RUNDEN", x: base + 565, width: 80, align: "middle" as const, cell: (row: GraphicRow) => row.laps ? { value: row.laps, role: "mono" as const, weight: 400, size: 22 } : null }] : []),
+      { label: "GRID", x: base + (hasLaps ? 655 : 575), width: 70, align: "middle", cell: (row) => row.grid && row.grid !== "—" ? { value: row.grid, role: "mono", weight: 400, size: 22 } : null },
       { label: "SP", x: base + (hasLaps ? 735 : 655), width: 60, align: "middle", cell: (row) => row.licensePoints ? { value: `${row.licensePoints}`, color: broadcast.gold, weight: 900 } : null },
     ];
   };
@@ -392,12 +395,12 @@ function qualifyingColumns(data: ResultGraphicRenderData) {
     return [
       { label: "TIME", x: base, width: 180, align: "middle", cell: (row) => {
         const status = row.status && !["FINISHED", "CLASSIFIED"].includes(row.status) ? row.status : null;
-        return status ? { value: status, color: broadcast.red, weight: 900 } : { value: row.primary, weight: 800 };
+        return status ? { value: status, color: broadcast.red, weight: 900 } : { value: row.primary, weight: 700, role: "mono", size: 24 };
       } },
-      { label: "GAP", x: base + 190, width: 150, align: "middle", cell: (row, index) => index === 0 ? null : { value: row.secondary, color: broadcast.muted } },
+      { label: "GAP", x: base + 190, width: 150, align: "middle", cell: (row, index) => index === 0 ? null : { value: row.secondary, color: broadcast.muted, role: "mono", weight: 400, size: 22 } },
       ...(stages ? ["Q1", "Q2", "Q3"].map((label, stage): Column => ({
         label, x: base + 360 + stage * 150, width: 140, align: "middle",
-        cell: (row) => { const value = row.stats?.[stage]; return value ? { value, color: broadcast.white, weight: 600, size: 22 } : null; },
+        cell: (row) => { const value = row.stats?.[stage]; return value ? { value, color: broadcast.white, weight: 400, size: 22, role: "mono" } : null; },
       })) : []),
     ];
   };
@@ -463,16 +466,16 @@ export function soloPoster(data: ResultGraphicRenderData) {
     ${strokeText(width / 2 + 60, 760, driver?.number ? String(driver.number) : "", 760, 900, ink === "#FFFFFF" ? "#000000" : "#07070A", 18, "middle", 0.85)}
     ${driver ? artwork(driver, 120, 60, 900, 1040, 0.64) : ""}
     <rect y="${height - 430}" width="${width}" height="430" fill="url(#poster-fade)"/>
-    <defs><linearGradient id="poster-fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#000" stop-opacity="0"/><stop offset=".55" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".92"/></linearGradient></defs>
+    <defs><linearGradient id="poster-fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#000" stop-opacity="0"/><stop offset=".4" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity=".96"/></linearGradient></defs>
     <rect x="36" y="40" width="16" height="560" fill="#07070A"/>
-    <g transform="rotate(-90 92 560)">${tx(92, 560, time, 64, 520, "#07070A", 800)}</g>
+    <g transform="rotate(-90 92 560)">${tx(92, 560, time, 64, 520, "#07070A", 700, "start", "mono")}</g>
     <g transform="translate(${width - 360} 40)">${logoMark(data, 60, 0, accent)}</g>
-    ${tx(64, 1000, word, word.length > 6 ? 150 : 210, width - 128, "#07070A", 900)}
-    ${tx(68, 1060, posterContext(data), 30, width - 136, "#FFFFFF", 700)}
-    <g aria-label="${escapeXml(driver?.name ?? "")}">${first ? italic(tx(68, 1150, first, 50, 600, "#FFFFFF", 400), 0, 1150, -12) : ""}
-    ${tx(64, 1262, last.toUpperCase(), 130, width - 230, mix(color, "#FFFFFF", 0.15), 900)}</g>
+    ${tx(64, 1000, word, word.length > 6 ? 130 : 190, width - 128, "#07070A", 900, "start", "display")}
+    ${tx(68, 1056, posterContext(data), 28, width - 136, "#FFFFFF", 400, "start", "mono")}
+    <g aria-label="${escapeXml(driver?.name ?? "")}">${first ? tx(90, 1160, first, 96, 600, "#FFFFFF", 400, "start", "script") : ""}
+    ${tx(64, 1262, last.toUpperCase(), 110, width - 230, mix(color, "#FFFFFF", 0.15), 900, "start", "display")}</g>
     ${driver?.teamLogoDataUrl ? image(driver.teamLogoDataUrl, width - 150, 1170, 100, 96) : ""}
-    ${tx(64, 1310, (driver?.teamName ?? "").toUpperCase(), 28, width - 128, "#FFFFFF", 800)}`;
+    ${tx(64, 1310, (driver?.teamName ?? "").toUpperCase(), 28, width - 128, "#FFFFFF", 900)}`;
   return { width, height, svg: frame(data, width, height, accent, body) };
 }
 
@@ -490,7 +493,7 @@ export function frontRowPoster(data: ResultGraphicRenderData) {
     return `${driver.teamLogoDataUrl ? image(driver.teamLogoDataUrl, logoX, 1168, 56, 44) : ""}
       ${tx(teamX, 1202, driver.teamName.toUpperCase(), 22, 400, onDark(driver.teamColor), 900, anchor)}
       ${nameRun(anchor === "start" ? x : x - 470, 1262, `${first} ${last}`.trim(), 44, 470, "#FFFFFF")}
-      ${tx(x, 1306, driver.primary ?? "", 30, 300, mix(accent, "#FFFFFF", 0.2), 800, anchor)}`;
+      ${tx(x, 1306, driver.primary ?? "", 28, 300, mix(accent, "#FFFFFF", 0.2), 700, anchor, "mono")}`;
   };
   const body = `<defs><linearGradient id="front-bg" x1="0" y1="0" x2="1" y2="0"><stop stop-color="${mix(leftColor, "#000000", 0.25)}"/><stop offset=".48" stop-color="${mix(leftColor, "#000000", 0.55)}"/><stop offset=".52" stop-color="${mix(rightColor, "#000000", 0.55)}"/><stop offset="1" stop-color="${mix(rightColor, "#000000", 0.25)}"/></linearGradient>
       <linearGradient id="front-fade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000"/></linearGradient></defs>
@@ -499,10 +502,10 @@ export function frontRowPoster(data: ResultGraphicRenderData) {
     ${right ? artwork(right, 520, 80, 680, 1000, 0.55, "right") : ""}
     <rect y="620" width="${width}" height="${height - 620}" fill="url(#front-fade)"/>
     <g transform="translate(${width / 2 - 190} 36)">${logoMark(data, 60, 0, accent)}</g>
-    ${tx(width / 2, 760, (data.seasonName ?? "").toUpperCase(), 34, 700, "#FFFFFF", 800, "middle")}
-    ${tx(width / 2, 810, [data.round ? `ROUND ${String(data.round).padStart(2, "0")}` : null, data.circuit ?? data.raceName].filter(Boolean).join("  ").toUpperCase(), 40, 860, "#FFFFFF", 600, "middle")}
-    ${tx(width / 2, 980, "FRONT", 200, 900, "#FFFFFF", 900, "middle")}
-    ${tx(width / 2, 1140, "ROW", 200, 900, "#FFFFFF", 900, "middle")}
+    ${tx(width / 2, 760, (data.seasonName ?? "").toUpperCase(), 30, 700, "#FFFFFF", 700, "middle", "mono")}
+    ${tx(width / 2, 806, [data.round ? `ROUND ${String(data.round).padStart(2, "0")}` : null, data.circuit ?? data.raceName].filter(Boolean).join("  ").toUpperCase(), 34, 860, "#FFFFFF", 400, "middle", "mono")}
+    ${tx(width / 2, 975, "FRONT", 170, 920, "#FFFFFF", 900, "middle", "display")}
+    ${tx(width / 2, 1135, "ROW", 170, 920, "#FFFFFF", 900, "middle", "display")}
     <rect x="${width / 2 - 260}" y="1000" width="520" height="10" fill="${accent}"/>
     ${caption(left, 40, "start")}
     ${caption(right, width - 40, "end")}`;
@@ -514,7 +517,7 @@ export function frontRowPoster(data: ResultGraphicRenderData) {
 /* ------------------------------------------------------------------ */
 
 function landscapeHeader(data: ResultGraphicRenderData, width: number, accent: string) {
-  return `${tableHeader(data, width, accent)}${italic(tx(70, 230, data.title.toUpperCase(), 104, width - 140, broadcast.white, 900), 0, 230)}`;
+  return `${tableHeader(data, width, accent)}${italic(tx(70, 226, data.title.toUpperCase(), 84, width - 140, broadcast.white, 900, "start", "display"), 0, 226, -8)}`;
 }
 
 export function podiumGraphic(data: ResultGraphicRenderData) {
@@ -537,11 +540,11 @@ export function podiumGraphic(data: ResultGraphicRenderData) {
       ${artwork(driver, x, y + 10, columnWidth, h - 190, 0.58)}
       <rect x="${x}" y="${y + h - 200}" width="${columnWidth}" height="200" fill="#000" opacity=".72"/>
       <path d="M${x} ${y}h120l-20 70H${x}z" fill="${winner ? accent : "#FFFFFF"}"/>
-      ${tx(x + 52, y + 54, `P${driver.position ?? index + 1}`, 44, 90, winner ? inkOn(accent) : "#07070A", 900, "middle")}
-      <g aria-label="${escapeXml(driver.name)}">${first ? italic(tx(x + 24, y + h - 140, first, 34, columnWidth - 48, "#FFFFFF", 400), 0, y + h - 140, -12) : ""}
-      ${tx(x + 24, y + h - 78, last.toUpperCase(), 64, columnWidth - 110, onDark(color), 900)}</g>
+      ${tx(x + 52, y + 54, `P${driver.position ?? index + 1}`, 40, 90, winner ? inkOn(accent) : "#07070A", 900, "middle", "display")}
+      <g aria-label="${escapeXml(driver.name)}">${first ? tx(x + 30, y + h - 132, first, 62, columnWidth - 60, "#FFFFFF", 400, "start", "script") : ""}
+      ${tx(x + 24, y + h - 78, last.toUpperCase(), 52, columnWidth - 110, onDark(color), 900, "start", "display")}</g>
       ${driver.teamLogoDataUrl ? image(driver.teamLogoDataUrl, x + columnWidth - 84, y + h - 130, 64, 56) : ""}
-      ${tx(x + 24, y + h - 30, driver.teamName.toUpperCase(), 24, columnWidth - 48, "#FFFFFF", 800)}`;
+      ${tx(x + 24, y + h - 30, driver.teamName.toUpperCase(), 24, columnWidth - 48, "#FFFFFF", 900)}`;
   }).join("");
   const body = `${landscapeHeader(data, width, accent)}${columns}
     ${tx(70, height - 30, "F1 REALISTIC LEAGUE  ·  FRL RACE CONTROL", 18, 700, broadcast.muted, 700)}`;
