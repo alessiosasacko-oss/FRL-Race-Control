@@ -330,6 +330,7 @@ export type ScreenshotDraftRow = {
   manualPenaltySeconds: number;
   manualDisqualified: boolean;
   licensePoints: number;
+  gridPenalty: number;
   manualOverrideReason: null;
   notes: string | null;
   substitute: boolean;
@@ -432,6 +433,7 @@ export function buildScreenshotDraft(input: {
       manualPenaltySeconds: 0,
       manualDisqualified: false,
       licensePoints: 0,
+      gridPenalty: 0,
       manualOverrideReason: null,
       notes: driver ? null : screenshotNote(row.driver),
       substitute: false,

@@ -67,6 +67,7 @@ import {
   hasAdvancedQualifyingData,
   qualifyingFormatRecommendation,
 } from "@/lib/championship/qualifying";
+import { applyGridPenalties, GRID_PENALTY_OPTIONS, MAX_GRID_PENALTY } from "@/lib/championship/grid-penalty";
 import {
   calculateResultPoints,
   scoringPositionKey,
@@ -116,6 +117,8 @@ type RowState = {
   manualDisqualified: boolean;
   manualOverrideReason: string;
   licensePoints: string;
+  /** Qualifying only: places back on the race grid. */
+  gridPenalty: string;
 };
 
 type HistoricalPenaltySummary = {
@@ -206,6 +209,7 @@ function emptyRow(position: number): RowState {
     manualDisqualified: false,
     manualOverrideReason: "",
     licensePoints: "0",
+    gridPenalty: "0",
   };
 }
 
@@ -268,6 +272,7 @@ function initialRows(
         manualOverrideReason:
           result.manualOverrideReason ?? "",
         licensePoints: String(result.licensePoints ?? 0),
+        gridPenalty: String(result.gridPenalty ?? 0),
       };
     });
   }
@@ -313,6 +318,7 @@ function initialRows(
         manualDisqualified: manual?.disqualified ?? false,
         manualOverrideReason: manual?.reason ?? "",
         licensePoints: String(result.licensePoints ?? 0),
+        gridPenalty: String(result.gridPenalty ?? 0),
       };
     });
   }
@@ -323,11 +329,13 @@ function initialRows(
       : (data.selected?.sessions.find(
           (item) => item.session === ResultSession.Qualifying,
         )?.results ?? []);
-  const gridPositionByDriver = new Map(
-    startingGrid.map((result, index) => [
-      result.driverId,
-      result.finalPosition ?? result.position ?? index + 1,
-    ]),
+  // Race grid = qualifying order with grid penalties applied.
+  const gridPositionByDriver = applyGridPenalties(
+    startingGrid.map((result, index) => ({
+      driverId: result.driverId,
+      position: result.finalPosition ?? result.position ?? index + 1,
+      gridPenalty: result.gridPenalty,
+    })),
   );
   const registered = orderRegisteredResultDrivers(
     data.drivers,
@@ -623,6 +631,17 @@ export default function ResultsEditor({
     return { calculationByKey: calculations, fastestDrivers: fastest, pointsByKey: points };
   }, [data.scoring, data.selected?.race.doublePoints, deferredRows, gapMode, historicalPenalties, session]);
 
+  // Qualifying: where each driver starts the race once grid penalties are applied.
+  const gridStartByKey = useMemo(() => {
+    if (session !== ResultSession.Qualifying || !rows.some((row) => Number(row.gridPenalty || 0) > 0)) return new Map<string, number>();
+    const grid = applyGridPenalties(rows.map((row, index) => ({
+      driverId: index,
+      position: calculationByKey.get(row.key)?.finalPosition ?? index + 1,
+      gridPenalty: Number(row.gridPenalty || 0),
+    })));
+    return new Map(rows.map((row, index) => [row.key, grid.get(index) ?? index + 1]));
+  }, [calculationByKey, rows, session]);
+
   // Qualifying: lap time and gap to pole side by side.
   const gapToPoleByKey = useMemo(() => {
     const gaps = new Map<string, string>();
@@ -829,6 +848,7 @@ export default function ResultsEditor({
         manualDisqualified: row.manualDisqualified,
         manualOverrideReason: row.manualOverrideReason || null,
         licensePoints: Math.max(0, Math.min(20, Math.round(Number(row.licensePoints || 0)))),
+        gridPenalty: session === ResultSession.Qualifying ? Math.max(0, Math.min(MAX_GRID_PENALTY, Math.round(Number(row.gridPenalty || 0)))) : 0,
         notes: row.notes || null,
         substitute: row.substitute,
       })),
@@ -1066,6 +1086,7 @@ export default function ResultsEditor({
                   points={pointsByKey.get(row.key) ?? 0}
                   fastest={fastestDrivers.has(row.key)}
                   gapToPole={gapToPoleByKey.get(row.key)}
+                  gridStart={gridStartByKey.get(row.key)}
                   imported={historicalPenalties.get(Number(row.driverId)) ?? noHistoricalPenalty}
                   onUpdate={updateRow}
                   onSelectDriver={selectDriver}
@@ -1097,6 +1118,7 @@ export default function ResultsEditor({
               points={pointsByKey.get(row.key) ?? 0}
               fastest={fastestDrivers.has(row.key)}
               gapToPole={gapToPoleByKey.get(row.key)}
+              gridStart={gridStartByKey.get(row.key)}
                 imported={historicalPenalties.get(Number(row.driverId)) ?? noHistoricalPenalty}
                 onUpdate={updateRow}
                 onSelectDriver={selectDriver}
@@ -1343,6 +1365,8 @@ type SharedRowProps = {
   fastest: boolean;
   /** Qualifying: gap to the pole time ("Pole", "+0.545"), shown next to the lap time. */
   gapToPole?: string;
+  /** Qualifying: race start position after grid penalties. */
+  gridStart?: number;
   imported: HistoricalPenaltySummary;
   onUpdate: (rowKey: string, patch: Partial<RowState>) => void;
   onSelectDriver: (rowKey: string, driverId: number) => void;
@@ -1433,6 +1457,43 @@ function penaltyPatch(row: RowState, patch: { seconds?: number; disqualified?: b
     // A time penalty or DSQ is stored as manual race-control penalty.
     manualOverride: seconds > 0 || disqualified,
   };
+}
+
+/** Qualifying: grid penalty instead of time penalties – the driver starts the race further back. */
+function GridPenaltyBar({
+  row,
+  position,
+  gridStart,
+  onUpdate,
+}: {
+  row: RowState;
+  position: number;
+  gridStart?: number;
+  onUpdate: (patch: Partial<RowState>) => void;
+}) {
+  const places = Math.max(0, Math.round(Number(row.gridPenalty || 0)));
+  const preset = (GRID_PENALTY_OPTIONS as readonly number[]).includes(places);
+  return (
+    <div className={`mb-2 min-w-60 rounded-md border p-2 ${places > 0 ? "border-amber-500/40 bg-amber-500/[0.06]" : "border-slate-800"}`}>
+      <label className="block">
+        <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.1em] text-amber-200">Grid-Strafe</span>
+        <select
+          data-result-cell
+          value={String(places)}
+          onChange={(event) => onUpdate({ gridPenalty: event.target.value })}
+          aria-label="Grid-Strafe in Startplätzen"
+          className="form-control min-h-11 font-bold"
+        >
+          <option value="0">Keine</option>
+          {GRID_PENALTY_OPTIONS.map((option) => <option key={option} value={option}>{option} Plätze zurück</option>)}
+          {places > 0 && !preset ? <option value={places}>{places} Plätze zurück</option> : null}
+        </select>
+      </label>
+      {places > 0 && gridStart ? (
+        <p className="mt-1.5 text-xs font-semibold text-amber-200">Q P{position} → startet im Rennen von P{gridStart}</p>
+      ) : null}
+    </div>
+  );
 }
 
 /** Always visible penalty fields directly in the result row: seconds + penalty points. */
@@ -1609,6 +1670,7 @@ function DesktopRowComponent({
   points,
   fastest,
   gapToPole,
+  gridStart,
   imported,
   onUpdate,
   onSelectDriver,
@@ -1737,7 +1799,9 @@ function DesktopRowComponent({
         {points}
       </td>
       <td className="px-3 py-3">
-        <PenaltyQuickBar row={row} onUpdate={update} />
+        {session === ResultSession.Qualifying
+          ? <GridPenaltyBar row={row} position={calculation?.finalPosition ?? index + 1} gridStart={gridStart} onUpdate={update} />
+          : <PenaltyQuickBar row={row} onUpdate={update} />}
         <details className="min-w-52 rounded-lg border border-slate-800 bg-slate-950/50">
           <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-semibold text-slate-300">Grund, Team & Details</summary>
           <div className="space-y-3 border-t border-slate-800 p-3">
@@ -1854,6 +1918,7 @@ function MobileRowComponent(props: SharedRowProps) {
     calculation,
     points,
     gapToPole,
+    gridStart,
     imported,
     onUpdate,
     onSelectDriver,
@@ -1981,7 +2046,9 @@ function MobileRowComponent(props: SharedRowProps) {
         </div>
       </div>
       <div className="border-t border-slate-800 px-4 pt-3">
-        <PenaltyQuickBar row={row} onUpdate={update} />
+        {session === ResultSession.Qualifying
+          ? <GridPenaltyBar row={row} position={calculation?.finalPosition ?? index + 1} gridStart={gridStart} onUpdate={update} />
+          : <PenaltyQuickBar row={row} onUpdate={update} />}
       </div>
       <details className="border-t border-slate-800">
         <summary className="min-h-12 cursor-pointer px-4 py-3 text-sm font-semibold text-slate-300">

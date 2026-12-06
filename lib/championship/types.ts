@@ -148,6 +148,7 @@ export type ResultRowView = {
   classifiedPercentage: number | null;
   penaltySeconds: number;
   licensePoints: number;
+  gridPenalty: number;
   effectivePenaltyMs: number;
   adjustedTimeMs: number | null;
   finalPosition: number | null;
@@ -222,6 +223,7 @@ export type ResultSessionView = {
       manualPenaltySeconds: number;
       manualDisqualified: boolean;
       licensePoints?: number;
+      gridPenalty?: number;
       manualOverrideReason: string | null;
       notes: string | null;
       substitute: boolean;

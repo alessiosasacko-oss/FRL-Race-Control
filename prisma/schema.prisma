@@ -1098,6 +1098,8 @@ model RaceResult {
   effectivePenaltyMs   Int                        @default(0)
   /// Penalty points for the driver's season account (6 = qualifying ban, 10 = race ban).
   licensePoints        Int                        @default(0)
+  /// Qualifying only: places back on the race grid (5 = starts five places further back).
+  gridPenalty          Int                        @default(0)
   adjustedTimeMs       Int?
   finalPosition        Int?
   notes                String?                    @db.Text

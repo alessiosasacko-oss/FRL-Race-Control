@@ -90,6 +90,7 @@ const resultRowSchema = z.object({
   manualPenaltySeconds: z.coerce.number().nonnegative(),
   penaltySeconds: z.coerce.number().nonnegative().default(0),
   licensePoints: z.coerce.number().int().min(0).max(20).default(0),
+  gridPenalty: z.coerce.number().int().min(0).max(30).default(0),
   manualDisqualified: z.boolean(),
   manualOverrideReason: z
     .preprocess(
@@ -129,6 +130,7 @@ const draftResultRowSchema = z.object({
   manualPenaltySeconds: z.coerce.number().nonnegative(),
   manualDisqualified: z.boolean(),
   licensePoints: z.coerce.number().int().min(0).max(20).default(0),
+  gridPenalty: z.coerce.number().int().min(0).max(30).default(0),
   manualOverrideReason: z
     .preprocess(
       (value) => (value === "" || value === null ? null : value),
