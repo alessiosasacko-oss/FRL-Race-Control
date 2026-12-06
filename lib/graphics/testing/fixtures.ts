@@ -14,7 +14,7 @@ export function resultFixture(position: number): ResultRowView {
     qualifyingLaps: 4, q1TimeMs: 79000 + position * 100, q2TimeMs: 78000 + position * 100,
     q3TimeMs: 77000 + position * 100, q1Laps: 3, q2Laps: 3, q3Laps: 3,
     tireCompound: null, fastestLap: position === 1, polePosition: position === 1,
-    lapsCompleted: 57, classifiedPercentage: 100, penaltySeconds: 0, licensePoints: 0, effectivePenaltyMs: 0,
+    lapsCompleted: 57, classifiedPercentage: 100, penaltySeconds: 0, licensePoints: 0, gridPenalty: 0, effectivePenaltyMs: 0,
     notes: null, substitute: false, racePoints: 25 - position, bonusPoints: 0, teamPoints: 25 - position,
     driver: { id: position, name: `Test Driver ${position}`, number: position * 11, flag: "DE", imageUrl: null },
     representedTeam: { id: 1, name: "Test Racing", shortName: "TEST", color: "#FF278B", logoUrl: null },
