@@ -84,8 +84,22 @@ function italic(content: string, x: number, y: number, skew = -10) {
   return `<g transform="translate(${shift.toFixed(2)} 0) skewX(${skew})">${content}</g>`;
 }
 
+/** League and role tags people add to their Discord name: "F2", "[F4]", "CoTC", "TC". */
+const NAME_TAG = /^[\[(]?(?:F[1-9]|TC|CoTC|CTC|TP|CoTP)[\])]?$/i;
+
+/**
+ * "Alessio Losacco F2" → "Alessio Losacco", "Max Goozle F4 CoTC" → "Max Goozle".
+ * Tags are only removed while at least two words remain, so "Haas F1" stays.
+ */
+export function graphicDisplayName(name: string): string {
+  const parts = name.trim().split(/\s+/u).filter(Boolean);
+  while (parts.length > 2 && NAME_TAG.test(parts[parts.length - 1])) parts.pop();
+  while (parts.length > 2 && NAME_TAG.test(parts[0])) parts.shift();
+  return parts.join(" ");
+}
+
 export function splitName(name: string) {
-  const parts = name.trim().split(/\s+/u);
+  const parts = graphicDisplayName(name).split(/\s+/u);
   if (parts.length < 2) return { first: "", last: parts[0] ?? "" };
   return { first: parts.slice(0, -1).join(" "), last: parts[parts.length - 1] };
 }
