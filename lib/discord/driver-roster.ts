@@ -7,7 +7,7 @@ import { matchRosterName, mergeRoster, rosterChannelLeague, rosterNameKey, type 
 
 type RosterLoad = { roster: Map<string, RosterEntry>; channels: string[]; problems: string[] };
 type RawChannel = { id: string; name?: string; type?: number };
-type RawMessage = { content?: string };
+type RawMessage = { id?: string; content?: string };
 
 let cache: { at: number; key: string; value: RosterLoad } | null = null;
 const CACHE_MS = 60_000;
@@ -27,6 +27,27 @@ async function discordGet<T>(path: string, token: string): Promise<{ status: num
     return { status: response.status, body: response.ok ? ((await response.json()) as T) : null };
   }
   return { status: 429, body: null };
+}
+
+/** At most this many messages per list channel (10 pages of 100). */
+const MAX_LIST_MESSAGES = 1000;
+
+/**
+ * Every message of a channel, newest first. Discord hands out at most 100 per
+ * request, so older pages are fetched with ?before= until the channel is read.
+ */
+async function readChannelMessages(channelId: string, token: string): Promise<{ status: number; body: RawMessage[] | null; truncated: boolean }> {
+  const all: RawMessage[] = [];
+  let before: string | null = null;
+  while (all.length < MAX_LIST_MESSAGES) {
+    const page: { status: number; body: RawMessage[] | null } = await discordGet<RawMessage[]>(`/channels/${channelId}/messages?limit=100${before ? `&before=${before}` : ""}`, token);
+    if (!page.body) return all.length ? { status: page.status, body: all, truncated: false } : { status: page.status, body: null, truncated: false };
+    all.push(...page.body);
+    const oldest = page.body.at(-1)?.id;
+    if (page.body.length < 100 || !oldest) return { status: page.status, body: all, truncated: false };
+    before = oldest;
+  }
+  return { status: 200, body: all, truncated: true };
 }
 
 /**
@@ -67,11 +88,12 @@ export async function loadDriverRoster(guildId: string, fresh = false): Promise<
   const messages: Array<{ leagueCode: string; content: string }> = [];
   let sawMessagesWithoutText = false;
   for (const list of lists) {
-    const result = await discordGet<RawMessage[]>(`/channels/${list.id}/messages?limit=50`, token);
+    const result = await readChannelMessages(list.id, token);
     if (!result.body) {
       problems.push(`#${list.name}: Bot kann den Kanal nicht lesen (${result.status})`);
       continue;
     }
+    if (result.truncated) problems.push(`#${list.name}: mehr als ${MAX_LIST_MESSAGES} Nachrichten – nur die neuesten wurden gelesen`);
     // Discord returns newest first – oldest first so newer lists win.
     for (const message of [...result.body].reverse()) {
       if (!message.content) {

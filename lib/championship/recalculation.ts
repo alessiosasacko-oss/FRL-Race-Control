@@ -119,6 +119,25 @@ function resultSession(value: string): ResultSession {
   return value as ResultSession;
 }
 
+type StoredResultPoints = {
+  racePoints: number;
+  bonusPoints: number;
+  teamPoints: number;
+  classifiedPercentage: number | null;
+};
+
+/** True when the stored points of a result row differ from the recalculated ones. */
+export function resultPointsChanged(stored: StoredResultPoints, next: StoredResultPoints): boolean {
+  const same = (a: number | null, b: number | null) =>
+    a === null || b === null ? a === b : Math.abs(a - b) < 1e-9;
+  return !(
+    same(stored.racePoints, next.racePoints) &&
+    same(stored.bonusPoints, next.bonusPoints) &&
+    same(stored.teamPoints, next.teamPoints) &&
+    same(stored.classifiedPercentage, next.classifiedPercentage)
+  );
+}
+
 export async function ensureScoringConfiguration(
   database: DatabaseClient,
   leagueId: number,
@@ -309,18 +328,23 @@ export async function recalculateChampionship(
           race.doublePoints,
         );
 
-        await database.raceResult.update({
-          where: { id: result.id },
-          data: {
-            racePoints: points.driverBase,
-            bonusPoints: points.driverBonus,
-            teamPoints: points.teamBase + points.teamBonus,
-            classifiedPercentage:
-              sessionDistance > 0
-                ? (result.lapsCompleted / sessionDistance) * 100
-                : null,
-          },
-        });
+        const nextPoints = {
+          racePoints: points.driverBase,
+          bonusPoints: points.driverBonus,
+          teamPoints: points.teamBase + points.teamBonus,
+          classifiedPercentage:
+            sessionDistance > 0
+              ? (result.lapsCompleted / sessionDistance) * 100
+              : null,
+        };
+        // Only rows whose points changed are written – a full season would
+        // otherwise mean hundreds of writes on every publication.
+        if (resultPointsChanged(result, nextPoints)) {
+          await database.raceResult.update({
+            where: { id: result.id },
+            data: nextPoints,
+          });
+        }
 
         if (session === ResultSession.Race) {
           driver.racePoints += points.driverBase;
