@@ -125,7 +125,7 @@ export const evidenceTypeLabels: Record<EvidenceType, string> = {
 };
 
 export const roleLabels: Record<Role, string> = {
-  [Role.SuperAdmin]: "Race-Control Staff",
+  [Role.SuperAdmin]: "Head of FRL Race Control",
   [Role.Admin]: "Inhaber",
   [Role.CoOwner]: "Co-Inhaber",
   [Role.TableEditor]: "Tabellen",

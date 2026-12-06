@@ -34,7 +34,7 @@ export default async function AppShell({ children, user }: AppShellProps) {
           {maintenance.enabled ? (
             <p role="status" className="flex items-center justify-center gap-2 border-b border-amber-500/30 bg-amber-500/15 px-4 py-2 text-center text-xs font-bold text-amber-100 sm:text-sm">
               <Construction size={16} className="shrink-0" />
-              Wartungsmodus aktiv – nur Inhaber, Co-Inhaber und Race-Control Staff sehen die App. Alle anderen sehen die Update-Seite.
+              Wartungsmodus aktiv – nur Inhaber, Co-Inhaber und Head of FRL Race Control sehen die App. Alle anderen sehen die Update-Seite.
             </p>
           ) : null}
           {/* Only top padding here: the bottom space comes from mobile-safe-bottom (room for the phone menu bar). */}

@@ -404,7 +404,14 @@ export function buildScreenshotDraft(input: {
       used.add(driver.id);
       matched += 1;
     } else unmatched.push(row.driver);
-    const team = driver?.teamId ?? matchScreenshotTeam(row.team, input.teams)?.id ?? null;
+    // Teamschmiede: a driver can drive for another team when needed – the team on the
+    // screenshot wins (team points go there), his own team is only the fallback.
+    const shownTeam = row.team ? matchScreenshotTeam(row.team, input.teams) : null;
+    const team = shownTeam?.id ?? driver?.teamId ?? null;
+    if (driver && shownTeam && driver.teamId && shownTeam.id !== driver.teamId) {
+      const own = input.teams.find((item) => item.id === driver.teamId);
+      warnings.push(`${driver.name} fährt laut Bild für ${shownTeam.name}${own ? ` (in der App: ${own.name})` : ""} – Teampunkte gehen an ${shownTeam.name}.`);
+    }
     const isWinner = !qualifying && parsed.position === 1;
     const lap = qualifying ? absoluteLap(row) : "";
     const noTime = qualifying && !lap && !lapText(row.q1);

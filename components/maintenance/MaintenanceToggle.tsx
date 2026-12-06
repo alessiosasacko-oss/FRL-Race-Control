@@ -36,8 +36,8 @@ export default function MaintenanceToggle({ enabled }: { enabled: boolean }) {
           </div>
           <p className="mt-2 text-xs text-slate-400">
             {enabled
-              ? "Alle außer Inhaber, Co-Inhaber und Race-Control Staff sehen gerade die Update-Seite."
-              : "Alle außer Inhaber, Co-Inhaber und Race-Control Staff sehen dann nur noch „Race Control wird aktualisiert“. Ihr könnt in Ruhe testen."}
+              ? "Alle außer Inhaber, Co-Inhaber und Head of FRL Race Control sehen gerade die Update-Seite."
+              : "Alle außer Inhaber, Co-Inhaber und Head of FRL Race Control sehen dann nur noch „Race Control wird aktualisiert“. Ihr könnt in Ruhe testen."}
           </p>
           <form action={action} className="mt-3 space-y-3">
             <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />

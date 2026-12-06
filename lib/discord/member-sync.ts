@@ -408,7 +408,7 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
         const others = await prisma.user.count({ where: { active: true, roles: { has: Role.SuperAdmin }, id: { not: change.userId } } });
         if (others === 0) {
           next = [Role.SuperAdmin, ...next];
-          summary.issues.push({ discordName: users.find((user) => user.id === change.userId)?.displayName ?? `#${change.userId}`, message: "behält Race-Control Staff (letzter mit dieser Rolle)" });
+          summary.issues.push({ discordName: users.find((user) => user.id === change.userId)?.displayName ?? `#${change.userId}`, message: "behält Head of FRL Race Control (letzter mit dieser Rolle)" });
           if (next.length === change.from.length && next.every((role) => change.from.includes(role))) continue;
         }
       }

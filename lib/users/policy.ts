@@ -27,14 +27,14 @@ export function validateRoleChange(input: {
   const nextIsSuperAdmin = input.nextRoles.includes(Role.SuperAdmin);
 
   if (!actorIsSuperAdmin && (currentIsSuperAdmin || nextIsSuperAdmin)) {
-    return "Nur Race-Control Staff darf Race-Control-Staff-Konten bearbeiten.";
+    return "Nur Head of FRL Race Control darf Konten mit der Rolle Head of FRL Race Control bearbeiten.";
   }
   if (
     currentIsSuperAdmin &&
     !nextIsSuperAdmin &&
     input.activeSuperAdminCount <= 1
   ) {
-    return "Der letzte aktive Race-Control Staff kann nicht entfernt werden.";
+    return "Der letzte aktive Head of FRL Race Control kann nicht entfernt werden.";
   }
   if (
     input.actorId === input.targetId &&
@@ -42,7 +42,7 @@ export function validateRoleChange(input: {
     !nextIsSuperAdmin &&
     input.activeSuperAdminCount <= 1
   ) {
-    return "Du kannst dir nicht selbst den letzten Race-Control-Staff-Zugang entziehen.";
+    return "Du kannst dir nicht selbst den letzten Zugang als Head of FRL Race Control entziehen.";
   }
   return null;
 }

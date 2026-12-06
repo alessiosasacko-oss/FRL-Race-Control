@@ -51,8 +51,8 @@ export default function MaintenanceSettingsForm({ settings }: { settings: Mainte
               <h2 className="text-lg font-black text-white">{settings.enabled ? "Wartungsmodus ist AN" : "Wartungsmodus ist aus"}</h2>
               <p className="mt-1 text-sm text-slate-400">
                 {settings.enabled
-                  ? "Alle außer Inhaber, Co-Inhaber und Race-Control Staff sehen gerade die Update-Seite rechts."
-                  : "Ist er an, sehen alle außer Inhaber, Co-Inhaber und Race-Control Staff nur noch die Update-Seite. Ihr könnt in Ruhe testen."}
+                  ? "Alle außer Inhaber, Co-Inhaber und Head of FRL Race Control sehen gerade die Update-Seite rechts."
+                  : "Ist er an, sehen alle außer Inhaber, Co-Inhaber und Head of FRL Race Control nur noch die Update-Seite. Ihr könnt in Ruhe testen."}
               </p>
             </div>
           </div>

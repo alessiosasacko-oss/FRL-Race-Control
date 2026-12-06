@@ -752,7 +752,7 @@ export async function deleteUserAndDriverAction(
 ): Promise<UserAdminActionState> {
   const actor = await requirePermission(Permission.ManageUsers);
   if (!actor.roles.includes(Role.SuperAdmin)) {
-    return { status: "error", message: "Nur Race-Control Staff darf Benutzerkonten endgültig löschen." };
+    return { status: "error", message: "Nur Head of FRL Race Control darf Benutzerkonten endgültig löschen." };
   }
   if (actor.id === userId) {
     return { status: "error", message: "Du kannst dein aktuell angemeldetes Benutzerkonto nicht selbst löschen." };
@@ -830,7 +830,7 @@ export async function deleteUserAndDriverAction(
       return { status: "error", message: "Der eingegebene Name stimmt nicht mit der serverseitigen Bestätigung überein." };
     }
     if (error instanceof Error && error.message === "LAST_SUPER_ADMIN") {
-      return { status: "error", message: "Der letzte aktive Race-Control Staff kann nicht gelöscht werden." };
+      return { status: "error", message: "Der letzte aktive Head of FRL Race Control kann nicht gelöscht werden." };
     }
     if (error instanceof Error && error.message.startsWith("USER_HAS_HISTORY:")) {
       return { status: "error", message: `Dieses Konto besitzt historische Abhängigkeiten und kann nicht gelöscht werden: ${error.message.slice("USER_HAS_HISTORY:".length).split("|").filter(Boolean).join(", ")}.` };
@@ -924,7 +924,7 @@ export async function anonymizeDriverByIdAction(
 ): Promise<UserAdminActionState> {
   const actor = await requirePermission(Permission.ManageUsers);
   if (!actor.roles.includes(Role.SuperAdmin)) {
-    return { status: "error", message: "Nur Race-Control Staff darf Fahrerdaten anonymisieren." };
+    return { status: "error", message: "Nur Head of FRL Race Control darf Fahrerdaten anonymisieren." };
   }
   const parsed = driverAnonymizeSchema.safeParse({
     confirmationName: formData.get("confirmationName"),
@@ -960,7 +960,7 @@ export async function anonymizeDriverAction(
 ): Promise<UserAdminActionState> {
   const actor = await requirePermission(Permission.ManageUsers);
   if (!actor.roles.includes(Role.SuperAdmin)) {
-    return { status: "error", message: "Nur Race-Control Staff darf Fahrerdaten anonymisieren." };
+    return { status: "error", message: "Nur Head of FRL Race Control darf Fahrerdaten anonymisieren." };
   }
   if (actor.id === userId) {
     return { status: "error", message: "Du kannst dein aktuell angemeldetes Profil nicht selbst anonymisieren." };
