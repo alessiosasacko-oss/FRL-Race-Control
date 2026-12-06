@@ -8,7 +8,7 @@ export type { GraphicDriver, ResultGraphicRenderData } from "./templates/types";
 
 export const RESULT_GRAPHIC_MAX_BYTES = 8 * 1024 * 1024;
 /** Bump when the design changes so stored graphics are rendered again. */
-export const RESULT_GRAPHIC_RENDERING_VERSION = 5;
+export const RESULT_GRAPHIC_RENDERING_VERSION = 6;
 
 function build(data: ResultGraphicRenderData) {
   resetGraphicIds();
