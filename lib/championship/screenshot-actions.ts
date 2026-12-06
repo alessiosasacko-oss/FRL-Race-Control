@@ -17,6 +17,7 @@ import {
   screenshotSession,
   type ScreenshotReading,
 } from "./screenshot-format";
+import { applyGridPenalties } from "./grid-penalty";
 
 export type ScreenshotSessionSummary = {
   session: ResultSession;
@@ -66,13 +67,14 @@ export async function applyScreenshotResultsAction(input: { raceId: number; leag
   const sessions: ScreenshotSessionSummary[] = [];
   let grid: Map<number, number> | undefined;
   const existingQualifying = selected.sessions.find((item) => item.session === ResultSession.Qualifying);
+  // Race grid = qualifying order with grid penalties applied.
   if (existingQualifying?.publicationStatus === ResultPublicationStatus.Published) {
-    grid = new Map(existingQualifying.results.flatMap((result) => {
+    grid = applyGridPenalties(existingQualifying.results.flatMap((result) => {
       const position = result.finalPosition ?? result.position;
-      return position ? [[result.driverId, position] as [number, number]] : [];
+      return position ? [{ driverId: result.driverId, position, gridPenalty: result.gridPenalty }] : [];
     }));
   } else if (existingQualifying?.draftPayload) {
-    grid = new Map(existingQualifying.draftPayload.results.flatMap((result) => (result.driverId ? [[result.driverId, result.position] as [number, number]] : [])));
+    grid = applyGridPenalties(existingQualifying.draftPayload.results.flatMap((result) => (result.driverId ? [{ driverId: result.driverId, position: result.position, gridPenalty: result.gridPenalty }] : [])));
   }
 
   for (const session of ORDER) {

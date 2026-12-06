@@ -39,6 +39,7 @@ import {
   parseGapInput,
 } from "./result-engine";
 import { resultRowsForIntent } from "./result-editor";
+import { applyGridPenalties } from "./grid-penalty";
 import { recalculateChampionship } from "./recalculation";
 import { synchronizeGlobalTeamPrincipalChampionship } from "./team-principal-championship";
 import {
@@ -71,6 +72,54 @@ function successState(
 
 function serializable(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * After a qualifying save: sprint and race drafts of the same weekend take the new
+ * grid (qualifying order with grid penalties). Published sessions stay untouched.
+ */
+async function refreshDraftGridsFromQualifying(raceId: number, leagueId: number): Promise<void> {
+  const prisma = getPrismaClient();
+  const sessions = await prisma.raceResultSession.findMany({
+    where: { raceId, leagueId },
+    select: {
+      id: true, session: true, publicationStatus: true, draftPayload: true,
+      results: { select: { driverId: true, position: true, finalPosition: true, gridPenalty: true } },
+    },
+  });
+  const qualifying = sessions.find((item) => item.session === PrismaResultSession.QUALIFYING);
+  if (!qualifying) return;
+  const draftRows = isRecord(qualifying.draftPayload) && Array.isArray(qualifying.draftPayload.results) ? qualifying.draftPayload.results : [];
+  const entries = qualifying.publicationStatus === ResultPublicationStatus.PUBLISHED
+    ? qualifying.results.flatMap((row) => {
+        const position = row.finalPosition ?? row.position;
+        return position ? [{ driverId: row.driverId, position, gridPenalty: row.gridPenalty }] : [];
+      })
+    : draftRows.flatMap((row) => isRecord(row) && typeof row.driverId === "number" && typeof row.position === "number"
+        ? [{ driverId: row.driverId, position: row.position, gridPenalty: typeof row.gridPenalty === "number" ? row.gridPenalty : 0 }]
+        : []);
+  if (entries.length === 0) return;
+  const grid = applyGridPenalties(entries);
+  for (const session of sessions) {
+    if (session.session === PrismaResultSession.QUALIFYING || session.publicationStatus === ResultPublicationStatus.PUBLISHED) continue;
+    const payload = session.draftPayload;
+    if (!isRecord(payload) || !Array.isArray(payload.results)) continue;
+    let changed = false;
+    const results = payload.results.map((row) => {
+      if (!isRecord(row) || typeof row.driverId !== "number") return row;
+      const start = grid.get(row.driverId);
+      if (!start || row.startingPosition === start) return row;
+      changed = true;
+      return { ...row, startingPosition: start };
+    });
+    if (changed) {
+      await prisma.raceResultSession.update({ where: { id: session.id }, data: { draftPayload: serializable({ ...payload, results }) } });
+    }
+  }
 }
 
 async function revalidateResults(raceId: number): Promise<void> {
@@ -272,6 +321,11 @@ export async function saveResultsAction(
       );
     }
 
+    if (draftParsed.data.session === ResultSession.Qualifying) {
+      await refreshDraftGridsFromQualifying(race.id, draftParsed.data.leagueId).catch((error: unknown) => {
+        console.error("Grid refresh after qualifying draft failed", { raceId: race.id, error: error instanceof Error ? error.message : "unknown" });
+      });
+    }
     await revalidateResults(race.id);
     return successState("Ergebnisentwurf wurde gespeichert.", true);
   }
@@ -609,6 +663,7 @@ export async function saveResultsAction(
             notes: result.notes,
             substitute: result.substitute,
             licensePoints: result.licensePoints,
+            gridPenalty: parsed.data.session === ResultSession.Qualifying ? result.gridPenalty : 0,
           },
           create: {
             resultSessionId: resultSession.id,
@@ -648,6 +703,7 @@ export async function saveResultsAction(
             notes: result.notes,
             substitute: result.substitute,
             licensePoints: result.licensePoints,
+            gridPenalty: parsed.data.session === ResultSession.Qualifying ? result.gridPenalty : 0,
           },
         });
         retainedResultIds.push(row.id);
@@ -826,6 +882,11 @@ export async function saveResultsAction(
     });
   }
 
+  if (parsed.data.session === ResultSession.Qualifying) {
+    await refreshDraftGridsFromQualifying(race.id, parsed.data.leagueId).catch((error: unknown) => {
+      console.error("Grid refresh after qualifying failed", { raceId: race.id, error: error instanceof Error ? error.message : "unknown" });
+    });
+  }
   await revalidateResults(race.id);
   return successState(
     publish
