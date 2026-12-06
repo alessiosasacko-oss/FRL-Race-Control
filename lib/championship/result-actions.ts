@@ -562,6 +562,8 @@ export async function saveResultsAction(
     ? serializable(existingSession)
     : undefined;
   let renderJobIds: number[] = [];
+  // Set inside the transaction callback (TypeScript cannot see that assignment).
+  let publishedRevision = null as number | null;
 
   try {
     await prisma.$transaction(async (transaction) => {
@@ -832,46 +834,60 @@ export async function saveResultsAction(
           },
         });
       }
-      const recipientIds = await leagueUserIds(
-        transaction,
-        parsed.data.leagueId,
-      );
-      const track = publicRaceTrack(race);
-      await createNotifications(
-        transaction,
-        recipientIds,
-        {
-          type: NotificationType.RaceResult,
-          priority: NotificationPriority.High,
-          title: parsed.data.session === ResultSession.Sprint
-            ? `${track.name}: Sprint-Ergebnis veröffentlicht`
-            : `${track.name}: Ergebnis veröffentlicht`,
-          message:
-            "Das Ergebnis wurde veröffentlicht und die Meisterschaft aktualisiert.",
-          href: `/results/${race.id}`,
-          relatedEntity: { type: "Race", id: race.id },
-          dedupeKey: `race-result:${race.id}:${parsed.data.leagueId}:${parsed.data.session}:${resultSession.revision}`,
-        },
-        {
-          allowDiscord: parsed.data.session === ResultSession.Sprint,
-          discordPurpose:
-            parsed.data.session === ResultSession.Sprint
-              ? DiscordChannelPurpose.SprintResults
-              : DiscordChannelPurpose.RaceResults,
-          leagueId: parsed.data.leagueId,
-          discordContext: {
-            league: race.season.participatingLeagues[0].name,
-            season: race.season.name,
-            race: track.name,
-            track: track.circuit ?? "Mystery Track",
-          },
-        },
-      );
-    });
+      // Notifications go out after the commit (see below): one row per league member
+      // would otherwise keep this transaction open for seconds.
+      publishedRevision = resultSession.revision;
+    }, { maxWait: 10_000, timeout: 30_000 });
   } catch {
     return errorState(
       "Das Ergebnis konnte nicht gespeichert werden. Bitte prüfe die Eingaben und versuche es erneut.",
     );
+  }
+
+  if (publish && publishedRevision !== null) {
+    const revision = publishedRevision;
+    const track = publicRaceTrack(race);
+    after(async () => {
+      try {
+        const recipientIds = await leagueUserIds(prisma, parsed.data.leagueId);
+        await createNotifications(
+          prisma,
+          recipientIds,
+          {
+            type: NotificationType.RaceResult,
+            priority: NotificationPriority.High,
+            title: parsed.data.session === ResultSession.Sprint
+              ? `${track.name}: Sprint-Ergebnis veröffentlicht`
+              : `${track.name}: Ergebnis veröffentlicht`,
+            message:
+              "Das Ergebnis wurde veröffentlicht und die Meisterschaft aktualisiert.",
+            href: `/results/${race.id}`,
+            relatedEntity: { type: "Race", id: race.id },
+            dedupeKey: `race-result:${race.id}:${parsed.data.leagueId}:${parsed.data.session}:${revision}`,
+          },
+          {
+            allowDiscord: parsed.data.session === ResultSession.Sprint,
+            discordPurpose:
+              parsed.data.session === ResultSession.Sprint
+                ? DiscordChannelPurpose.SprintResults
+                : DiscordChannelPurpose.RaceResults,
+            leagueId: parsed.data.leagueId,
+            discordContext: {
+              league: race.season.participatingLeagues[0].name,
+              season: race.season.name,
+              race: track.name,
+              track: track.circuit ?? "Mystery Track",
+            },
+          },
+        );
+      } catch (error: unknown) {
+        console.error("[results] Notifications after publication failed.", {
+          raceId: race.id,
+          leagueId: parsed.data.leagueId,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+      }
+    });
   }
 
   if (publish && renderJobIds.length > 0) {

@@ -171,49 +171,87 @@ export async function createNotifications(
   const priority =
     payload.priority ?? NotificationPriority.Normal;
 
-  for (const user of users) {
+  // Bulk writes: one statement for all in-app notifications instead of one per
+  // recipient (an announcement reaches every member of the league).
+  const plans = users.map((user) => {
     const settings = user.settings;
-    const inAppEnabled =
+    const inApp =
       options.inApp !== false &&
       (settings?.inAppEnabled ?? true) &&
       (settings
         ? categoryEnabled(settings.inAppCategories, payload.type)
         : true);
-    const emailEnabled =
+    const email =
       Boolean(user.email) &&
       options.allowEmail !== false &&
       settings?.emailEnabled === true &&
       categoryEnabled(settings.emailCategories, payload.type);
+    return { user, inApp, email };
+  });
+  const notificationData = (userId: number) => ({
+    userId,
+    type: payload.type as PrismaNotificationType,
+    priority: priority as PrismaNotificationPriority,
+    title: payload.title,
+    message: payload.message,
+    href: payload.href ?? null,
+    relatedEntityType: payload.relatedEntity?.type,
+    relatedEntityId: payload.relatedEntity?.id,
+    dedupeKey: payload.dedupeKey ? `${payload.dedupeKey}:${userId}` : null,
+  });
 
-    let notificationId: number | null = null;
-    if (inAppEnabled) {
-      const notification = await database.notification.upsert({
-        where: {
-          dedupeKey: payload.dedupeKey
-            ? `${payload.dedupeKey}:${user.id}`
-            : `runtime:${crypto.randomUUID()}`,
-        },
-        update: {},
-        create: {
-          userId: user.id,
-          type: payload.type as PrismaNotificationType,
-          priority: priority as PrismaNotificationPriority,
-          title: payload.title,
-          message: payload.message,
-          href: payload.href ?? null,
-          relatedEntityType: payload.relatedEntity?.type,
-          relatedEntityId: payload.relatedEntity?.id,
-          dedupeKey: payload.dedupeKey
-            ? `${payload.dedupeKey}:${user.id}`
-            : null,
-        },
+  const notificationIdByUser = new Map<number, number>();
+  const inAppPlans = plans.filter((plan) => plan.inApp);
+  if (payload.dedupeKey) {
+    if (inAppPlans.length) {
+      // Already delivered (same dedupe key) stays as it is.
+      await database.notification.createMany({
+        data: inAppPlans.map((plan) => notificationData(plan.user.id)),
+        skipDuplicates: true,
+      });
+    }
+    if (inAppPlans.some((plan) => plan.email)) {
+      const keys = inAppPlans.filter((plan) => plan.email).map((plan) => `${payload.dedupeKey}:${plan.user.id}`);
+      const stored = await database.notification.findMany({
+        where: { dedupeKey: { in: keys } },
+        select: { id: true, userId: true },
+      });
+      for (const row of stored) notificationIdByUser.set(row.userId, row.id);
+    }
+  } else {
+    // Without a dedupe key only e-mail recipients need the id of their notification.
+    const withEmail = inAppPlans.filter((plan) => plan.email);
+    const withoutEmail = inAppPlans.filter((plan) => !plan.email);
+    if (withoutEmail.length) {
+      await database.notification.createMany({
+        data: withoutEmail.map((plan) => notificationData(plan.user.id)),
+      });
+    }
+    for (const plan of withEmail) {
+      const created = await database.notification.create({
+        data: notificationData(plan.user.id),
         select: { id: true },
       });
-      notificationId = notification.id;
+      notificationIdByUser.set(plan.user.id, created.id);
     }
+  }
 
-    if (emailEnabled && user.email) {
-      const scheduledFor = nextDeliveryTime(
+  const emails = plans.filter((plan) => plan.email && plan.user.email).map(({ user }) => {
+    const settings = user.settings;
+    return {
+      userId: user.id,
+      recipient: user.email!,
+      subject: `[FRL] ${payload.title}`,
+      html: renderNotificationEmail({
+        displayName: user.displayName,
+        type: payload.type,
+        priority,
+        title: payload.title,
+        message: payload.message,
+        href: payload.href,
+      }),
+      status: PrismaEmailDeliveryStatus.PENDING,
+      scheduledFor: nextDeliveryTime(
         new Date(),
         settings ?? {
           quietHoursEnabled: false,
@@ -221,33 +259,13 @@ export async function createNotifications(
           quietHoursEndMinute: null,
           timezone: "Europe/Berlin",
         },
-      );
-      const data = {
-        userId: user.id,
-        recipient: user.email,
-        subject: `[FRL] ${payload.title}`,
-        html: renderNotificationEmail({
-          displayName: user.displayName,
-          type: payload.type,
-          priority,
-          title: payload.title,
-          message: payload.message,
-          href: payload.href,
-        }),
-        status: PrismaEmailDeliveryStatus.PENDING,
-        scheduledFor,
-      };
-
-      if (notificationId) {
-        await database.emailDelivery.upsert({
-          where: { notificationId },
-          update: {},
-          create: { ...data, notificationId },
-        });
-      } else {
-        await database.emailDelivery.create({ data });
-      }
-    }
+      ),
+      notificationId: notificationIdByUser.get(user.id) ?? null,
+    };
+  });
+  if (emails.length) {
+    // One e-mail per notification (unique notificationId) – repeats are skipped.
+    await database.emailDelivery.createMany({ data: emails, skipDuplicates: true });
   }
 
   schedulePushDelivery();

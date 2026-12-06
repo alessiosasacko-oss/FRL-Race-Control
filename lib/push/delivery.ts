@@ -4,6 +4,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { nextDeliveryTime } from "@/lib/notifications/service";
 import { logger } from "@/lib/observability/logger";
 import { sendWebPush, type PushUrgency, type VapidKeys } from "./web-push";
+import { runWithConcurrency } from "./concurrency";
 
 /** How long a notification may wait for its push – older ones are not pushed anymore. */
 const MAX_PUSH_AGE_MS = 6 * 60 * 60 * 1000;
@@ -56,6 +57,8 @@ export async function pushToUser(userId: number, message: PushMessage): Promise<
   return { sent, failed };
 }
 
+const PUSH_CONCURRENCY = 10;
+
 /**
  * Pushes every fresh app notification to the devices of its user – exactly once
  * (claimed via `pushedAt`). Respects the user's quiet hours: then the bell keeps it, the phone stays silent.
@@ -85,13 +88,13 @@ export async function deliverPendingPushNotifications(limit = 200): Promise<{ pu
   });
   let pushed = 0;
   let skipped = 0;
-  for (const notification of pending) {
+  const deliver = async (notification: (typeof pending)[number]) => {
     const claimed = await prisma.notification.updateMany({ where: { id: notification.id, pushedAt: null }, data: { pushedAt: now } });
-    if (claimed.count === 0) continue;
+    if (claimed.count === 0) return;
     const settings = notification.user.settings;
     if (settings && nextDeliveryTime(now, settings).getTime() > now.getTime()) {
       skipped += 1;
-      continue;
+      return;
     }
     const result = await pushToUser(notification.userId, {
       title: notification.title,
@@ -101,6 +104,8 @@ export async function deliverPendingPushNotifications(limit = 200): Promise<{ pu
       urgency: notification.priority === "HIGH" || notification.priority === "URGENT" ? "high" : "normal",
     });
     if (result.sent > 0) pushed += 1;
-  }
+  };
+  // Several at once: an announcement to every member would otherwise take a minute.
+  await runWithConcurrency(pending, PUSH_CONCURRENCY, deliver, (error) => logger.error("Push delivery item failed", error));
   return { pushed, skipped };
 }
