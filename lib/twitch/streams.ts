@@ -52,3 +52,19 @@ export function liveSince(startedAt: string, now = Date.now()): string {
   const hours = Math.floor(minutes / 60);
   return hours ? `seit ${hours} Std. ${minutes % 60} Min.` : `seit ${minutes} Min.`;
 }
+
+export type TwitchUser = { id: string; login: string; displayName: string; imageUrl: string; broadcasterType: string };
+
+/** Twitch "Get Users" answer → the first account, or null when the login does not exist. */
+export function parseTwitchUser(body: unknown): TwitchUser | null {
+  const data = (body as { data?: unknown })?.data;
+  const raw = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+  if (!raw || typeof raw.login !== "string" || !raw.login) return null;
+  return {
+    id: text(raw.id),
+    login: raw.login.toLowerCase(),
+    displayName: text(raw.display_name) || raw.login,
+    imageUrl: text(raw.profile_image_url),
+    broadcasterType: text(raw.broadcaster_type),
+  };
+}

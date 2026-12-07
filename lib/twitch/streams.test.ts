@@ -28,3 +28,12 @@ test("liveSince", () => {
   assert.equal(liveSince("2026-12-07T20:05:00Z", now), "seit 7 Min.");
   assert.equal(liveSince("kaputt", now), "");
 });
+
+test("parseTwitchUser", async () => {
+  const { parseTwitchUser } = await import("./streams");
+  const user = parseTwitchUser({ data: [{ id: "1", login: "Alessio_FRL", display_name: "Alessio_FRL", profile_image_url: "https://static-cdn.jtvnw.net/x.png", broadcaster_type: "affiliate" }] });
+  assert.equal(user?.login, "alessio_frl");
+  assert.equal(user?.imageUrl, "https://static-cdn.jtvnw.net/x.png");
+  assert.equal(parseTwitchUser({ data: [] }), null);
+  assert.equal(parseTwitchUser(null), null);
+});
