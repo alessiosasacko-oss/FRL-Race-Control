@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import PersonalDashboard from "@/components/dashboard/PersonalDashboard";
 import DriverHero from "@/components/dashboard/DriverHero";
 import NextRaceWidget from "@/components/dashboard/NextRaceWidget";
 import AppLayout from "@/components/layout/AppLayout";
+import LiveNowBanner from "@/components/twitch/LiveNowBanner";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getPersonalDashboardLayout } from "@/lib/dashboard/layout-queries";
 import { getDashboardData } from "@/lib/dashboard/queries";
@@ -37,6 +39,9 @@ export default async function DashboardPage() {
         pinnedContent={
           <>
             <DriverHero data={data} />
+            <Suspense fallback={null}>
+              <LiveNowBanner leagueCode={data.identity.driver?.league?.code ?? null} />
+            </Suspense>
             <NextRaceWidget race={data.nextRace} league={data.identity.driver?.league?.code ?? null} />
           </>
         }

@@ -21,6 +21,8 @@ import { getDriverById } from "@/lib/master-data/queries";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
 import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 import ReplayTourButton from "@/components/onboarding/ReplayTourButton";
+import TwitchChannelForm from "@/components/twitch/TwitchChannelForm";
+import { getPrismaClient } from "@/lib/db/prisma";
 import { canManageWrapped } from "@/lib/wrapped/access";
 import { listMyPublishedWrapped } from "@/lib/wrapped/queries";
 
@@ -38,6 +40,9 @@ export default async function ProfilePage() {
   const [data, myWrapped] = await Promise.all([getProfileData(user.id), listMyPublishedWrapped(user.id)]);
   const latestWrapped = myWrapped[0] ?? null;
   const driverDetail = data.driver ? await getDriverById(data.driver.id) : null;
+  const twitchLogin = data.driver
+    ? (await getPrismaClient().driver.findUnique({ where: { id: data.driver.id }, select: { twitchLogin: true } }))?.twitchLogin ?? null
+    : null;
   const avatarUrl = driverDetail?.imageUrl ?? data.user.avatarUrl;
   const career = driverDetail?.careerStats;
   // The profile shows the career numbers the driver maintains (automatic + own corrections).
@@ -167,12 +172,15 @@ export default async function ProfilePage() {
         {driverDetail ? (
           <section aria-labelledby="profile-edit-title" className="surface-panel p-4 sm:p-6">
             <p className="eyebrow">Mein Fahrerprofil</p>
-            <h2 id="profile-edit-title" className="mt-1 text-xl font-black uppercase text-white">Profilbild &amp; Statistik</h2>
+            <h2 id="profile-edit-title" className="mt-1 text-xl font-black uppercase text-white">Profilbild, Twitch &amp; Statistik</h2>
             <p className="mt-2 max-w-3xl text-sm text-slate-400">
               Dein Profilbild erscheint überall in der App. Die Statistik kannst du ergänzen, z. B. mit Rennen aus früheren Saisons.
             </p>
             <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-              <DriverImageUploader driverId={driverDetail.id} driverName={driverDetail.name} initialImageUrl={driverDetail.imageUrl} />
+              <div className="min-w-0 space-y-4">
+                <DriverImageUploader driverId={driverDetail.id} driverName={driverDetail.name} initialImageUrl={driverDetail.imageUrl} />
+                <TwitchChannelForm driverId={driverDetail.id} initialLogin={twitchLogin} />
+              </div>
               <DriverCareerStatsEditor driverId={driverDetail.id} stats={driverDetail.careerStats} admin={false} />
             </div>
           </section>

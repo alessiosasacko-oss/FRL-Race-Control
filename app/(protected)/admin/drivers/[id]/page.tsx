@@ -8,6 +8,7 @@ import DriverDangerZone from "@/components/users/DriverDangerZone";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
+import TwitchChannelForm from "@/components/twitch/TwitchChannelForm";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
@@ -25,11 +26,13 @@ export default async function DriverAdminDetailPage({
   const driverId = Number((await params).id);
   if (!Number.isInteger(driverId) || driverId <= 0) notFound();
 
-  const [driver, options, deletionSnapshot] = await Promise.all([
+  const [driver, options, deletionSnapshot, twitch] = await Promise.all([
     getDriverById(driverId),
     getDriverFormOptions(),
     getDriverDeletionSnapshotByDriverId(getPrismaClient(), driverId),
+    getPrismaClient().driver.findUnique({ where: { id: driverId }, select: { twitchLogin: true } }),
   ]);
+  const twitchLogin = twitch?.twitchLogin ?? null;
   if (!driver || !deletionSnapshot) notFound();
 
   return (
@@ -93,7 +96,7 @@ export default async function DriverAdminDetailPage({
         <section className="surface-panel p-5 sm:p-6">
           <p className="eyebrow">Fahrerprofil</p>
           <h2 className="mt-2 text-xl font-black text-white">Bild und Karrierestatistik</h2>
-          <div className="mt-5 space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} /><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.resultGraphicImageUrl} purpose="result" /><DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin /></div>
+          <div className="mt-5 space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} /><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.resultGraphicImageUrl} purpose="result" /><TwitchChannelForm driverId={driver.id} initialLogin={twitchLogin} own={false} /><DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin /></div>
         </section>
 
         <DriverDangerZone mode="driver" snapshot={deletionSnapshot} actorRoles={actor.roles} />
