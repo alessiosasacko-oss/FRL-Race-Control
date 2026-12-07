@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import GlobalSearch from "@/components/search/GlobalSearch";
+import LiveIndicator from "@/components/twitch/LiveIndicator";
 import { roleLabels } from "@/domain";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import type { AuthenticatedUser } from "@/lib/auth/session";
@@ -36,6 +37,7 @@ export default function Topbar({
         <RouteContext />
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <LiveIndicator />
         <GlobalSearch />
         {/* On phones the maintenance switch lives under Admin → Wartungsmodus so the page title keeps its space. */}
         {canToggleMaintenance ? (

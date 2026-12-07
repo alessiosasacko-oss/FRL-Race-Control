@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
+import LiveNavBadge from "@/components/twitch/LiveNavBadge";
 
 type ActiveNavLinkProps = {
   href: string;
@@ -38,6 +39,7 @@ export default function ActiveNavLink({
         <Icon size={compact ? 17 : 18} aria-hidden="true" />
       </span>
       <span className="truncate">{name}</span>
+      {href === "/live" ? <LiveNavBadge /> : null}
     </Link>
   );
 }
