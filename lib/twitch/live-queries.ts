@@ -73,3 +73,20 @@ export async function getLiveOverview(): Promise<LiveOverview> {
     knownLogins,
   };
 }
+
+export type LiveSummary = { liveCount: number; leagues: { code: string; count: number }[]; names: string[] };
+
+let summaryCache: { at: number; value: LiveSummary } | null = null;
+
+/** Small answer for the LIVE badge in the top bar; shared for 30 s so hundreds of open tabs cost one query. */
+export async function getLiveSummary(): Promise<LiveSummary> {
+  if (summaryCache && Date.now() - summaryCache.at < 30_000) return summaryCache.value;
+  const overview = await getLiveOverview();
+  const value: LiveSummary = {
+    liveCount: overview.configured ? overview.liveCount : 0,
+    leagues: overview.groups.map((group) => ({ code: group.code, count: group.drivers.length })),
+    names: overview.groups.flatMap((group) => group.drivers.map((driver) => driver.name)).slice(0, 6),
+  };
+  summaryCache = { at: Date.now(), value };
+  return value;
+}
