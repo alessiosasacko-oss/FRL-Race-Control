@@ -16,6 +16,7 @@ import {
   Handshake,
   Map,
   Palette,
+  Radio,
   Settings2,
   Sparkles,
   Trophy,
@@ -31,6 +32,7 @@ export const driverNavigationItems = [
   { name: "Kalender", href: "/calendar", icon: Calendar, permission: Permission.ViewMasterData },
   { name: "Meisterschaft", href: "/championship", icon: Trophy, permission: Permission.ViewChampionship },
   { name: "Ergebnisse", href: "/results", icon: ChartNoAxesCombined, permission: Permission.ViewChampionship },
+  { name: "Live", href: "/live", icon: Radio, permission: Permission.ViewRaceControl },
   { name: "Benachrichtigungen", href: "/notifications", icon: Bell, permission: Permission.ViewRaceControl },
 ] as const;
 

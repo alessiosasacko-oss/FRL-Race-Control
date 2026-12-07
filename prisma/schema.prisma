@@ -573,6 +573,8 @@ model Driver {
   countryCode              String                   @db.Char(2)
   /// EA / in-game name from the #fX-fahrernummer list in Discord (used to match result screenshots).
   eaName                   String?                  @db.VarChar(64)
+  /// Twitch login (lower case) for the live/onboard page; null = not streaming.
+  twitchLogin              String?                  @db.VarChar(25)
   imageUrl                 String?                  @db.Text
   resultGraphicImageUrl    String?                  @db.Text
   /// Marktwert in Euro (Grundlage für Fahrerkauf). null = noch nicht festgelegt.
