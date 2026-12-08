@@ -4,7 +4,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { logger } from "@/lib/observability/logger";
 import { ownedTeamLogoPaths, removeTeamLogoFiles, uploadTeamCarImage } from "@/lib/storage/team-logo-storage";
 import { discordGet } from "./driver-roster";
-import { isCarChannelName, pickCarImages, type CarIssue, type CarMessage } from "./car-images-parse";
+import { carPickReplaces, isCarChannelName, pickCarImages, type CarIssue, type CarMessage } from "./car-images-parse";
 
 type RawChannel = { id: string; name?: string; type?: number };
 export type CarSyncResult = { channel: string | null; updated: string[]; issues: CarIssue[] };
@@ -68,7 +68,7 @@ export async function syncTeamCarImages(guildId: string, full = false): Promise<
   const updated: string[] = [];
   for (const pick of picks) {
     const team = teams.find((item) => item.id === pick.organizationId);
-    if (!team || team.carImageSourceId === pick.sourceId) continue;
+    if (!team || !carPickReplaces(team.carImageSourceId, pick)) continue;
     if (pick.size && pick.size > MAX_BYTES) {
       issues.push({ discordName: team.name, message: "Autobild ist größer als 15 MB" });
       continue;
