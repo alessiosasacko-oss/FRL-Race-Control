@@ -53,7 +53,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
               <Link href="/teams" className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-[var(--color-text-muted)] hover:text-white"><ArrowLeft size={16} aria-hidden="true" /> Teams</Link>
               {canManage ? <Link href="/admin/teams" className="wizard-secondary-button min-h-11">Team verwalten</Link> : null}
             </div>
-            <TeamCarStage team={team} className="h-44 sm:h-60" />
+            <TeamCarStage team={team} className="h-52 sm:h-72" />
             <div className="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:justify-between sm:px-7 sm:pb-7">
               <div className="flex min-w-0 items-center gap-4">
                 <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="lg" priority />

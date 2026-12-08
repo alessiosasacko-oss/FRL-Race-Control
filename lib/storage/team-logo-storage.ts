@@ -120,6 +120,28 @@ export async function removeTeamLogoFiles(paths: readonly string[]): Promise<voi
   if (error) throw new TeamLogoStorageError("TEAM_LOGO_REMOVE_FAILED", { cause: error });
 }
 
+/** Bounding box of the clearly visible pixels (alpha above ~15 %), or null when nothing to cut. */
+async function opaqueBox(image: sharp.Sharp): Promise<{ left: number; top: number; width: number; height: number } | null> {
+  const { data, info } = await image.clone().ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  let minX = width, minY = height, maxX = -1, maxY = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * channels + channels - 1] > 40) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  const pad = 2;
+  const left = Math.max(0, minX - pad), top = Math.max(0, minY - pad);
+  const box = { left, top, width: Math.min(width, maxX + pad + 1) - left, height: Math.min(height, maxY + pad + 1) - top };
+  return box.width === width && box.height === height ? null : box;
+}
+
 /** Longest edge of a team car picture and of its card-sized copy. */
 const TEAM_CAR_MAX_EDGE = 1600;
 const TEAM_CAR_THUMB_EDGE = 720;
@@ -137,10 +159,15 @@ export async function uploadTeamCarImage(bytes: Uint8Array, organizationId: numb
     if (!metadata.width || !metadata.height || metadata.width > 12_000 || metadata.height > 12_000) {
       throw new TeamLogoImageError("INVALID_TEAM_CAR_DIMENSIONS");
     }
-    // Cut away empty (transparent or plain) borders, so the car fills its card.
+    // Cut away empty borders, so the car fills its card. With transparency the
+    // box is found from the alpha channel (faint shadows and glows don't count),
+    // otherwise sharp trims the plain background colour.
     let source = raw;
     try {
-      const trimmed = await raw.clone().trim({ threshold: 12 }).png().toBuffer();
+      const box = metadata.hasAlpha ? await opaqueBox(raw) : null;
+      const trimmed = box
+        ? await raw.clone().extract(box).png().toBuffer()
+        : await raw.clone().trim({ threshold: 12 }).png().toBuffer();
       source = sharp(trimmed);
     } catch {
       source = raw;

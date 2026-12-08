@@ -93,10 +93,10 @@ export default function TeamCarUploader({
         <Car size={20} className="text-cyan-300" aria-hidden="true" />
         <h3 id={`team-car-${organizationId}`} className="font-black text-white">Autobild</h3>
       </div>
-      <p className="mt-1 text-xs leading-5 text-slate-400">PNG mit durchsichtigem Hintergrund, Auto von der Seite · maximal 10 MB. Leere Ränder werden automatisch abgeschnitten, das Auto füllt die Team-Karte.</p>
+      <p className="mt-1 text-xs leading-5 text-slate-400">PNG mit durchsichtigem Hintergrund, Auto von der Seite · maximal 10 MB. Leere Ränder werden automatisch abgeschnitten. Auf der Team-Karte steht das Logo über dem Auto.</p>
 
       <div className="mt-3 overflow-hidden rounded-xl border border-slate-800 bg-[#16171B]">
-        <TeamCarStage team={{ name: teamName, shortName, color: primaryColor, logoUrl, carImageUrl: preview ?? carImageUrl }} className="h-36 sm:h-44" unoptimized={Boolean(preview)} />
+        <TeamCarStage team={{ name: teamName, shortName, color: primaryColor, logoUrl, carImageUrl: preview ?? carImageUrl }} className="h-44 sm:h-52" unoptimized={Boolean(preview)} />
       </div>
 
       <div className="mt-3 grid min-w-0 gap-2 sm:flex sm:flex-wrap">
