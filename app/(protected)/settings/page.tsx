@@ -5,6 +5,8 @@ import SettingsForms from "@/components/settings/SettingsForms";
 import LoginSecurityPanel from "@/components/settings/LoginSecurityPanel";
 import DesignSwitchPanel from "@/components/settings/DesignSwitchPanel";
 import { getAppDesign } from "@/lib/design/app-design-server";
+import { getAppLook } from "@/lib/design/app-look-server";
+import { activeSpecial, appSpecialInfo } from "@/lib/design/app-look";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { emailConfigured } from "@/lib/email/send-now";
 import { twitchSignInConfigured } from "@/lib/twitch/account-link";
@@ -18,7 +20,7 @@ import { getSettingsPageData } from "@/lib/settings/queries";
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ twitch?: string }> }) {
   const user = await requireAuthenticatedUser();
   const { twitch: twitchParam } = await searchParams;
-  const [data, login, design] = await Promise.all([
+  const [data, login, design, look] = await Promise.all([
     getSettingsPageData(user.id),
     getPrismaClient().user.findUnique({
       where: { id: user.id },
@@ -31,6 +33,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       },
     }),
     getAppDesign(),
+    getAppLook(),
   ]);
 
   return (
@@ -46,7 +49,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
         <PushPanel publicKey={process.env.VAPID_PUBLIC_KEY?.trim() || null} />
         <SettingsForms data={data} />
-        <DesignSwitchPanel current={design} />
+        <DesignSwitchPanel current={design} locked={look.lockDesign} special={(() => { const live = activeSpecial(look); return live ? appSpecialInfo[live].label : null; })()} />
         <PwaInstallPanel />
         <LoginSecurityPanel
           email={login?.email ?? null}

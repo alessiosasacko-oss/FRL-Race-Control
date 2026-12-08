@@ -7,6 +7,8 @@ import AppBackground from "@/components/design/AppBackground";
 import type { DesignThemeConfig, ThemeMode } from "@/lib/design/theme";
 import { themeCssVariables } from "@/lib/design/presentation";
 import { NEU_THEME_VARIABLES, type AppDesign } from "@/lib/design/app-design";
+import { appSpecialInfo, type AppSpecial } from "@/lib/design/app-look";
+import SpecialEffects from "@/components/design/SpecialEffects";
 
 type ThemeStyle = CSSProperties & Record<`--${string}`, string>;
 
@@ -16,6 +18,7 @@ export default function ThemeSurface({
   children,
   scope = "PROTECTED_APP",
   design = "klassisch",
+  special = null,
 }: {
   config: DesignThemeConfig;
   mode: ThemeMode;
@@ -23,6 +26,8 @@ export default function ThemeSurface({
   scope?: "PROTECTED_APP" | "LOGIN" | "PUBLIC";
   /** "remake" lays the new look over the theme; "klassisch" leaves everything as configured. */
   design?: AppDesign;
+  /** Special design published for everyone (Christmas …): colours and a light effect on top. */
+  special?: Exclude<AppSpecial, "NONE"> | null;
 }) {
   const pathname = usePathname();
   const [systemMode, setSystemMode] = useState<"DARK" | "LIGHT">("DARK");
@@ -109,13 +114,15 @@ export default function ThemeSurface({
       "--font-heading": headingFont,
       "--font-number": numberFont,
       ...(neu ? NEU_THEME_VARIABLES : {}),
+      ...(special ? { "--color-primary": appSpecialInfo[special].primary, "--color-secondary": appSpecialInfo[special].secondary, "--special-hero": appSpecialInfo[special].hero, "--special-primary": appSpecialInfo[special].primary } : {}),
     };
-  }, [config, resolvedMode, neu]);
+  }, [config, resolvedMode, neu, special]);
 
   return (
     <div
       className="theme-root relative isolate min-h-screen overflow-x-clip"
       data-design={design}
+      data-special={special ? special.toLowerCase() : undefined}
       data-theme-mode={resolvedMode.toLowerCase()}
       data-density={config.componentSettings.density.toLowerCase()}
       data-texture={config.componentSettings.texture.toLowerCase()}
@@ -140,6 +147,7 @@ export default function ThemeSurface({
       style={style}
     >
       {backgroundEnabled ? <AppBackground settings={config.backgroundSettings} mode={resolvedMode} /> : null}
+      {special ? <SpecialEffects special={special} /> : null}
       <div className="relative z-10 min-h-screen">{children}</div>
     </div>
   );

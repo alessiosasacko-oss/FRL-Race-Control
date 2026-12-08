@@ -1236,3 +1236,72 @@ html {
     margin-top: -1.25rem;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Spezial-Designs (Admin → Design → App-Design für alle).            */
+/* Colours come in as --special-*; the effect layer is decorative.    */
+/* ------------------------------------------------------------------ */
+
+.theme-root[data-special] .remake-hero,
+.theme-root[data-special] .neu-hero {
+  background: var(--special-hero);
+}
+
+.theme-root[data-special] .remake-hero-overlay {
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.25) 0%, transparent 40%),
+    var(--special-hero);
+  opacity: 0.85;
+}
+
+.theme-root[data-special][data-design="remake"] .nav-link-active,
+.theme-root[data-special][data-design="remake"] .wizard-primary-button {
+  background: var(--special-primary);
+}
+
+.special-particle {
+  position: absolute;
+  opacity: 0.55;
+  animation-duration: var(--fx-duration);
+  animation-delay: var(--fx-delay);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.special-effects[data-kind="fall"] .special-particle {
+  top: -2rem;
+  animation-name: special-fall;
+}
+
+.special-effects[data-kind="rise"] .special-particle {
+  bottom: -2rem;
+  animation-name: special-rise;
+  opacity: 0.4;
+}
+
+.special-effects[data-kind="twinkle"] .special-particle {
+  animation-name: special-twinkle;
+  animation-timing-function: ease-in-out;
+  box-shadow: 0 0 8px currentColor;
+}
+
+@keyframes special-fall {
+  to { transform: translate3d(var(--fx-drift), 110vh, 0) rotate(240deg); }
+}
+
+@keyframes special-rise {
+  from { transform: translate3d(0, 0, 0); opacity: 0; }
+  15% { opacity: 0.45; }
+  to { transform: translate3d(var(--fx-drift), -110vh, 0); opacity: 0; }
+}
+
+@keyframes special-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.4); }
+  50% { opacity: 0.85; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .special-effects {
+    display: none;
+  }
+}
