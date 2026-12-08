@@ -21,6 +21,7 @@ import {
 import { getRaceResults } from "@/lib/championship/queries";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { entityIdSchema } from "@/lib/master-data/schemas";
+import { getAppDesign } from "@/lib/design/app-design-server";
 
 type ResultPageProps = {
   params: Promise<{ id: string }>;
@@ -56,6 +57,7 @@ export default async function ResultPage({
     parsedLeagueId.success ? parsedLeagueId.data : undefined,
   );
   if (!data) notFound();
+  const remake = (await getAppDesign()) === "remake";
   const publishedLeagues = await getPrismaClient().raceResultSession.findMany({
     where: { raceId: data.race.id, publicationStatus: "PUBLISHED" },
     distinct: ["leagueId"],
@@ -82,6 +84,33 @@ export default async function ResultPage({
   return (
     <AppLayout>
       <div className="page-stack page-accent-results">
+        {remake ? (
+          <div className="remake-page">
+            <section className="remake-bleed remake-hero relative overflow-hidden px-5 pb-6 pt-4 text-white sm:rounded-[1.75rem] sm:px-8 sm:pb-8 sm:pt-6">
+              <Link href="/results" className="inline-flex min-h-11 items-center text-sm font-semibold text-white/80 hover:text-white">‹ Ergebnisse</Link>
+              <p className="mt-1 text-[13px] font-semibold text-white/85">{data.race.season.league.name} · {data.race.season.name} · Runde {data.race.round}</p>
+              <h1 className="mt-1 max-w-[36rem] break-words text-[2.4rem] font-extrabold leading-[1.02] tracking-[-0.04em] sm:text-6xl">{data.race.name}</h1>
+              <p className="mt-3 flex items-center gap-2 text-base font-semibold text-white/90">
+                {data.race.revealMystery && data.race.countryCode !== "–" ? <CountryFlag countryCode={data.race.countryCode} size="sm" /> : null}
+                <span>{data.race.revealMystery ? data.race.circuit : "Mystery Track"}</span>
+              </p>
+              {!data.race.revealMystery ? <p className="mt-3 max-w-xl rounded-2xl bg-black/30 p-3 text-sm text-white/90">Details dieses Mystery Tracks bleiben bis eine Stunde vor Rennstart verborgen.</p> : null}
+              {leagueChips.length > 1 ? (
+                <nav aria-label="Liga wählen" className="scroll-strip -mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1">
+                  {leagueChips.map((league) => {
+                    const active = league.id === data.race.season.league.id;
+                    return (
+                      <Link key={league.id} href={`/results/${data.race.id}?leagueId=${league.id}`} aria-current={active ? "page" : undefined} title={league.name} className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition ${active ? "bg-white text-black" : "bg-black/30 text-white hover:bg-black/45"}`}>
+                        {leagueShortLabel(league.code)}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              ) : null}
+            </section>
+          </div>
+        ) : (
+          <>
         <PageHeader
           title={data.race.name}
           subtitle={`${data.race.season.league.name} · ${data.race.season.name} · Runde ${data.race.round}`}
@@ -126,6 +155,9 @@ export default async function ResultPage({
           ) : null}
         </section>
 
+          </>
+        )}
+
         {media ? (
           <ResultMediaPanel
             raceId={data.race.id}
@@ -150,7 +182,11 @@ export default async function ResultPage({
               description={`${session.results.length} klassifizierte Fahrer`}
             />
 
-            {session.results.length >= 3 ? (
+            {session.results.length >= 3 && remake ? (
+              <ol aria-label="Podium" className="mb-5 grid grid-cols-3 items-end gap-2 sm:gap-3">
+                {[1, 0, 2].map((index) => <RemakePodium key={session.results[index].id} result={session.results[index]} place={index + 1} />)}
+              </ol>
+            ) : session.results.length >= 3 ? (
               <div className="mb-5 grid gap-3 md:grid-cols-3 md:items-stretch">
                 {session.results.slice(0, 3).map((result, index) => (
                   <PodiumResult key={result.id} result={result} index={index} />
@@ -225,6 +261,25 @@ export default async function ResultPage({
         ) : null}
       </div>
     </AppLayout>
+  );
+}
+
+/** Remake podium: P2 – P1 – P3 side by side, even on phones. */
+function RemakePodium({ result, place }: { result: SessionResult; place: number }) {
+  const color = /^#[0-9a-f]{6}$/i.test(result.representedTeam.color ?? "") ? result.representedTeam.color! : "#6B7280";
+  return (
+    <li>
+      <Link href={`/drivers/${result.driver.id}`} className={`relative flex flex-col items-center overflow-hidden rounded-[1.25rem] border px-2 pb-3 text-center transition hover:border-slate-400 ${place === 1 ? "remake-hero border-transparent pt-5 text-white" : "border-[var(--color-border)] bg-[var(--color-card)] pt-4"}`}>
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
+        <span className="text-xs font-extrabold opacity-80">P{place}</span>
+        <span className="mt-2 flex rounded-full border-[3px]" style={{ borderColor: color }}>
+          <DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="lg" className={place === 1 ? "!size-20 sm:!size-24" : "!size-14 sm:!size-20"} />
+        </span>
+        <span className="mt-2 block w-full truncate text-sm font-extrabold sm:text-base">{result.driver.name}</span>
+        <span className="block w-full truncate text-[11px] opacity-70">{result.representedTeam.name}</span>
+        <span className="mt-1.5 text-lg font-extrabold sm:text-xl">{formatPoints(result.racePoints + result.bonusPoints)} <span className="text-[10px] font-bold opacity-70">PKT</span></span>
+      </Link>
+    </li>
   );
 }
 
@@ -328,7 +383,7 @@ function MobileResult({ result }: { result: SessionResult }) {
         <div className="min-w-0">
           <Link
             href={`/drivers/${result.driver.id}`}
-            className="block truncate font-bold uppercase text-white"
+            className="flex min-h-11 items-center truncate font-bold uppercase text-white"
           >
             <span className="inline-flex items-center gap-2"><CountryFlag countryCode={null} fallbackFlag={result.driver.flag} size="sm" />{result.driver.name}</span>
           </Link>

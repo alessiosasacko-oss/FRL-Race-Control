@@ -13,6 +13,8 @@ import { LicensePointsBar, LicenseStatusBadge } from "@/components/drivers/Licen
 import { licensePointTotals } from "@/lib/drivers/license-points-queries";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { RACE_BAN_POINTS } from "@/lib/drivers/license-points";
+import { getAppDesign } from "@/lib/design/app-design-server";
+import TeamCarStage from "@/components/remake/TeamCarStage";
 
 type TeamDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -24,7 +26,11 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const id = Number((await params).id);
   const seasonId = Number((await searchParams).seasonId);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const team = await getGlobalTeamDetail(id, Number.isInteger(seasonId) && seasonId > 0 ? seasonId : undefined);
+  const [team, design] = await Promise.all([
+    getGlobalTeamDetail(id, Number.isInteger(seasonId) && seasonId > 0 ? seasonId : undefined),
+    getAppDesign(),
+  ]);
+  const remake = design === "remake";
   if (!team) notFound();
   const canManage = hasPermission(user.roles, Permission.ManageMasterData);
   const primaries = team.leagues.flatMap((league) => league.primaryDrivers);
@@ -41,6 +47,31 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   return (
     <AppLayout>
       <div className="page-stack page-accent-teams">
+        {remake ? (
+          <section className="remake-page overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)]">
+            <div className="flex items-center justify-between gap-2 px-3 pt-2">
+              <Link href="/teams" className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-[var(--color-text-muted)] hover:text-white"><ArrowLeft size={16} aria-hidden="true" /> Teams</Link>
+              {canManage ? <Link href="/admin/teams" className="wizard-secondary-button min-h-11">Team verwalten</Link> : null}
+            </div>
+            <TeamCarStage team={team} className="h-44 sm:h-60" />
+            <div className="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:justify-between sm:px-7 sm:pb-7">
+              <div className="flex min-w-0 items-center gap-4">
+                <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="lg" priority />
+                <div className="min-w-0">
+                  <p className="text-sm text-[var(--color-text-muted)]">{team.season?.name ?? "Keine Saison"}{team.archived ? " · Archiviert" : ""}</p>
+                  <h1 className="break-words text-[2.2rem] font-extrabold leading-none tracking-[-0.04em] sm:text-5xl">{team.name}</h1>
+                </div>
+              </div>
+              <form action={`/teams/${id}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><select name="seasonId" defaultValue={team.season?.id ?? ""} aria-label="Saison" className="form-control min-h-11 !rounded-full !py-2">{team.seasons.map((season) => <option key={season.id} value={season.id}>{season.name}</option>)}</select><button className="wizard-secondary-button min-h-11">Saison</button></form>
+            </div>
+            <dl className="grid grid-cols-2 border-t border-[var(--color-border)] sm:grid-cols-4">
+              {([["Stammfahrer", primaries.length], ["Ersatzfahrer", substitutes.length], ["Ligen", team.leagues.filter((league) => league.primaryDrivers.length || league.substitutes.length).length], ["Teamchef", team.principalName]] as Array<[string, React.ReactNode]>).map(([label, value]) => (
+                <div key={label} className="min-w-0 border-[var(--color-border)] px-5 py-3 odd:border-r sm:border-r sm:last:border-r-0"><dt className="text-xs text-[var(--color-text-muted)]">{label}</dt><dd className="m-0 truncate text-xl font-extrabold">{value}</dd></div>
+              ))}
+            </dl>
+          </section>
+        ) : (
+          <>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Link href="/teams" className="inline-flex min-h-11 items-center gap-2 text-sm text-slate-400"><ArrowLeft size={16} />Zur Teamübersicht</Link>
           {canManage ? <Link href="/admin/teams" className="wizard-primary-button">Team verwalten</Link> : null}
@@ -60,6 +91,9 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
             </div>
           </div>
         </section>
+
+          </>
+        )}
 
         <section>
           <div className="mb-4 flex items-center gap-2"><Users size={21} className="text-blue-300" /><h2 className="text-2xl font-black text-white">Besetzung F1 bis F6</h2></div>
