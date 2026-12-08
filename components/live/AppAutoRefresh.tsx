@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CloudOff, Radio, TriangleAlert } from "lucide-react";
+import { Check, CloudOff, RefreshCw, TriangleAlert } from "lucide-react";
 import {
   APP_DATA_CHANNEL,
   APP_DATA_EVENT,
@@ -328,7 +328,7 @@ function LiveIndicator({ status, updatedAt }: { status: LiveStatus; updatedAt: n
         ? { icon: TriangleAlert, label: "Aktualisierung fehlgeschlagen", style: "border-red-500/30 text-red-200" }
         : status === "updated"
           ? { icon: Check, label: "Aktualisiert", style: "border-emerald-500/30 text-emerald-200" }
-          : { icon: Radio, label: "Live", style: "border-cyan-500/30 text-cyan-200" };
+          : { icon: RefreshCw, label: "Aktuell", style: "border-cyan-500/30 text-cyan-200" };
   const Icon = content.icon;
   return (
     <div
@@ -338,7 +338,7 @@ function LiveIndicator({ status, updatedAt }: { status: LiveStatus; updatedAt: n
       className={`pointer-events-none fixed right-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 items-center gap-2 rounded-full border bg-slate-950/90 text-xs font-bold shadow-lg max-w-[calc(100vw-1.5rem)] lg:right-4 lg:bottom-4 lg:min-h-11 lg:px-3 lg:backdrop-blur ${status === "live" ? "hidden lg:flex" : "flex min-h-11 px-3"} ${content.style}`}
     >
       <Icon size={14} />
-      {/* Only information: it never catches a tap. On phones the normal "Live" state stays hidden so it covers no buttons. */}
+      {/* Only information: it never catches a tap. On phones the normal "Aktuell" state stays hidden so it covers no buttons. */}
       <span className="truncate">{content.label}</span>
     </div>
   );

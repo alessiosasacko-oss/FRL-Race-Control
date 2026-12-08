@@ -93,24 +93,16 @@ export default function GlobalSearch() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="hidden items-center gap-3 rounded-xl border border-slate-800 bg-[var(--color-card)] px-4 py-2 text-sm text-slate-400 transition hover:border-blue-500 hover:text-white lg:flex"
-      >
-        <Search size={18} />
-        <span className="xl:min-w-36 xl:text-left">Global suchen</span>
-        <kbd className="rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-500">
-          Ctrl K
-        </kbd>
-      </button>
+      {/* One compact button at every size; Ctrl/Cmd + K still opens the search. */}
       <button
         type="button"
         aria-label="Global suchen"
+        aria-keyshortcuts="Control+K Meta+K"
+        title="Global suchen (Strg + K)"
         onClick={() => setOpen(true)}
-        className="mobile-touch-target rounded-xl bg-[var(--color-card)] p-3 transition hover:bg-blue-600 lg:hidden"
+        className="topbar-action flex size-11 shrink-0 items-center justify-center rounded-md border transition"
       >
-        <Search size={20} />
+        <Search size={18} />
       </button>
       {open ? (
         <div
