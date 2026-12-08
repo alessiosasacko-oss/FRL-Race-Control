@@ -67,7 +67,7 @@ export default function RemakeTeams({
           const leagues = team.leagues.filter((league) => league.primaryDrivers.length || league.substitutes.length);
           return (
             <li key={team.id} className="overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)]">
-              <TeamCarStage team={team} className="h-40 sm:h-48" />
+              <TeamCarStage team={team} className="h-48 sm:h-56" />
               <div className="flex items-center gap-3 px-4 pb-3 pt-1 sm:px-5">
                 <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={color} size="md" />
                 <div className="min-w-0 flex-1">

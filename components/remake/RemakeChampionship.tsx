@@ -74,7 +74,7 @@ function TeamCards({ rows, drivers }: { rows: TeamRow[]; drivers: DriverRow[] })
         return (
           <li key={row.team.id}>
             <Link href={`/teams/${row.team.id}`} className="block overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] transition hover:border-slate-500">
-              <TeamCarStage team={row.team} badge={<span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${row.position === 1 ? "bg-[#1460FF] text-white" : "bg-black/60 text-white"}`}>P{row.position}</span>} />
+              <TeamCarStage team={row.team} className="h-44 sm:h-48" badge={<span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${row.position === 1 ? "bg-[#1460FF] text-white" : "bg-black/60 text-white"}`}>P{row.position}</span>} />
               <span className="flex items-center gap-3 px-4 pb-3 pt-1">
                 <TeamLogo logoUrl={row.team.logoUrl} teamName={row.team.name} shortName={row.team.shortName} primaryColor={safeTeamColor(row.team.color)} size="md" />
                 <span className="min-w-0 flex-1">
