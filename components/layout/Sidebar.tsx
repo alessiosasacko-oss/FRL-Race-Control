@@ -39,7 +39,7 @@ export default function Sidebar({ user, settings }: SidebarProps) {
   );
 
   return (
-    <aside data-collapsed={collapsed ? "true" : "false"} className="app-sidebar sticky top-0 hidden h-screen w-[16rem] shrink-0 flex-col border-r transition-[width] lg:flex">
+    <aside data-collapsed={collapsed ? "true" : "false"} className="app-sidebar sticky top-0 hidden h-dvh w-[16rem] shrink-0 flex-col border-r transition-[width] lg:flex">
       <div className="px-4 pb-4 pt-5">
         <div className="flex items-center gap-3">
           <Image
