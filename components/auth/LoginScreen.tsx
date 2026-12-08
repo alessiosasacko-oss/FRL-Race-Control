@@ -3,12 +3,13 @@ import Link from "next/link";
 import ThemeSurface from "@/components/design/ThemeSurface";
 import { getResolvedTheme } from "@/lib/design/queries";
 import DiscordLoginButton from "./DiscordLoginButton";
+import PasswordLoginForm from "./PasswordLoginForm";
 
 /**
  * Start / sign-in page: one screen, one action. The five start lights go on one
  * after another and out again ("lights out") – then the sign-in button lights up.
  */
-export default async function LoginScreen({ callbackUrl, error, privacyDeclined }: { callbackUrl?: string; error?: string; privacyDeclined?: boolean }) {
+export default async function LoginScreen({ callbackUrl, error, privacyDeclined, passwordChanged }: { callbackUrl?: string; error?: string; privacyDeclined?: boolean; passwordChanged?: boolean }) {
   const theme = await getResolvedTheme();
   return (
     <ThemeSurface config={theme.config} mode={theme.mode} scope="LOGIN">
@@ -37,7 +38,7 @@ export default async function LoginScreen({ callbackUrl, error, privacyDeclined 
               Lights out.
             </h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-slate-300">
-              Ergebnisse, WM-Stand, Teams und Finanzen der FRL – an einem Ort. Anmelden geht mit deinem Discord-Konto.
+              Ergebnisse, WM-Stand, Teams und Finanzen der FRL – an einem Ort. Anmelden geht mit Discord oder mit E-Mail und Passwort.
             </p>
           </section>
 
@@ -53,9 +54,20 @@ export default async function LoginScreen({ callbackUrl, error, privacyDeclined 
                   Du wurdest abgemeldet, weil du der Datenschutzerklärung nicht zugestimmt hast. Du kannst dich jederzeit wieder anmelden.
                 </p>
               ) : null}
+              {passwordChanged ? (
+                <p role="status" className="mb-4 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3 text-sm leading-6 text-emerald-100">
+                  Dein neues Passwort ist gespeichert. Melde dich jetzt damit an.
+                </p>
+              ) : null}
               <DiscordLoginButton callbackUrl={callbackUrl} />
+              <div className="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500" aria-hidden="true">
+                <span className="h-px flex-1 bg-white/10" />
+                oder mit E-Mail
+                <span className="h-px flex-1 bg-white/10" />
+              </div>
+              <PasswordLoginForm callbackUrl={callbackUrl} />
               <p className="mt-4 text-sm leading-6 text-slate-400">
-                Für Mitglieder des FRL-Discords. Deine Rolle dort bestimmt, was du in der App siehst und bearbeiten darfst.
+                Für Mitglieder des FRL-Discords. Mit E-Mail geht es, sobald du dich einmal mit Discord angemeldet und in den Einstellungen ein Passwort festgelegt hast.
               </p>
             </div>
             <p className="mt-4 text-center text-xs leading-5 text-slate-500 lg:text-left">

@@ -40,6 +40,8 @@ export function proxy(request: NextRequest) {
 
   if (
     publicRoutes.has(pathname) ||
+    // Password reset and e-mail confirmation links from mails.
+    pathname.startsWith("/login/") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/mobile/v1/") ||
     pathname.startsWith("/api/internal/") ||

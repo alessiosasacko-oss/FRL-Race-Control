@@ -55,6 +55,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
 
       try {
         const discordProfile = parsedProfile.data;
+        // Once the user set an own e-mail or a password, that address is the login – Discord must not change it.
+        const ownLogin = await getPrismaClient().user.findUnique({
+          where: { id: userId },
+          select: { emailChangedAt: true, passwordHash: true },
+        });
+        const keepEmail = Boolean(ownLogin?.emailChangedAt || ownLogin?.passwordHash);
         await getPrismaClient().user.update({
           where: { id: userId },
           data: {
@@ -65,7 +71,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
               ? `https://cdn.discordapp.com/avatars/${discordProfile.id}/${discordProfile.avatar}.png`
               : null,
             discordVerifiedAt: new Date(),
-            ...(discordProfile.email
+            ...(discordProfile.email && !keepEmail
               ? { email: discordProfile.email.toLowerCase() }
               : {}),
           },
