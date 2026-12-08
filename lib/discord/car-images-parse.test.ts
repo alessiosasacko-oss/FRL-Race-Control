@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isCarChannelName, matchCarTeams, pickCarImages, type CarTeam } from "./car-images-parse";
+import { carPickReplaces, discordMessageTime, isCarChannelName, matchCarTeams, pickCarImages, uploadSourceId, type CarTeam } from "./car-images-parse";
 
 const teams: CarTeam[] = [
   { id: 1, name: "Red Bull Racing", shortName: "RBR", discordRoleId: "111" },
@@ -36,4 +36,15 @@ test("newest picture per team, file names when the text names several teams", ()
   ], teams);
   assert.deepEqual(picks.map((p) => [p.organizationId, p.sourceId]), [[3, "a3"], [4, "a4"]]);
   assert.equal(issues.length, 1);
+});
+
+test("a manual upload wins over older Discord posts only", () => {
+  // Snowflake of 2026-12-08 16:00 UTC.
+  const at = Date.UTC(2026, 11, 8, 16);
+  const id = ((BigInt(at) - BigInt(1420070400000)) << BigInt(22)).toString();
+  assert.equal(discordMessageTime(id), at);
+  assert.equal(carPickReplaces(uploadSourceId(new Date(at + 1000)), { sourceId: "x", messageId: id }), false);
+  assert.equal(carPickReplaces(uploadSourceId(new Date(at - 1000)), { sourceId: "x", messageId: id }), true);
+  assert.equal(carPickReplaces("x", { sourceId: "x", messageId: id }), false);
+  assert.equal(carPickReplaces(null, { sourceId: "x", messageId: id }), true);
 });

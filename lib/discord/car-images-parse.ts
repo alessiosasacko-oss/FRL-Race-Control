@@ -7,7 +7,7 @@
 export type CarTeam = { id: number; name: string; shortName: string; discordRoleId: string | null };
 export type CarAttachment = { id: string; filename: string; url: string; content_type?: string | null; size?: number };
 export type CarMessage = { id: string; content?: string; attachments?: CarAttachment[] };
-export type CarPick = { organizationId: number; sourceId: string; url: string; filename: string; size: number | null };
+export type CarPick = { organizationId: number; sourceId: string; messageId: string; url: string; filename: string; size: number | null };
 export type CarIssue = { discordName: string; message: string };
 
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/i;
@@ -80,8 +80,27 @@ export function pickCarImages(messages: CarMessage[], teams: CarTeam[]): { picks
     }
     for (const [team, image] of pairs) {
       if (picks.has(team.id)) continue;
-      picks.set(team.id, { organizationId: team.id, sourceId: image.id, url: image.url, filename: image.filename, size: image.size ?? null });
+      picks.set(team.id, { organizationId: team.id, sourceId: image.id, messageId: message.id, url: image.url, filename: image.filename, size: image.size ?? null });
     }
   }
   return { picks: [...picks.values()], issues };
+}
+
+/** Pictures uploaded in Team-Verwaltung are stored as "upload:<ms>". */
+export const uploadSourceId = (at: Date) => `upload:${at.getTime()}`;
+
+/** When a Discord message was sent (from its snowflake id). */
+export function discordMessageTime(id: string): number {
+  try {
+    return Number((BigInt(id) >> BigInt(22)) + BigInt(1420070400000));
+  } catch {
+    return 0;
+  }
+}
+
+/** A Discord post replaces the current picture unless it is the same file or older than a manual upload. */
+export function carPickReplaces(currentSourceId: string | null, pick: Pick<CarPick, "sourceId" | "messageId">): boolean {
+  if (currentSourceId === pick.sourceId) return false;
+  const upload = /^upload:(\d+)$/.exec(currentSourceId ?? "");
+  return !upload || discordMessageTime(pick.messageId) > Number(upload[1]);
 }

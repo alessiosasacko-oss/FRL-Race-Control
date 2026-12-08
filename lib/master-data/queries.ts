@@ -811,6 +811,7 @@ export async function getTeamOrganizationItems(
       secondaryColor: organization.secondaryColor,
       contrastColor: organization.contrastColor,
       logoUrl: organization.logoUrl,
+      carImageUrl: organization.carImageUrl ?? null,
       active: organization.active,
       archivedAt: organization.archivedAt?.toISOString() ?? null,
       currentSeasonId: currentSeason?.id ?? null,

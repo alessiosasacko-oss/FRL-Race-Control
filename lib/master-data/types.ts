@@ -87,6 +87,8 @@ export type TeamOrganizationItem = TeamOrganizationOption & {
   secondaryColor: string | null;
   contrastColor: string | null;
   logoUrl: string | null;
+  /** Car picture shown behind the logo on the team cards. */
+  carImageUrl: string | null;
   archivedAt: string | null;
   currentSeasonId: number | null;
   currentSeasonName: string | null;

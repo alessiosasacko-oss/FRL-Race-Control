@@ -4,6 +4,7 @@ import AppLayout from "@/components/layout/AppLayout";
 import TeamLifecycleActions from "@/components/master-data/TeamLifecycleActions";
 import TeamOrganizationForm from "@/components/master-data/TeamOrganizationForm";
 import TeamLogoUploader from "@/components/master-data/TeamLogoUploader";
+import TeamCarUploader from "@/components/master-data/TeamCarUploader";
 import TeamDriverRenders from "@/components/master-data/TeamDriverRenders";
 import { getDiscordGuildRoles } from "@/lib/teams/discord-roles";
 import TeamLogo from "@/components/teams/TeamLogo";
@@ -141,6 +142,7 @@ function TeamCard({
         {!team.archivedAt ? (
           <div className="mt-6">
             <TeamLogoUploader organizationId={team.id} teamName={team.name} shortName={team.shortName} primaryColor={team.color} initialLogoUrl={team.logoUrl} />
+            <TeamCarUploader organizationId={team.id} teamName={team.name} shortName={team.shortName} primaryColor={team.color} logoUrl={team.logoUrl} initialCarImageUrl={team.carImageUrl} />
             <TeamDriverRenders team={team} />
           </div>
         ) : null}
