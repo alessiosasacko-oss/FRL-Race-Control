@@ -4,6 +4,9 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Eye, EyeOff, KeyRound, Loader2, Mail } from "lucide-react";
 import { changePasswordAction, requestEmailChangeAction, type AccountFormState } from "@/lib/auth/password-actions";
+import { linkTwitchAccount } from "@/lib/auth/actions";
+import { unlinkTwitchAction } from "@/lib/twitch/link-actions";
+import { TwitchGlyph } from "@/components/auth/TwitchLoginButton";
 
 const initial: AccountFormState = { status: "idle", message: "" };
 
@@ -42,11 +45,14 @@ function Secret({ id, name, label, autoComplete }: { id: string; name: string; l
 }
 
 /** Settings → Anmeldung: e-mail address and password for signing in without Discord. */
-export default function LoginSecurityPanel({ email, hasPassword, passwordUpdatedAt, mailReady }: {
+export type TwitchLinkInfo = { available: boolean; linked: boolean; channel: string | null; justLinked: boolean };
+
+export default function LoginSecurityPanel({ email, hasPassword, passwordUpdatedAt, mailReady, twitch }: {
   email: string | null;
   hasPassword: boolean;
   passwordUpdatedAt: string | null;
   mailReady: boolean;
+  twitch: TwitchLinkInfo;
 }) {
   const [passwordState, passwordAction] = useActionState(changePasswordAction, initial);
   const [emailState, emailAction] = useActionState(requestEmailChangeAction, initial);
@@ -79,7 +85,9 @@ export default function LoginSecurityPanel({ email, hasPassword, passwordUpdated
         </p>
       ) : null}
 
-      <div className="mt-6 grid min-w-0 gap-5 lg:grid-cols-2">
+      {twitch.available ? <TwitchLinkBox twitch={twitch} /> : null}
+
+      <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2">
         <form ref={passwordForm} action={passwordAction} className="min-w-0 space-y-4 rounded-xl border border-slate-800 bg-slate-950/30 p-4">
           <div>
             <h3 className="font-semibold text-white">{passwordSet ? "Passwort ändern" : "Passwort festlegen"}</h3>
@@ -118,5 +126,33 @@ export default function LoginSecurityPanel({ email, hasPassword, passwordUpdated
         </form>
       </div>
     </section>
+  );
+}
+
+function TwitchLinkBox({ twitch }: { twitch: TwitchLinkInfo }) {
+  return (
+    <div className="mt-6 flex min-w-0 flex-col gap-3 rounded-xl border border-[#9146FF]/35 bg-[#9146FF]/10 p-4 sm:flex-row sm:items-center">
+      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#9146FF] text-white"><TwitchGlyph /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="font-semibold text-white">Twitch</h3>
+        <p className="mt-0.5 text-sm leading-6 text-slate-300">
+          {twitch.linked
+            ? `Verbunden${twitch.channel ? ` mit twitch.tv/${twitch.channel}` : ""}. Du kannst dich mit Twitch anmelden, und dein Kanal steht bestätigt auf der Live-Seite.`
+            : "Verbinde Twitch: Dann meldest du dich auch mit Twitch an, und dein Kanal kommt automatisch und bestätigt auf die Live-Seite."}
+        </p>
+        {twitch.justLinked && twitch.linked ? <p role="status" className="mt-1 text-sm font-semibold text-emerald-300">Twitch ist jetzt verbunden.</p> : null}
+      </div>
+      {twitch.linked ? (
+        <form action={unlinkTwitchAction}>
+          <button type="submit" className="wizard-secondary-button min-h-11 w-full justify-center px-4 sm:w-auto">Trennen</button>
+        </form>
+      ) : (
+        <form action={linkTwitchAccount}>
+          <button type="submit" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#9146FF] px-4 text-sm font-bold text-white hover:bg-[#772CE8] sm:w-auto">
+            <TwitchGlyph className="size-4" /> Twitch verbinden
+          </button>
+        </form>
+      )}
+    </div>
   );
 }

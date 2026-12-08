@@ -11,6 +11,8 @@ export type LiveDriver = {
   teamName: string | null;
   teamColor: string | null;
   login: string;
+  /** Channel proven by a Twitch sign-in. */
+  verified: boolean;
   stream: LiveStream;
 };
 
@@ -31,7 +33,7 @@ export async function getLiveOverview(): Promise<LiveOverview> {
   const drivers = await getPrismaClient().driver.findMany({
     where: { active: true, twitchLogin: { not: null } },
     select: {
-      id: true, name: true, number: true, imageUrl: true, twitchLogin: true,
+      id: true, name: true, number: true, imageUrl: true, twitchLogin: true, twitchVerifiedAt: true,
       team: { select: { name: true, color: true } },
       league: { select: { id: true, code: true, name: true, color: true, displayOrder: true } },
     },
@@ -57,7 +59,7 @@ export async function getLiveOverview(): Promise<LiveOverview> {
     group.drivers.push({
       driverId: driver.id, name: driver.name, number: driver.number, imageUrl: driver.imageUrl,
       teamName: driver.team?.name ?? null, teamColor: driver.team?.color ?? null,
-      login: driver.twitchLogin, stream,
+      login: driver.twitchLogin, verified: Boolean(driver.twitchVerifiedAt), stream,
     });
     groups.set(key, group);
   }

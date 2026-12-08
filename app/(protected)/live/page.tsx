@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ExternalLink, Eye, Minus, Plus, Radio, Tv, X } from "lucide-react";
+import { BadgeCheck, ExternalLink, Eye, Minus, Plus, Radio, Tv, X } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
 import LiveAutoRefresh from "@/components/twitch/LiveAutoRefresh";
@@ -163,7 +163,12 @@ function StreamCard({ driver, watch }: { driver: LiveDriver; watch: string[] }) 
       <div className="flex gap-3 p-3">
         <span aria-hidden="true" className="w-1 shrink-0 rounded-full" style={{ background: driver.teamColor ?? "#475569" }} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold text-white">#{driver.number} {driver.name}</p>
+          <p className="flex min-w-0 items-center gap-1.5 font-bold text-white">
+            <span className="truncate">#{driver.number} {driver.name}</span>
+            {driver.verified ? (
+              <BadgeCheck size={16} className="shrink-0 text-violet-300" aria-label="Kanal über Twitch bestätigt" />
+            ) : null}
+          </p>
           <p className="truncate text-xs text-slate-400">{[driver.teamName, liveSince(driver.stream.startedAt)].filter(Boolean).join(" · ")}</p>
           {driver.stream.title ? <p className="mt-1.5 line-clamp-2 text-sm text-slate-300" title={driver.stream.title}>{driver.stream.title}</p> : null}
         </div>

@@ -13,7 +13,7 @@ export type TwitchActionState = { status: "idle" | "success" | "error"; message:
 export async function saveDriverTwitchAction(driverId: number, _previous: TwitchActionState, formData: FormData): Promise<TwitchActionState> {
   const actor = await requireAuthenticatedUser();
   const prisma = getPrismaClient();
-  const driver = await prisma.driver.findUnique({ where: { id: driverId }, select: { id: true, userId: true } });
+  const driver = await prisma.driver.findUnique({ where: { id: driverId }, select: { id: true, userId: true, twitchLogin: true } });
   const admin = hasPermission(actor.roles, Permission.ManageMasterData);
   if (!driver || (driver.userId !== actor.id && !admin)) return { status: "error", message: "Keine Berechtigung für dieses Fahrerprofil." };
 
@@ -29,7 +29,9 @@ export async function saveDriverTwitchAction(driverId: number, _previous: Twitch
     const taken = await prisma.driver.findFirst({ where: { twitchLogin: login, id: { not: driverId } }, select: { name: true } });
     if (taken) return { status: "error", message: `Der Kanal ${login} ist schon bei ${taken.name} eingetragen.` };
   }
-  await prisma.driver.update({ where: { id: driverId }, data: { twitchLogin: login } });
+  // A different channel typed in by hand is no longer the one proven by the Twitch sign-in.
+  const changed = login !== driver.twitchLogin;
+  await prisma.driver.update({ where: { id: driverId }, data: { twitchLogin: login, ...(changed ? { twitchVerifiedAt: null } : {}) } });
   revalidatePath("/live");
   revalidatePath("/profile");
   revalidatePath(`/admin/drivers/${driverId}`);

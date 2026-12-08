@@ -40,9 +40,10 @@ export default async function ProfilePage() {
   const [data, myWrapped] = await Promise.all([getProfileData(user.id), listMyPublishedWrapped(user.id)]);
   const latestWrapped = myWrapped[0] ?? null;
   const driverDetail = data.driver ? await getDriverById(data.driver.id) : null;
-  const twitchLogin = data.driver
-    ? (await getPrismaClient().driver.findUnique({ where: { id: data.driver.id }, select: { twitchLogin: true } }))?.twitchLogin ?? null
+  const twitch = data.driver
+    ? await getPrismaClient().driver.findUnique({ where: { id: data.driver.id }, select: { twitchLogin: true, twitchVerifiedAt: true } })
     : null;
+  const twitchLogin = twitch?.twitchLogin ?? null;
   const avatarUrl = driverDetail?.imageUrl ?? data.user.avatarUrl;
   const career = driverDetail?.careerStats;
   // The profile shows the career numbers the driver maintains (automatic + own corrections).
@@ -179,7 +180,7 @@ export default async function ProfilePage() {
             <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
               <div className="min-w-0 space-y-4">
                 <DriverImageUploader driverId={driverDetail.id} driverName={driverDetail.name} initialImageUrl={driverDetail.imageUrl} />
-                <TwitchChannelForm driverId={driverDetail.id} initialLogin={twitchLogin} />
+                <TwitchChannelForm driverId={driverDetail.id} initialLogin={twitchLogin} verified={Boolean(twitch?.twitchVerifiedAt)} />
               </div>
               <DriverCareerStatsEditor driverId={driverDetail.id} stats={driverDetail.careerStats} admin={false} />
             </div>
