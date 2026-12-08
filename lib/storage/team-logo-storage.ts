@@ -132,10 +132,18 @@ export async function uploadTeamCarImage(bytes: Uint8Array, organizationId: numb
   let original: Buffer;
   let thumbnail: Buffer;
   try {
-    const source = sharp(bytes, { failOn: "error", limitInputPixels: 60_000_000 }).rotate();
-    const metadata = await source.metadata();
+    const raw = sharp(bytes, { failOn: "error", limitInputPixels: 60_000_000 }).rotate();
+    const metadata = await raw.metadata();
     if (!metadata.width || !metadata.height || metadata.width > 12_000 || metadata.height > 12_000) {
       throw new TeamLogoImageError("INVALID_TEAM_CAR_DIMENSIONS");
+    }
+    // Cut away empty (transparent or plain) borders, so the car fills its card.
+    let source = raw;
+    try {
+      const trimmed = await raw.clone().trim({ threshold: 12 }).png().toBuffer();
+      source = sharp(trimmed);
+    } catch {
+      source = raw;
     }
     original = await source.clone()
       .resize({ width: TEAM_CAR_MAX_EDGE, height: TEAM_CAR_MAX_EDGE, fit: "inside", withoutEnlargement: true })

@@ -8,7 +8,7 @@ import { dispatchAppDataChanged } from "@/lib/live/data-events";
 type UploadState = { tone: "idle" | "success" | "error"; message: string };
 const MAX_BYTES = 10 * 1024 * 1024;
 
-/** Car picture of a team (PNG with transparent background works best); shown behind the logo on the team cards. */
+/** Car picture of a team (PNG with transparent background works best); shown large on the team cards. */
 export default function TeamCarUploader({
   organizationId,
   teamName,
@@ -93,7 +93,7 @@ export default function TeamCarUploader({
         <Car size={20} className="text-cyan-300" aria-hidden="true" />
         <h3 id={`team-car-${organizationId}`} className="font-black text-white">Autobild</h3>
       </div>
-      <p className="mt-1 text-xs leading-5 text-slate-400">PNG mit durchsichtigem Hintergrund, Auto von der Seite · maximal 10 MB. Erscheint auf den Team-Karten hinter dem Logo.</p>
+      <p className="mt-1 text-xs leading-5 text-slate-400">PNG mit durchsichtigem Hintergrund, Auto von der Seite · maximal 10 MB. Leere Ränder werden automatisch abgeschnitten, das Auto füllt die Team-Karte.</p>
 
       <div className="mt-3 overflow-hidden rounded-xl border border-slate-800 bg-[#16171B]">
         <TeamCarStage team={{ name: teamName, shortName, color: primaryColor, logoUrl, carImageUrl: preview ?? carImageUrl }} className="h-36 sm:h-44" unoptimized={Boolean(preview)} />
