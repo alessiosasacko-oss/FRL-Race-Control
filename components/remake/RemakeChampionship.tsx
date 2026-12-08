@@ -13,11 +13,11 @@ const pts = (value: number) => value.toLocaleString("de-DE", { maximumFractionDi
 const BRUSH_RIGHT = "M62 0 L190 0 L190 92 L40 92 L58 84 L30 76 L60 68 L24 58 L56 50 L34 42 L62 34 L28 24 L58 16 L38 8 Z";
 
 function Pkt() {
-  return <span className="ml-1 rounded-full bg-white px-1.5 py-0.5 align-middle text-[9px] font-black text-[#7E0B12]">PKT</span>;
+  return <span className="ml-1 rounded-full bg-white px-1.5 py-0.5 align-middle text-[9px] font-black text-[#0A2A9E]">PKT</span>;
 }
 
 function PodiumCard({ row, leader }: { row: DriverRow; leader: boolean }) {
-  const color = safeTeamColor(row.driver.team?.color, "#E0453A");
+  const color = safeTeamColor(row.driver.team?.color, "#1460FF");
   return (
     <Link
       href={`/drivers/${row.driver.id}`}
@@ -74,7 +74,7 @@ function TeamCards({ rows, drivers }: { rows: TeamRow[]; drivers: DriverRow[] })
         return (
           <li key={row.team.id}>
             <Link href={`/teams/${row.team.id}`} className="block overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] transition hover:border-slate-500">
-              <TeamCarStage team={row.team} badge={<span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${row.position === 1 ? "bg-[#E0453A] text-white" : "bg-black/60 text-white"}`}>P{row.position}</span>} />
+              <TeamCarStage team={row.team} badge={<span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${row.position === 1 ? "bg-[#1460FF] text-white" : "bg-black/60 text-white"}`}>P{row.position}</span>} />
               <span className="flex items-center gap-3 px-4 pb-3 pt-1">
                 <TeamLogo logoUrl={row.team.logoUrl} teamName={row.team.name} shortName={row.team.shortName} primaryColor={safeTeamColor(row.team.color)} size="md" />
                 <span className="min-w-0 flex-1">
@@ -131,7 +131,7 @@ export default function RemakeChampionship({
   actions?: React.ReactNode;
 }) {
   const podium = table === "drivers" && !q && drivers.length >= 3;
-  const chip = (active: boolean) => `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition ${active ? "border-transparent bg-[#E0453A] text-white" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-white"}`;
+  const chip = (active: boolean) => `inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition ${active ? "border-transparent bg-[#1460FF] text-white" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-white"}`;
   return (
     <div className="remake-page space-y-5">
       <header>

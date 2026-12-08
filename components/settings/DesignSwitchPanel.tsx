@@ -4,7 +4,7 @@ import type { AppDesign } from "@/lib/design/app-design";
 
 const options: Array<{ value: AppDesign; title: string; text: string; preview: string }> = [
   { value: "klassisch", title: "Klassisch", text: "Das bisherige Design der App.", preview: "linear-gradient(135deg,#0b0b0e 0%,#141419 60%,#e10600 60.5%,#e10600 64%,#141419 64.5%)" },
-  { value: "remake", title: "Remake (Beta)", text: "Die neu gebaute App: Streckenbilder, Fahrerbilder, Teamfarben und Head-to-Head. Wird Bereich für Bereich fertig.", preview: "radial-gradient(70% 60% at 75% 70%,#eeaa20 0%,transparent 70%),linear-gradient(160deg,#7e0b12,#c3161d 50%,#17181d 90%)" },
+  { value: "remake", title: "Remake (Beta)", text: "Die neu gebaute App: Streckenbilder, Fahrerbilder, Teamfarben und Head-to-Head. Wird Bereich für Bereich fertig.", preview: "radial-gradient(70% 60% at 75% 70%,#00d8ff 0%,transparent 70%),linear-gradient(160deg,#03135c,#0a3fd6 50%,#17181d 90%)" },
 ];
 
 /** Einstellungen → Design: switch between the classic and the new look (stored per browser). */

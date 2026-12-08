@@ -75,7 +75,7 @@ export default async function VergleichPage({ searchParams }: Props) {
                     <li
                       key={race.raceId}
                       className="rounded-xl border p-3 text-center"
-                      style={{ borderColor: race.winner === "a" ? "#E0453A" : race.winner === "b" ? data.b.team?.color ?? "#fff" : "var(--color-border)", background: race.winner === "a" ? "rgb(224 69 58 / 0.12)" : "rgb(255 255 255 / 0.03)" }}
+                      style={{ borderColor: race.winner === "a" ? "#1460FF" : race.winner === "b" ? data.b.team?.color ?? "#fff" : "var(--color-border)", background: race.winner === "a" ? "rgb(20 96 255 / 0.14)" : "rgb(255 255 255 / 0.03)" }}
                     >
                       <p className="truncate text-xs text-[var(--color-text-muted)]">R{race.round} · {race.raceName}</p>
                       <p className="mt-1 text-sm font-extrabold">{race.a ? `P${race.a}` : "–"} · {race.b ? `P${race.b}` : "–"}</p>

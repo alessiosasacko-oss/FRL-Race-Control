@@ -34,7 +34,7 @@ export default function H2HBars({ rows, colorB }: { rows: Row[]; colorB: string 
           <div key={row.label} className="grid grid-cols-[2.5rem_minmax(0,1fr)_6.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 text-[15px] sm:grid-cols-[3rem_minmax(0,1fr)_8rem_minmax(0,1fr)_3rem]">
             <dd className="m-0 font-extrabold tabular-nums">{show(row.a)}</dd>
             <span aria-hidden="true" className="flex h-2 justify-end rounded-full bg-white/10">
-              <span className="h-2 rounded-full bg-[#E0453A]" style={{ width: `${shareA}%` }} />
+              <span className="h-2 rounded-full bg-[#1460FF]" style={{ width: `${shareA}%` }} />
             </span>
             <dt className="text-center text-xs text-[var(--color-text-muted)]">{row.label}</dt>
             <span aria-hidden="true" className="h-2 rounded-full bg-white/10">
