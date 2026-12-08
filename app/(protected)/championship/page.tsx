@@ -44,7 +44,7 @@ export default async function ChampionshipPage({
   const user = await requirePermission(Permission.ViewChampionship);
   const query = parseSportsListQuery(await searchParams);
   const [data, design] = await Promise.all([getChampionshipPageData(query), getAppDesign()]);
-  const neu = design === "neu";
+  const neu = design === "remake";
   const canManage = hasPermission(user.roles, Permission.ManageScoring);
   const canEnterResults = hasPermission(user.roles, Permission.ManageResults);
   const selectedLeagueId = data.selectedSeason?.league.id ?? null;

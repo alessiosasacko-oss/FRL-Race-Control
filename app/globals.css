@@ -1117,55 +1117,45 @@ html {
 }
 
 /* ------------------------------------------------------------------ */
-/* Design "neu" (Einstellungen → Design). Only active with             */
-/* data-design="neu"; the classic look above stays untouched.          */
+/* Remake (Einstellungen → Design). Only active with                  */
+/* data-design="remake"; the classic look above stays untouched.       */
 /* ------------------------------------------------------------------ */
 
-.theme-root[data-design="neu"] {
+.theme-root[data-design="remake"] {
   background: var(--color-background);
   letter-spacing: -0.005em;
 }
 
-.theme-root[data-design="neu"] :is(h1, h2, h3) {
+.theme-root[data-design="remake"] :is(h1, h2, h3) {
   letter-spacing: -0.025em;
   text-transform: none;
 }
 
-.theme-root[data-design="neu"] .eyebrow::before {
+.theme-root[data-design="remake"] .eyebrow::before {
   background: var(--color-primary);
 }
 
-/* Top bar: red slash behind the page title, like a broadcast header. */
-.theme-root[data-design="neu"] .app-topbar {
-  background:
-    linear-gradient(112deg, #b3141a 0, #d7333a 11rem, transparent 11.05rem),
-    var(--color-header);
+/* Top bar: plain black so the race posters below carry the colour. */
+.theme-root[data-design="remake"] .app-topbar {
+  background: var(--color-header);
   border-color: transparent;
 }
 
-@media (min-width: 1024px) {
-  .theme-root[data-design="neu"] .app-topbar {
-    background:
-      linear-gradient(112deg, #b3141a 0, #d7333a 19rem, transparent 19.05rem),
-      var(--color-header);
-  }
-}
-
-.theme-root[data-design="neu"] .nav-link-active {
+.theme-root[data-design="remake"] .nav-link-active {
   color: #fff;
   background: #d7333a;
   border-radius: 999px;
 }
 
-.theme-root[data-design="neu"] .nav-link-active .nav-icon-active {
+.theme-root[data-design="remake"] .nav-link-active .nav-icon-active {
   color: #fff;
 }
 
-.theme-root[data-design="neu"] .nav-link-idle {
+.theme-root[data-design="remake"] .nav-link-idle {
   border-radius: 999px;
 }
 
-.theme-root[data-design="neu"] .wizard-primary-button {
+.theme-root[data-design="remake"] .wizard-primary-button {
   clip-path: none;
   border-radius: 999px;
   background: #d7333a;
@@ -1174,28 +1164,28 @@ html {
   font-size: 0.875rem;
 }
 
-.theme-root[data-design="neu"] .wizard-primary-button:hover:not(:disabled) {
+.theme-root[data-design="remake"] .wizard-primary-button:hover:not(:disabled) {
   background: #e0453a;
 }
 
-.theme-root[data-design="neu"] .wizard-secondary-button {
+.theme-root[data-design="remake"] .wizard-secondary-button {
   border-radius: 999px;
   text-transform: none;
   letter-spacing: 0;
   font-size: 0.875rem;
 }
 
-.theme-root[data-design="neu"] .league-chip {
+.theme-root[data-design="remake"] .league-chip {
   border-radius: 999px;
 }
 
-.theme-root[data-design="neu"] .surface-panel,
-.theme-root[data-design="neu"] .master-card,
-.theme-root[data-design="neu"] .data-table-shell {
+.theme-root[data-design="remake"] .surface-panel,
+.theme-root[data-design="remake"] .master-card,
+.theme-root[data-design="remake"] .data-table-shell {
   border-color: var(--color-border);
 }
 
-.theme-root[data-design="neu"] .app-mobile-nav {
+.theme-root[data-design="remake"] .app-mobile-nav {
   background: var(--color-sidebar);
 }
 
@@ -1211,6 +1201,33 @@ html {
     linear-gradient(170deg, #7e0b12 0%, #c3161d 38%, #a8131a 62%, #4a090c 100%);
 }
 
-.theme-root[data-design="neu"] .app-topbar .text-slate-500 {
-  color: rgb(255 255 255 / 0.78);
+
+
+/* Remake: pages draw their own big titles and posters. */
+.remake-hero {
+  background:
+    radial-gradient(75% 45% at 75% 62%, rgb(238 170 32 / 0.9) 0%, rgb(232 110 24 / 0.5) 45%, transparent 78%),
+    linear-gradient(180deg, #7e0b12 0%, #c3161d 30%, #a8131a 58%, #3a0709 100%);
+}
+
+/* Over a track photo: keep the photo, tint it in the same red → amber wash. */
+.remake-hero-overlay {
+  background:
+    radial-gradient(70% 40% at 75% 60%, rgb(238 150 32 / 0.55) 0%, transparent 75%),
+    linear-gradient(180deg, rgb(126 11 18 / 0.88) 0%, rgb(195 22 29 / 0.62) 35%, rgb(90 10 13 / 0.7) 70%, rgb(11 11 12 / 0.96) 100%);
+}
+
+/* Uploaded track layouts become a white glowing line. */
+.remake-track {
+  filter: brightness(0) invert(1) drop-shadow(0 0 3px #fff) drop-shadow(0 0 12px rgb(255 255 255 / 0.55));
+}
+
+/* On phones the posters run edge to edge, like an app. */
+@media (max-width: 639px) {
+  .remake-bleed {
+    margin-inline: -1rem;
+  }
+  .remake-page > .remake-bleed:first-child {
+    margin-top: -1.25rem;
+  }
 }
