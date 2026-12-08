@@ -23,6 +23,8 @@ import PageHeader from "@/components/ui/PageHeader";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getRaceWeekendPageData } from "@/lib/tracks/queries";
+import { getAppDesign } from "@/lib/design/app-design-server";
+import RaceHeroCard from "@/components/remake/RaceHeroCard";
 
 export default async function RaceWeekendPage({
   params,
@@ -32,7 +34,7 @@ export default async function RaceWeekendPage({
   const raceId = Number(id);
   if (!Number.isInteger(raceId) || raceId <= 0) notFound();
 
-  const race = await getRaceWeekendPageData(raceId, user.id);
+  const [race, design] = await Promise.all([getRaceWeekendPageData(raceId, user.id), getAppDesign()]);
   if (!race) notFound();
 
   const ownSchedule = race.schedules.find(
@@ -42,6 +44,24 @@ export default async function RaceWeekendPage({
   return (
     <AppLayout>
       <div className="page-stack page-accent-race">
+        {design === "remake" ? (
+          <div className="remake-page">
+            <RaceHeroCard
+              race={{
+                id: race.id, round: race.round, name: race.name, circuit: race.circuit, countryCode: race.countryCode,
+                scheduledAt: ownSchedule?.scheduledAt ?? race.scheduledAt, status: race.status, sprint: race.sprint, doublePoints: race.doublePoints,
+                revealed: race.trackRevealed, hero: race.hero, layoutUrl: race.track?.visual?.layoutAsset ?? null,
+                lengthKm: race.track?.lengthKm ?? null, lapCount: race.track?.lapCount ?? null, winner: null,
+              }}
+              label={`${race.season.name} · Rennwochenende`}
+              totalRounds={0}
+              leagueCode={ownSchedule?.league.code ?? null}
+              action={{ href: `/results/${race.id}`, label: "Ergebnisse" }}
+              priority
+            />
+          </div>
+        ) : (
+          <>
         <PageHeader
           title={race.name}
           eyebrow={`${race.season.name} · Runde ${race.round}`}
@@ -112,6 +132,9 @@ export default async function RaceWeekendPage({
             </aside>
           </div>
         </section>
+
+          </>
+        )}
 
         <section className="surface-panel p-5 lg:hidden" aria-labelledby="own-race-time">
           <p className="eyebrow">Dein Renntermin</p>
