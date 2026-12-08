@@ -1,7 +1,16 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { APP_DESIGN_COOKIE, parseAppDesign, type AppDesign } from "./app-design";
+import { APP_DESIGN_COOKIE, type AppDesign } from "./app-design";
+import { activeSpecial, resolveAppDesign, type AppSpecial } from "./app-look";
+import { getAppLook } from "./app-look-server";
 
+/** The design this member sees: own choice, unless the league published one for everyone. */
 export async function getAppDesign(): Promise<AppDesign> {
-  return parseAppDesign((await cookies()).get(APP_DESIGN_COOKIE)?.value);
+  const [store, look] = await Promise.all([cookies(), getAppLook()]);
+  return resolveAppDesign(store.get(APP_DESIGN_COOKIE)?.value, look);
+}
+
+/** The special design (Christmas …) that is on right now, or null. */
+export async function getActiveSpecial(): Promise<Exclude<AppSpecial, "NONE"> | null> {
+  return activeSpecial(await getAppLook());
 }

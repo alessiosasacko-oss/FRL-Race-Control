@@ -2481,3 +2481,15 @@ model ArchiveResult {
   @@index([driverKey])
   @@index([driverId])
 }
+
+/// App-Design für alle (Admin → Design): Standard-Design, ob es fest vorgegeben ist, und ein Spezial-Design (Weihnachten …) mit optionalem Zeitraum.
+model AppLook {
+  id              Int       @id @default(1)
+  defaultDesign   String    @default("klassisch") @db.VarChar(16)
+  lockDesign      Boolean   @default(false)
+  special         String    @default("NONE") @db.VarChar(24)
+  specialFrom     DateTime?
+  specialUntil    DateTime?
+  updatedByUserId Int?
+  updatedAt       DateTime  @updatedAt
+}
