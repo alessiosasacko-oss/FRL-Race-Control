@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Inter_Tight } from "next/font/google";
 import PwaLifecycle from "@/components/pwa/PwaLifecycle";
 import "./globals.css";
 
@@ -8,6 +8,14 @@ const inter = Inter({
   subsets: ["latin", "latin-ext"],
   display: "swap",
   variable: "--font-inter",
+});
+
+// Display face of the "neu" design (Einstellungen → Design).
+const interTight = Inter_Tight({
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
+  weight: ["500", "600", "700", "800", "900"],
+  variable: "--font-inter-tight",
 });
 
 export const metadata: Metadata = {
@@ -50,7 +58,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="de" className={`${inter.variable} h-full antialiased`}>
+    <html lang="de" className={`${inter.variable} ${interTight.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {children}
         <PwaLifecycle />

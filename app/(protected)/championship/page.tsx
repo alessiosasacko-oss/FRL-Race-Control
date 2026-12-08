@@ -8,6 +8,8 @@ import Tabs from "@/components/ui/Tabs";
 import CountryFlag from "@/components/ui/CountryFlag";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
+import { NeuDriverCards, NeuTeamCards } from "@/components/neu/NeuStandingCards";
+import { getAppDesign } from "@/lib/design/app-design-server";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import {
@@ -41,7 +43,8 @@ export default async function ChampionshipPage({
 }: ChampionshipPageProps) {
   const user = await requirePermission(Permission.ViewChampionship);
   const query = parseSportsListQuery(await searchParams);
-  const data = await getChampionshipPageData(query);
+  const [data, design] = await Promise.all([getChampionshipPageData(query), getAppDesign()]);
+  const neu = design === "neu";
   const canManage = hasPermission(user.roles, Permission.ManageScoring);
   const canEnterResults = hasPermission(user.roles, Permission.ManageResults);
   const selectedLeagueId = data.selectedSeason?.league.id ?? null;
@@ -207,14 +210,18 @@ export default async function ChampionshipPage({
         </section>
 
         {query.table === "drivers" && data.drivers.length > 0 ? (
-          <section className="space-y-4">
-            {!query.q ? <Podium standings={data.drivers.slice(0, 3)} /> : null}
-            <DriverStandings standings={data.drivers} />
-          </section>
+          neu ? (
+            <NeuDriverCards standings={data.drivers} />
+          ) : (
+            <section className="space-y-4">
+              {!query.q ? <Podium standings={data.drivers.slice(0, 3)} /> : null}
+              <DriverStandings standings={data.drivers} />
+            </section>
+          )
         ) : null}
 
         {query.table === "teams" && data.teams.length > 0 ? (
-          <TeamStandings standings={data.teams} />
+          neu ? <NeuTeamCards standings={data.teams} /> : <TeamStandings standings={data.teams} />
         ) : null}
 
         {rows === 0 ? (
