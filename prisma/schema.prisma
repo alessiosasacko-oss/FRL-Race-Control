@@ -398,6 +398,11 @@ model User {
   discordSyncedAt          DateTime?
   email                    String?                    @unique @db.VarChar(320)
   emailVerified            DateTime?
+  /// scrypt hash for e-mail + password sign-in (lib/auth/password.ts). Null = Discord only.
+  passwordHash             String?                    @db.VarChar(255)
+  passwordUpdatedAt        DateTime?
+  /// Set when the user changed the e-mail in the app – Discord then no longer overwrites it.
+  emailChangedAt           DateTime?
   displayName              String                     @db.VarChar(160)
   avatarUrl                String?                    @db.Text
   roles                    Role[]                     @default([DRIVER])
@@ -453,6 +458,7 @@ model User {
   sessions                 Session[]
   mobileAuthorizationCodes MobileAuthorizationCode[]
   mobileSessions           MobileSession[]
+  authTokens               AuthToken[]
   createdAt                DateTime                   @default(now())
   updatedAt                DateTime                   @updatedAt
 
@@ -492,6 +498,29 @@ model Session {
 
   @@index([userId])
   @@index([expires])
+}
+
+/// One-time links sent by e-mail: password reset and e-mail change. Only the SHA-256 of the token is stored.
+model AuthToken {
+  id        String    @id @default(cuid())
+  userId    Int
+  purpose   String    @db.VarChar(32)
+  tokenHash String    @unique @db.Char(64)
+  newEmail  String?   @db.VarChar(320)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
+/// Counters against password guessing and mail flooding (per e-mail and per IP).
+model AuthRateLimit {
+  key     String   @id @db.VarChar(200)
+  count   Int      @default(0)
+  resetAt DateTime
 }
 
 model MobileOAuthAttempt {

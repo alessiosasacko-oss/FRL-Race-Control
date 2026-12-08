@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
       ],
     },
   },
+  // Apple Passwords / browsers jump straight to "change password" via this well-known address.
+  async redirects() {
+    return [{ source: "/.well-known/change-password", destination: "/settings#anmeldung", permanent: false }];
+  },
   images: {
     remotePatterns: [
       {

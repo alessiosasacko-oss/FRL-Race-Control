@@ -2,6 +2,9 @@ import Link from "next/link";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import SettingsForms from "@/components/settings/SettingsForms";
+import LoginSecurityPanel from "@/components/settings/LoginSecurityPanel";
+import { getPrismaClient } from "@/lib/db/prisma";
+import { emailConfigured } from "@/lib/email/send-now";
 import PwaInstallPanel from "@/components/pwa/PwaInstallPanel";
 import PushPanel from "@/components/push/PushPanel";
 import { roleLabels } from "@/domain";
@@ -11,7 +14,10 @@ import { getSettingsPageData } from "@/lib/settings/queries";
 
 export default async function SettingsPage() {
   const user = await requireAuthenticatedUser();
-  const data = await getSettingsPageData(user.id);
+  const [data, login] = await Promise.all([
+    getSettingsPageData(user.id),
+    getPrismaClient().user.findUnique({ where: { id: user.id }, select: { email: true, passwordHash: true, passwordUpdatedAt: true } }),
+  ]);
 
   return (
     <AppLayout>
@@ -27,6 +33,12 @@ export default async function SettingsPage() {
         <PushPanel publicKey={process.env.VAPID_PUBLIC_KEY?.trim() || null} />
         <SettingsForms data={data} />
         <PwaInstallPanel />
+        <LoginSecurityPanel
+          email={login?.email ?? null}
+          hasPassword={Boolean(login?.passwordHash)}
+          passwordUpdatedAt={login?.passwordUpdatedAt?.toISOString() ?? null}
+          mailReady={emailConfigured()}
+        />
         <section className="master-card">
           <div className="flex items-start gap-3">
             <span className="rounded-xl bg-green-500/15 p-3 text-green-400">
