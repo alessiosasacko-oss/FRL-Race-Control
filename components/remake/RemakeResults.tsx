@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
-import { leagueShortLabel } from "@/lib/championship/league-colors";
 import type { RemakeResultEvent } from "@/lib/remake/results";
 import TrackLayout from "./TrackLayout";
+import LeagueBadge from "./LeagueBadge";
 
 function Cover({ event }: { event: RemakeResultEvent }) {
   if (event.hero) {
@@ -41,7 +41,7 @@ export default function RemakeResults({ events }: { events: RemakeResultEvent[] 
               {event.leagues.map((league) => (
                 <li key={league.id}>
                   <Link href={`/results/${event.raceId}?leagueId=${league.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2 transition hover:bg-white/[0.04]">
-                    <span className="w-9 shrink-0 rounded-full bg-[#1460FF]/15 py-1 text-center text-xs font-extrabold text-[#9CC2FF]">{leagueShortLabel(league.code)}</span>
+                    <LeagueBadge code={league.code} />
                     {league.winner ? (
                       <>
                         <span className="flex rounded-full border-2" style={{ borderColor: league.winner.teamColor ?? "#fff" }}>
