@@ -47,11 +47,13 @@ export async function saveDiscordRoleLinksAction(
   const teamRoles: Array<[number, string | null]> = [];
   const appRoles: Array<[Role, string | null]> = [];
   const linkableRoles = new Set<string>(linkableAppRoles);
+  let carChannel: string | null | undefined;
   for (const [key, raw] of formData.entries()) {
     const value = String(raw).trim();
     if (value && !isDiscordSnowflake(value)) return { status: "error", message: "Ungültige Discord-Rollen-ID." };
     const app = /^app-([A-Z_]+)$/.exec(key);
     if (app && linkableRoles.has(app[1])) { appRoles.push([app[1] as Role, value || null]); continue; }
+    if (key === "cars-channel") { carChannel = value || null; continue; }
     const channel = /^numbers-(\d+)$/.exec(key);
     if (channel) { numberChannels.push([Number(channel[1]), value || null]); continue; }
     const match = /^(league|team)-(\d+)$/.exec(key);
@@ -71,8 +73,8 @@ export async function saveDiscordRoleLinksAction(
     return { status: "error", message: "Jede App-Rolle braucht ihre eigene Discord-Rolle." };
   }
   const prisma = getPrismaClient();
-  const guild = appRoles.length ? await discordGuildSettings() : null;
-  if (appRoles.some(([, role]) => role) && !guild) {
+  const guild = appRoles.length || carChannel !== undefined ? await discordGuildSettings() : null;
+  if ((appRoles.some(([, role]) => role) || carChannel) && !guild) {
     return { status: "error", message: "Kein Discord-Server eingerichtet (Admin → Automatisierung → Discord)." };
   }
   await prisma.$transaction([
@@ -86,6 +88,7 @@ export async function saveDiscordRoleLinksAction(
           update: { discordRoleId, enabled: true },
         })
       : prisma.discordRoleMapping.deleteMany({ where: { guildSettingsId: guild.id, role } })) : []),
+    ...(guild && carChannel !== undefined ? [prisma.discordGuildSettings.update({ where: { id: guild.id }, data: { carImageChannelId: carChannel } })] : []),
   ]);
   revalidatePath("/admin/users");
   revalidatePath("/admin/teams");
@@ -103,7 +106,7 @@ export async function runDiscordSyncAction(
   if (summary.error) return { status: "error", message: errorMessages[summary.error] ?? "Abgleich fehlgeschlagen. Bitte später erneut versuchen." };
   return {
     status: "success",
-    message: `Abgleich fertig: ${summary.created ? `${summary.created} neue Fahrer, ` : ""}${summary.rolesChanged ? `${summary.rolesChanged} Rollen geändert, ` : ""}${summary.principalsChanged ? `${summary.principalsChanged} Teamchefs eingetragen, ` : ""}${summary.cockpitsFilled ? `${summary.cockpitsFilled} Cockpits besetzt, ` : ""}${summary.rosterChanged ? `${summary.rosterChanged} aus Fahrernummer-Listen übernommen, ` : ""}${summary.avatarsUpdated ? `${summary.avatarsUpdated} Discord-Profilbilder übernommen, ` : ""}${summary.assigned} zugeordnet, ${summary.removed} entfernt, ${summary.renamed} Namen aktualisiert${summary.issues.length ? `, ${summary.issues.length} Hinweise` : ""}.`,
+    message: `Abgleich fertig: ${summary.created ? `${summary.created} neue Fahrer, ` : ""}${summary.rolesChanged ? `${summary.rolesChanged} Rollen geändert, ` : ""}${summary.principalsChanged ? `${summary.principalsChanged} Teamchefs eingetragen, ` : ""}${summary.cockpitsFilled ? `${summary.cockpitsFilled} Cockpits besetzt, ` : ""}${summary.rosterChanged ? `${summary.rosterChanged} aus Fahrernummer-Listen übernommen, ` : ""}${summary.avatarsUpdated ? `${summary.avatarsUpdated} Discord-Profilbilder übernommen, ` : ""}${summary.carsUpdated?.length ? `${summary.carsUpdated.length} Autobilder übernommen, ` : ""}${summary.assigned} zugeordnet, ${summary.removed} entfernt, ${summary.renamed} Namen aktualisiert${summary.issues.length ? `, ${summary.issues.length} Hinweise` : ""}.`,
   };
 }
 

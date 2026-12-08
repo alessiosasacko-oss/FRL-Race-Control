@@ -90,6 +90,7 @@ export async function getGlobalTeamOverview(input: {
       shortName: organization.shortName,
       color: organization.color,
       logoUrl: organization.logoUrl ?? organization.teams.find((team) => team.logoUrl)?.logoUrl ?? null,
+      carImageUrl: organization.carImageUrl ?? null,
       active: organization.active,
       principalName:
         organization.seasons[0]?.principal?.displayName ??

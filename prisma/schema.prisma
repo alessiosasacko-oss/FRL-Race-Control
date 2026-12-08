@@ -707,6 +707,10 @@ model TeamOrganization {
   logoUrl           String?                  @db.Text
   driverOneGraphicImageUrl String?            @db.Text
   driverTwoGraphicImageUrl String?            @db.Text
+  /// Car picture from the Discord car-image channel (or uploaded).
+  carImageUrl       String?                  @db.Text
+  /// Discord attachment the car picture came from – skips re-downloading it.
+  carImageSourceId  String?                  @db.VarChar(32)
   /// Discord team role: opens the team area and places members in this team automatically.
   discordRoleId     String?                  @db.VarChar(32)
   active            Boolean                  @default(true)
@@ -2136,6 +2140,8 @@ model DiscordGuildSettings {
   lastConnectedAt        DateTime?
   lastHeartbeatAt        DateTime?
   lastError              String?                 @db.Text
+  /// Channel with one car picture per team (team name in the message).
+  carImageChannelId      String?                 @db.VarChar(32)
   channelMappings        DiscordChannelMapping[]
   roleMappings           DiscordRoleMapping[]
   deliveries             DiscordDelivery[]

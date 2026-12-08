@@ -63,6 +63,7 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
             select: { role: true, discordRoleId: true },
           }),
           getDiscordGuildTextChannels(),
+          getPrismaClient().discordGuildSettings.findFirst({ where: { enabled: true }, orderBy: { id: "asc" }, select: { carImageChannelId: true } }),
         ])
       : Promise.resolve(null),
   ]);
@@ -86,6 +87,7 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
               roles={discord[0]}
               lastRun={discord[1]}
               channels={discord[5]}
+              carChannelId={discord[6]?.carImageChannelId ?? null}
               leagues={discord[2].map((league) => ({ id: league.id, code: league.code, label: `${league.code} · ${league.name}`, discordRoleId: league.discordRoleId, numberChannelId: league.discordNumberChannelId }))}
               teams={discord[3].map((team) => ({ id: team.id, label: team.name, shortName: team.shortName, discordRoleId: team.discordRoleId }))}
               appRoles={[Role.SuperAdmin, Role.Admin, Role.CoOwner, Role.TableEditor, Role.TeamPrincipal, Role.CoTeamPrincipal, Role.Driver].map((role) => ({

@@ -8,7 +8,7 @@ import Tabs from "@/components/ui/Tabs";
 import CountryFlag from "@/components/ui/CountryFlag";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
-import { NeuDriverCards, NeuTeamCards } from "@/components/neu/NeuStandingCards";
+import RemakeChampionship from "@/components/remake/RemakeChampionship";
 import { getAppDesign } from "@/lib/design/app-design-server";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
@@ -76,6 +76,58 @@ export default async function ChampionshipPage({
     : "/championship/team-principals";
   const rows =
     query.table === "drivers" ? data.drivers.length : data.teams.length;
+
+  const empty = rows === 0 ? (
+          <EmptyState
+            icon={<Trophy size={23} />}
+            title={query.q ? "Keine Treffer" : "Noch keine Wertung vorhanden"}
+            description={
+              query.q
+                ? "Für diese Suche gibt es in der gewählten Liga keinen Eintrag."
+                : "Sobald das erste Rennergebnis dieser Liga veröffentlicht ist, erscheint hier automatisch die Tabelle."
+            }
+            action={
+              canEnterResults && !query.q ? (
+                <Link href="/admin/results" className="wizard-primary-button">
+                  <ClipboardPen size={17} />
+                  Ergebnis eintragen
+                </Link>
+              ) : undefined
+            }
+          />
+        ) : null;
+
+  if (neu) {
+    const stand = data.updatedAt
+      ? `Stand ${new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(data.updatedAt))}`
+      : "Noch nicht berechnet";
+    return (
+      <AppLayout>
+        <div className="page-stack">
+          <RemakeChampionship
+            subtitle={[data.selectedSeason?.name, selectedLeague?.name ?? data.selectedSeason?.league.name, stand].filter(Boolean).join(" · ")}
+            leagues={data.leagues.map((league) => ({ id: league.id, label: leagueShortLabel(league.code), name: league.name, href: href({ leagueId: league.id }), active: league.id === selectedLeagueId }))}
+            overallHref={teamPrincipalHref}
+            table={query.table === "teams" ? "teams" : "drivers"}
+            tabs={{ drivers: href({ table: "drivers" }), teams: href({ table: "teams" }) }}
+            seasons={data.seasons}
+            seasonId={data.selectedSeason?.id ?? null}
+            leagueId={selectedLeagueId}
+            q={query.q}
+            drivers={data.drivers}
+            teams={data.teams}
+            actions={canEnterResults || canManage ? (
+              <>
+                {canEnterResults ? <Link href="/admin/results" className="wizard-primary-button"><ClipboardPen size={17} /> Ergebnis eintragen</Link> : null}
+                {canManage ? <Link href="/admin/championship" className="wizard-secondary-button"><Settings size={17} /> Wertung verwalten</Link> : null}
+              </>
+            ) : undefined}
+          />
+          {empty}
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>
@@ -210,39 +262,17 @@ export default async function ChampionshipPage({
         </section>
 
         {query.table === "drivers" && data.drivers.length > 0 ? (
-          neu ? (
-            <NeuDriverCards standings={data.drivers} />
-          ) : (
-            <section className="space-y-4">
-              {!query.q ? <Podium standings={data.drivers.slice(0, 3)} /> : null}
-              <DriverStandings standings={data.drivers} />
-            </section>
-          )
+          <section className="space-y-4">
+            {!query.q ? <Podium standings={data.drivers.slice(0, 3)} /> : null}
+            <DriverStandings standings={data.drivers} />
+          </section>
         ) : null}
 
         {query.table === "teams" && data.teams.length > 0 ? (
-          neu ? <NeuTeamCards standings={data.teams} /> : <TeamStandings standings={data.teams} />
+          <TeamStandings standings={data.teams} />
         ) : null}
 
-        {rows === 0 ? (
-          <EmptyState
-            icon={<Trophy size={23} />}
-            title={query.q ? "Keine Treffer" : "Noch keine Wertung vorhanden"}
-            description={
-              query.q
-                ? "Für diese Suche gibt es in der gewählten Liga keinen Eintrag."
-                : "Sobald das erste Rennergebnis dieser Liga veröffentlicht ist, erscheint hier automatisch die Tabelle."
-            }
-            action={
-              canEnterResults && !query.q ? (
-                <Link href="/admin/results" className="wizard-primary-button">
-                  <ClipboardPen size={17} />
-                  Ergebnis eintragen
-                </Link>
-              ) : undefined
-            }
-          />
-        ) : null}
+        {empty}
       </div>
     </AppLayout>
   );

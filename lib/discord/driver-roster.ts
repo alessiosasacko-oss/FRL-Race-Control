@@ -12,7 +12,7 @@ type RawMessage = { id?: string; content?: string };
 let cache: { at: number; key: string; value: RosterLoad } | null = null;
 const CACHE_MS = 60_000;
 
-async function discordGet<T>(path: string, token: string): Promise<{ status: number; body: T | null }> {
+export async function discordGet<T>(path: string, token: string): Promise<{ status: number; body: T | null }> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const response = await fetch(`https://discord.com/api/v10${path}`, {
       headers: { Authorization: `Bot ${token}` },

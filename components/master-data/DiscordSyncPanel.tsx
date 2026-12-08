@@ -13,6 +13,7 @@ import {
 } from "@/lib/discord/member-sync-actions";
 import type { MemberSyncSummary } from "@/lib/discord/member-sync";
 import { rosterChannelLeague } from "@/lib/discord/driver-roster-parse";
+import { isCarChannelName } from "@/lib/discord/car-images-parse";
 import { leagueShortLabel } from "@/lib/championship/league-colors";
 import { matchAppRole, matchLeagueRole, matchTeamRole } from "@/lib/discord/role-matching";
 
@@ -66,6 +67,7 @@ export default function DiscordSyncPanel({
   appRoles,
   roles,
   channels = null,
+  carChannelId = null,
   lastRun,
 }: {
   leagues: LeagueLink[];
@@ -74,6 +76,8 @@ export default function DiscordSyncPanel({
   roles: RoleOption[] | null;
   /** Text channels for the driver-number list picker. */
   channels?: ChannelOption[] | null;
+  /** Channel with one car picture per team. */
+  carChannelId?: string | null;
   lastRun: { finishedAt: string | null; summary: MemberSyncSummary | null } | null;
 }) {
   const [saveState, save, saving] = useActionState(saveDiscordRoleLinksAction, initialState);
@@ -84,6 +88,7 @@ export default function DiscordSyncPanel({
     ...leagues.map((link) => [`league-${link.id}`, link.discordRoleId ?? ""]),
     ...leagues.map((link) => [`numbers-${link.id}`, link.numberChannelId ?? ""]),
     ...teams.map((link) => [`team-${link.id}`, link.discordRoleId ?? ""]),
+    ["cars-channel", carChannelId ?? ""],
   ]));
   const [matchNote, setMatchNote] = useState("");
   const set = (name: string) => (value: string) => setValues((current) => ({ ...current, [name]: value }));
@@ -95,6 +100,7 @@ export default function DiscordSyncPanel({
     for (const link of leagues) {
       fill(`numbers-${link.id}`, channels?.find((channel) => rosterChannelLeague(channel.name) === leagueShortLabel(link.code))?.id ?? null);
     }
+    fill("cars-channel", channels?.find((channel) => isCarChannelName(channel.name))?.id ?? null);
     if (!roles) {
       setValues(next);
       setMatchNote(found ? `${found} Kanäle zugeordnet – bitte prüfen und dann speichern.` : "Nichts Passendes gefunden.");
@@ -118,6 +124,7 @@ export default function DiscordSyncPanel({
     summary.principalsChanged ? `${summary.principalsChanged} Teamchefs` : null,
     summary.rosterChanged ? `${summary.rosterChanged} aus Fahrernummer-Listen` : null,
     summary.avatarsUpdated ? `${summary.avatarsUpdated} Profilbilder` : null,
+    summary.carsUpdated?.length ? `${summary.carsUpdated.length} Autobilder` : null,
     `${summary.assigned} zugeordnet`, `${summary.removed} entfernt`, `${summary.renamed} Namen`,
   ].filter(Boolean).join(" · ") : "";
 
@@ -151,6 +158,12 @@ export default function DiscordSyncPanel({
               Fahrernummer-Listen: {summary.rosterRead.entries} Einträge aus {summary.rosterRead.channels.length}{" "}
               {summary.rosterRead.channels.length === 1 ? "Kanal" : "Kanälen"}
               {summary.rosterRead.channels.length ? ` (${summary.rosterRead.channels.join(", ")})` : ""}
+            </p>
+          ) : null}
+          {summary.carChannel !== undefined ? (
+            <p className="mt-1 text-slate-400">
+              Autobilder: {summary.carChannel ? `#${summary.carChannel}` : "kein Kanal gefunden"}
+              {summary.carsUpdated?.length ? ` – neu: ${summary.carsUpdated.join(", ")}` : ""}
             </p>
           ) : null}
           {summary.roster?.length ? (
@@ -200,6 +213,16 @@ export default function DiscordSyncPanel({
           </p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {leagues.map((link) => <ChannelSelect key={link.id} name={`numbers-${link.id}`} value={values[`numbers-${link.id}`] ?? ""} onChange={set(`numbers-${link.id}`)} channels={channels} label={link.label} />)}
+          </div>
+        </div>
+        <div>
+          <h3 className="text-sm font-black uppercase tracking-[0.1em] text-slate-300">Autobilder-Kanal</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Pro Team eine Nachricht mit dem Teamnamen (oder der Team-Rolle) und dem Autobild als PNG, JPG oder WEBP. Ein neues Bild ersetzt das alte.
+            Mehrere Bilder in einer Nachricht gehen, wenn jede Datei wie das Team heißt (z. B. „ferrari.png“). Ohne Auswahl sucht die App einen Kanal wie „team-autos“ oder „autobilder“.
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ChannelSelect name="cars-channel" value={values["cars-channel"] ?? ""} onChange={set("cars-channel")} channels={channels} label="Kanal" />
           </div>
         </div>
         <div>
