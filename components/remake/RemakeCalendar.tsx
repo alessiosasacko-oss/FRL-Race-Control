@@ -3,6 +3,7 @@ import { getImageProps } from "next/image";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import RaceHeroCard from "./RaceHeroCard";
 import TrackLayout from "./TrackLayout";
+import { leagueChipStyle } from "./LeagueBadge";
 import type { RemakeLeague, RemakeRace } from "@/lib/remake/races";
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
@@ -33,7 +34,8 @@ export default function RemakeCalendar({ leagues, league, seasonName, races, nex
               key={item.id}
               href={`/calendar?leagueId=${item.id}`}
               aria-current={item.id === league?.id ? "page" : undefined}
-              className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition ${item.id === league?.id ? "border-transparent bg-[#1460FF] text-white" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-white"}`}
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-black transition hover:brightness-110"
+              style={leagueChipStyle(item.code, item.id === league?.id, item.color)}
             >
               {item.code}
             </Link>

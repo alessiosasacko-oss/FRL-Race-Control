@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
 import TeamCarStage, { safeTeamColor } from "./TeamCarStage";
+import { leagueChipStyle } from "./LeagueBadge";
 
 type Team = { id: number; name: string; shortName: string; color: string | null; logoUrl: string | null; carImageUrl?: string | null };
 type DriverRow = { position: number; points: number; wins: number; podiums: number; driver: { id: number; name: string; number: number; imageUrl: string | null; team: Team | null } };
@@ -144,7 +145,7 @@ export default function RemakeChampionship({
         </div>
         <nav aria-label="Liga" className="scroll-strip -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1">
           {leagues.map((league) => (
-            <Link key={league.id} href={league.href} title={league.name} aria-current={league.active ? "page" : undefined} className={chip(league.active)}>{league.label}</Link>
+            <Link key={league.id} href={league.href} title={league.name} aria-current={league.active ? "page" : undefined} className="inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-black transition hover:brightness-110" style={leagueChipStyle(league.label, league.active)}>{league.label}</Link>
           ))}
           <Link href={overallHref} className={chip(false)}>Gesamt-Team-WM</Link>
         </nav>

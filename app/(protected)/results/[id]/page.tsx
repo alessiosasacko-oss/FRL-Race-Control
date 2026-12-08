@@ -22,6 +22,7 @@ import { getRaceResults } from "@/lib/championship/queries";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { entityIdSchema } from "@/lib/master-data/schemas";
 import { getAppDesign } from "@/lib/design/app-design-server";
+import { leagueChipStyle } from "@/components/remake/LeagueBadge";
 
 type ResultPageProps = {
   params: Promise<{ id: string }>;
@@ -100,7 +101,7 @@ export default async function ResultPage({
                   {leagueChips.map((league) => {
                     const active = league.id === data.race.season.league.id;
                     return (
-                      <Link key={league.id} href={`/results/${data.race.id}?leagueId=${league.id}`} aria-current={active ? "page" : undefined} title={league.name} className={`inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-bold transition ${active ? "bg-white text-black" : "bg-black/30 text-white hover:bg-black/45"}`}>
+                      <Link key={league.id} href={`/results/${data.race.id}?leagueId=${league.id}`} aria-current={active ? "page" : undefined} title={league.name} className="inline-flex min-h-11 shrink-0 items-center rounded-full border bg-black/35 px-4 text-sm font-black transition hover:brightness-110" style={leagueChipStyle(league.code, active, league.color)}>
                         {leagueShortLabel(league.code)}
                       </Link>
                     );

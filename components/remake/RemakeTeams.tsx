@@ -3,6 +3,7 @@ import { ChevronRight, Search } from "lucide-react";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
 import TeamCarStage, { safeTeamColor } from "./TeamCarStage";
+import LeagueBadge from "./LeagueBadge";
 
 type Driver = { id: number; name: string; number: number; imageUrl: string | null };
 type TeamLeague = { id: number; code: string; primaryDrivers: Driver[]; substitutes: Driver[] };
@@ -85,7 +86,7 @@ export default function RemakeTeams({
                   <ul className="divide-y divide-[var(--color-border)]">
                     {leagues.map((league) => (
                       <li key={league.id} className="flex min-w-0 items-center gap-2 py-1.5">
-                        <span className="w-9 shrink-0 text-center text-xs font-extrabold" style={{ color }}>{league.code}</span>
+                        <LeagueBadge code={league.code} />
                         <span className="grid min-w-0 flex-1 grid-cols-2 gap-1">
                           {[0, 1].map((slot) => {
                             const driver = league.primaryDrivers[slot];

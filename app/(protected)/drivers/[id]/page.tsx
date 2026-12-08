@@ -57,7 +57,13 @@ export default async function DriverDetailPage({
       <AppLayout>
         <div className="remake-page mx-auto max-w-5xl space-y-4">
           <section className="remake-bleed remake-hero relative overflow-hidden px-5 pb-6 pt-4 text-white sm:rounded-[1.75rem] sm:px-8 sm:pb-8 sm:pt-6">
-            <span aria-hidden="true" className="pointer-events-none absolute -right-3 -top-4 select-none text-[9rem] font-black leading-none tracking-[-0.06em] text-white/10 sm:text-[14rem]">{driver.number}</span>
+            {driver.team?.logoUrl ? (
+              // Team logo as a large watermark behind the poster.
+              // eslint-disable-next-line @next/next/no-img-element -- decorative, already optimised logo upload
+              <img src={driver.team.logoUrl} alt="" aria-hidden="true" className="pointer-events-none absolute -right-16 top-6 h-72 max-w-none select-none object-contain opacity-[0.16] sm:-right-6 sm:top-1/2 sm:h-[135%] sm:-translate-y-1/2 sm:opacity-[0.22]" />
+            ) : (
+              <span aria-hidden="true" className="pointer-events-none absolute -right-3 -top-4 select-none text-[9rem] font-black leading-none tracking-[-0.06em] text-white/10 sm:text-[14rem]">{driver.number}</span>
+            )}
             <Link href="/drivers" className="relative inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/80 hover:text-white"><ArrowLeft size={16} aria-hidden="true" /> Fahrer</Link>
             <div className="relative mt-2 flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
               <span className="flex shrink-0 rounded-full border-4 shadow-[0_18px_40px_rgb(0_0_0/0.45)]" style={{ borderColor: teamColor }}>
