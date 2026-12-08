@@ -9,6 +9,7 @@ import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
 import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { logger } from "@/lib/observability/logger";
 import { applyDriverRoster } from "./driver-roster";
+import { syncTeamCarImages } from "./car-images";
 import { nextDriverImage } from "./driver-avatar";
 import { freeCockpit, planMemberSync, type DiscordMember, type LineupChange, type SyncIssue, type SyncUser } from "./member-sync-plan";
 
@@ -40,6 +41,10 @@ export type MemberSyncSummary = {
   rosterRead?: { channels: string[]; entries: number };
   /** Drivers without an own picture that now show their Discord profile picture. */
   avatarsUpdated?: number;
+  /** Team car pictures taken over from the Discord car-image channel. */
+  carsUpdated?: string[];
+  /** Channel the car pictures were read from. */
+  carChannel?: string | null;
   issues: SyncIssue[];
   error?: string;
 };
@@ -491,7 +496,22 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
       summary.issues.push({ discordName: "Profilbilder", message: `konnten nicht übernommen werden (${error instanceof Error ? error.message : "unbekannt"})` });
     }
 
-    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled || summary.rosterChanged || summary.avatarsUpdated) {
+    // Car pictures of the teams from the Discord car-image channel.
+    if (!onlyUserId) {
+      try {
+        const guildId = await configuredGuildId();
+        if (guildId) {
+          const cars = await syncTeamCarImages(guildId, trigger === "manual");
+          summary.carChannel = cars.channel;
+          if (cars.updated.length) summary.carsUpdated = cars.updated;
+          summary.issues.push(...cars.issues);
+        }
+      } catch (error: unknown) {
+        summary.issues.push({ discordName: "Autobilder", message: `konnten nicht gelesen werden (${error instanceof Error ? error.message : "unbekannt"})` });
+      }
+    }
+
+    if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled || summary.rosterChanged || summary.avatarsUpdated || summary.carsUpdated?.length) {
       for (const path of ["/admin/teams", "/admin/users", "/teams", "/drivers", "/championship"]) revalidatePath(path);
       await touchAppDataRevisionSafely(prisma, ["teams", "drivers", "users"]);
     }

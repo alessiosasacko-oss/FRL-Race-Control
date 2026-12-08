@@ -9,6 +9,8 @@ import TeamLogo from "@/components/teams/TeamLogo";
 import { Permission, hasPermission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getGlobalTeamOverview } from "@/lib/teams/queries";
+import RemakeTeams from "@/components/remake/RemakeTeams";
+import { getAppDesign } from "@/lib/design/app-design-server";
 
 type TeamsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -20,8 +22,22 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
   const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
   const q = first(raw.q)?.trim() ?? "";
   const seasonId = Number(first(raw.seasonId));
-  const data = await getGlobalTeamOverview({ q, seasonId: Number.isInteger(seasonId) && seasonId > 0 ? seasonId : undefined });
+  const [data, design] = await Promise.all([
+    getGlobalTeamOverview({ q, seasonId: Number.isInteger(seasonId) && seasonId > 0 ? seasonId : undefined }),
+    getAppDesign(),
+  ]);
   const canManage = hasPermission(user.roles, Permission.ManageMasterData);
+
+  if (design === "remake") {
+    return (
+      <AppLayout>
+        <div className="page-stack">
+          <RemakeTeams organizations={data.organizations} seasons={data.seasons} seasonId={data.season?.id ?? null} seasonName={data.season?.name ?? null} q={q} manageHref={canManage ? "/admin/teams" : null} />
+          {data.organizations.length ? null : <EmptyState icon={<Flag size={23} />} title="Keine Teams gefunden" description="Für diese Saison wurden noch keine Teams angelegt." />}
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>

@@ -282,6 +282,7 @@ export async function getChampionshipPageData(
                       shortName: true,
                       color: true,
                       logoUrl: true,
+                      carImageUrl: true,
                     },
                   },
                 },
@@ -382,7 +383,7 @@ export async function getChampionshipPageData(
       polePositions: standing.polePositions,
       fastestLaps: standing.fastestLaps,
       tieBreakSummary: tieBreakSummary(standing.tieBreak),
-      team: standing.team.organization ?? standing.team,
+      team: standing.team.organization ?? { ...standing.team, carImageUrl: null },
     })),
     updatedAt:
       season.championships[0]?.updatedAt.toISOString() ?? null,

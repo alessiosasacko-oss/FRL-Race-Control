@@ -119,3 +119,47 @@ export async function removeTeamLogoFiles(paths: readonly string[]): Promise<voi
   const { error } = await client().storage.from(config().bucket).remove(unique);
   if (error) throw new TeamLogoStorageError("TEAM_LOGO_REMOVE_FAILED", { cause: error });
 }
+
+/** Longest edge of a team car picture and of its card-sized copy. */
+const TEAM_CAR_MAX_EDGE = 1600;
+const TEAM_CAR_THUMB_EDGE = 720;
+
+/**
+ * Stores a car picture (from the Discord car channel) next to the team logo:
+ * `<organizationId>/car-<uuid>.webp` plus a `-thumb` copy for cards.
+ */
+export async function uploadTeamCarImage(bytes: Uint8Array, organizationId: number): Promise<string> {
+  let original: Buffer;
+  let thumbnail: Buffer;
+  try {
+    const source = sharp(bytes, { failOn: "error", limitInputPixels: 60_000_000 }).rotate();
+    const metadata = await source.metadata();
+    if (!metadata.width || !metadata.height || metadata.width > 12_000 || metadata.height > 12_000) {
+      throw new TeamLogoImageError("INVALID_TEAM_CAR_DIMENSIONS");
+    }
+    original = await source.clone()
+      .resize({ width: TEAM_CAR_MAX_EDGE, height: TEAM_CAR_MAX_EDGE, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 86, alphaQuality: 100, effort: 5 })
+      .toBuffer();
+    thumbnail = await source.clone()
+      .resize({ width: TEAM_CAR_THUMB_EDGE, height: TEAM_CAR_THUMB_EDGE, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82, alphaQuality: 100, effort: 5 })
+      .toBuffer();
+  } catch (error: unknown) {
+    if (error instanceof TeamLogoImageError) throw error;
+    throw new TeamLogoImageError("TEAM_CAR_PROCESSING_FAILED");
+  }
+  const storage = config();
+  const uuid = crypto.randomUUID();
+  const storagePath = `${organizationId}/car-${uuid}.webp`;
+  const thumbnailPath = `${organizationId}/car-${uuid}-thumb.webp`;
+  const bucket = client().storage.from(storage.bucket);
+  const upload = await bucket.upload(storagePath, original, { cacheControl: "31536000", contentType: "image/webp", upsert: false });
+  if (upload.error) throw new TeamLogoStorageError("TEAM_CAR_UPLOAD_FAILED", { cause: upload.error });
+  const thumbUpload = await bucket.upload(thumbnailPath, thumbnail, { cacheControl: "31536000", contentType: "image/webp", upsert: false });
+  if (thumbUpload.error) {
+    await bucket.remove([storagePath]);
+    throw new TeamLogoStorageError("TEAM_CAR_UPLOAD_FAILED", { cause: thumbUpload.error });
+  }
+  return bucket.getPublicUrl(storagePath).data.publicUrl;
+}
