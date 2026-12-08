@@ -1115,3 +1115,102 @@ html {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Design "neu" (Einstellungen → Design). Only active with             */
+/* data-design="neu"; the classic look above stays untouched.          */
+/* ------------------------------------------------------------------ */
+
+.theme-root[data-design="neu"] {
+  background: var(--color-background);
+  letter-spacing: -0.005em;
+}
+
+.theme-root[data-design="neu"] :is(h1, h2, h3) {
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+
+.theme-root[data-design="neu"] .eyebrow::before {
+  background: var(--color-primary);
+}
+
+/* Top bar: red slash behind the page title, like a broadcast header. */
+.theme-root[data-design="neu"] .app-topbar {
+  background:
+    linear-gradient(112deg, #b3141a 0, #d7333a 11rem, transparent 11.05rem),
+    var(--color-header);
+  border-color: transparent;
+}
+
+@media (min-width: 1024px) {
+  .theme-root[data-design="neu"] .app-topbar {
+    background:
+      linear-gradient(112deg, #b3141a 0, #d7333a 19rem, transparent 19.05rem),
+      var(--color-header);
+  }
+}
+
+.theme-root[data-design="neu"] .nav-link-active {
+  color: #fff;
+  background: #d7333a;
+  border-radius: 999px;
+}
+
+.theme-root[data-design="neu"] .nav-link-active .nav-icon-active {
+  color: #fff;
+}
+
+.theme-root[data-design="neu"] .nav-link-idle {
+  border-radius: 999px;
+}
+
+.theme-root[data-design="neu"] .wizard-primary-button {
+  clip-path: none;
+  border-radius: 999px;
+  background: #d7333a;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.theme-root[data-design="neu"] .wizard-primary-button:hover:not(:disabled) {
+  background: #e0453a;
+}
+
+.theme-root[data-design="neu"] .wizard-secondary-button {
+  border-radius: 999px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.theme-root[data-design="neu"] .league-chip {
+  border-radius: 999px;
+}
+
+.theme-root[data-design="neu"] .surface-panel,
+.theme-root[data-design="neu"] .master-card,
+.theme-root[data-design="neu"] .data-table-shell {
+  border-color: var(--color-border);
+}
+
+.theme-root[data-design="neu"] .app-mobile-nav {
+  background: var(--color-sidebar);
+}
+
+/* Glowing track line on the new start page. */
+.neu-glow {
+  filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px rgb(255 255 255 / 0.5));
+}
+
+/* Red → orange → amber wash behind the hero of the new pages. */
+.neu-hero {
+  background:
+    radial-gradient(70% 55% at 78% 62%, rgb(238 170 32 / 0.85) 0%, rgb(232 110 24 / 0.45) 45%, transparent 78%),
+    linear-gradient(170deg, #7e0b12 0%, #c3161d 38%, #a8131a 62%, #4a090c 100%);
+}
+
+.theme-root[data-design="neu"] .app-topbar .text-slate-500 {
+  color: rgb(255 255 255 / 0.78);
+}

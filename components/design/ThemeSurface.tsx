@@ -6,6 +6,7 @@ import type { CSSProperties } from "react";
 import AppBackground from "@/components/design/AppBackground";
 import type { DesignThemeConfig, ThemeMode } from "@/lib/design/theme";
 import { themeCssVariables } from "@/lib/design/presentation";
+import { NEU_THEME_VARIABLES, type AppDesign } from "@/lib/design/app-design";
 
 type ThemeStyle = CSSProperties & Record<`--${string}`, string>;
 
@@ -14,11 +15,14 @@ export default function ThemeSurface({
   mode,
   children,
   scope = "PROTECTED_APP",
+  design = "klassisch",
 }: {
   config: DesignThemeConfig;
   mode: ThemeMode;
   children: React.ReactNode;
   scope?: "PROTECTED_APP" | "LOGIN" | "PUBLIC";
+  /** "neu" lays the new look over the theme; "klassisch" leaves everything as configured. */
+  design?: AppDesign;
 }) {
   const pathname = usePathname();
   const [systemMode, setSystemMode] = useState<"DARK" | "LIGHT">("DARK");
@@ -39,8 +43,10 @@ export default function ThemeSurface({
     };
   }, [mode]);
 
-  const resolvedMode = mode === "SYSTEM" ? systemMode : mode;
-  const backgroundEnabled = scope === "PROTECTED_APP"
+  const neu = design === "neu";
+  // The new look is dark only.
+  const resolvedMode = neu ? "DARK" : mode === "SYSTEM" ? systemMode : mode;
+  const backgroundEnabled = neu ? false : scope === "PROTECTED_APP"
     ? config.backgroundSettings.scopes.includes("PROTECTED_APP") || (pathname === "/dashboard" && config.backgroundSettings.scopes.includes("DASHBOARD"))
     : config.backgroundSettings.scopes.includes(scope);
 
@@ -102,12 +108,14 @@ export default function ThemeSurface({
       "--font-app": baseFont,
       "--font-heading": headingFont,
       "--font-number": numberFont,
+      ...(neu ? NEU_THEME_VARIABLES : {}),
     };
-  }, [config, resolvedMode]);
+  }, [config, resolvedMode, neu]);
 
   return (
     <div
       className="theme-root relative isolate min-h-screen overflow-x-clip"
+      data-design={design}
       data-theme-mode={resolvedMode.toLowerCase()}
       data-density={config.componentSettings.density.toLowerCase()}
       data-texture={config.componentSettings.texture.toLowerCase()}
