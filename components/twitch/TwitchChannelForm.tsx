@@ -6,7 +6,7 @@ import { checkTwitchChannelAction, saveDriverTwitchAction, type TwitchActionStat
 
 const initial: TwitchActionState = { status: "idle", message: "" };
 
-export default function TwitchChannelForm({ driverId, initialLogin, own = true }: { driverId: number; initialLogin: string | null; own?: boolean }) {
+export default function TwitchChannelForm({ driverId, initialLogin, own = true, verified = false }: { driverId: number; initialLogin: string | null; own?: boolean; verified?: boolean }) {
   const [state, action, pending] = useActionState(saveDriverTwitchAction.bind(null, driverId), initial);
   const [value, setValue] = useState(initialLogin ?? "");
   const [check, setCheck] = useState<TwitchCheckResult | null>(null);
@@ -37,6 +37,7 @@ export default function TwitchChannelForm({ driverId, initialLogin, own = true }
       <label htmlFor={`twitch-${driverId}`} className="block text-sm font-bold text-white">Twitch-Kanal</label>
       <p className="mt-1 text-xs leading-5 text-slate-400">
         {own ? "Wenn du deine Rennen streamst, sehen alle dein Onboard auf der Live-Seite." : "Erscheint auf der Live-Seite, sobald der Fahrer streamt."}
+        {own && !verified ? " Noch einfacher: unter Einstellungen → Anmeldung Twitch verbinden – dann wird der Kanal automatisch eingetragen." : ""}
       </p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <input
@@ -69,7 +70,9 @@ export default function TwitchChannelForm({ driverId, initialLogin, own = true }
               <span className="block truncate font-bold text-white">{check.displayName}</span>
               <a href={`https://www.twitch.tv/${check.login}`} target="_blank" rel="noreferrer" className="block truncate text-xs text-violet-300 underline-offset-2 hover:underline">twitch.tv/{check.login}</a>
             </span>
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-300"><CircleCheck size={15} aria-hidden="true" /> Gefunden</span>
+            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-300">
+              <CircleCheck size={15} aria-hidden="true" /> {verified && check.login === initialLogin ? "Über Twitch bestätigt" : "Gefunden"}
+            </span>
           </div>
         ) : check?.state === "missing" ? (
           <p className="flex items-start gap-2 text-sm text-red-300"><CircleAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> Einen Twitch-Account „{check.login}“ gibt es nicht. Vertippt?</p>

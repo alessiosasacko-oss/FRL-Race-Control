@@ -5,6 +5,7 @@ import SettingsForms from "@/components/settings/SettingsForms";
 import LoginSecurityPanel from "@/components/settings/LoginSecurityPanel";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { emailConfigured } from "@/lib/email/send-now";
+import { twitchSignInConfigured } from "@/lib/twitch/account-link";
 import PwaInstallPanel from "@/components/pwa/PwaInstallPanel";
 import PushPanel from "@/components/push/PushPanel";
 import { roleLabels } from "@/domain";
@@ -12,11 +13,21 @@ import { reconnectDiscordAccount } from "@/lib/auth/actions";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getSettingsPageData } from "@/lib/settings/queries";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ twitch?: string }> }) {
   const user = await requireAuthenticatedUser();
+  const { twitch: twitchParam } = await searchParams;
   const [data, login] = await Promise.all([
     getSettingsPageData(user.id),
-    getPrismaClient().user.findUnique({ where: { id: user.id }, select: { email: true, passwordHash: true, passwordUpdatedAt: true } }),
+    getPrismaClient().user.findUnique({
+      where: { id: user.id },
+      select: {
+        email: true,
+        passwordHash: true,
+        passwordUpdatedAt: true,
+        accounts: { where: { provider: "twitch" }, select: { id: true }, take: 1 },
+        driver: { select: { twitchLogin: true } },
+      },
+    }),
   ]);
 
   return (
@@ -38,6 +49,12 @@ export default async function SettingsPage() {
           hasPassword={Boolean(login?.passwordHash)}
           passwordUpdatedAt={login?.passwordUpdatedAt?.toISOString() ?? null}
           mailReady={emailConfigured()}
+          twitch={{
+            available: twitchSignInConfigured(),
+            linked: Boolean(login?.accounts.length),
+            channel: login?.driver?.twitchLogin ?? null,
+            justLinked: twitchParam === "verbunden",
+          }}
         />
         <section className="master-card">
           <div className="flex items-start gap-3">

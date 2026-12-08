@@ -31,3 +31,14 @@ export async function reconnectDiscordAccount(): Promise<void> {
     { prompt: "consent" },
   );
 }
+
+export async function signInWithTwitch(formData: FormData): Promise<void> {
+  await signIn("twitch", {
+    redirectTo: safeRedirectPath(formData.get("callbackUrl")),
+  });
+}
+
+/** Signed in already: Auth.js links the Twitch account to this user. */
+export async function linkTwitchAccount(): Promise<void> {
+  await signIn("twitch", { redirectTo: "/settings?twitch=verbunden#anmeldung" });
+}

@@ -105,3 +105,20 @@ export async function lookupTwitchUser(login: string): Promise<TwitchUserLookup>
     return { status: "unavailable" };
   }
 }
+
+/** Login name for a Twitch user id (the id is what a Twitch sign-in proves). */
+export async function twitchLoginForUserId(userId: string): Promise<string | null> {
+  const keys = credentials();
+  if (!keys || !/^\d{1,20}$/.test(userId)) return null;
+  try {
+    const response = await fetch(`https://api.twitch.tv/helix/users?${new URLSearchParams({ id: userId }).toString()}`, {
+      headers: { "Client-Id": keys.clientId, Authorization: `Bearer ${await appToken(keys.clientId, keys.clientSecret)}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+    return parseTwitchUser(await response.json())?.login ?? null;
+  } catch {
+    return null;
+  }
+}

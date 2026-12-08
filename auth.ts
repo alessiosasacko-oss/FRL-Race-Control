@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Discord from "next-auth/providers/discord";
+import Twitch from "next-auth/providers/twitch";
 import { z } from "zod";
 import { canonicalPrismaAdapter } from "@/lib/auth/adapter";
 import { authLogger } from "@/lib/auth/logging";
@@ -18,7 +19,13 @@ const discordProfileSchema = z.object({
 export const { auth, handlers, signIn, signOut } = NextAuth({
   adapter: canonicalPrismaAdapter(),
   logger: authLogger,
-  providers: [Discord({ issuer: "https://discord.com" })],
+  providers: [
+    Discord({ issuer: "https://discord.com" }),
+    // Same Twitch app as the live page. Only for accounts that already came in through Discord (see signIn).
+    ...(process.env.TWITCH_CLIENT_ID?.trim() && process.env.TWITCH_CLIENT_SECRET?.trim()
+      ? [Twitch({ clientId: process.env.TWITCH_CLIENT_ID.trim(), clientSecret: process.env.TWITCH_CLIENT_SECRET.trim() })]
+      : []),
+  ],
   session: {
     strategy: "database",
     maxAge: 30 * 24 * 60 * 60,
@@ -29,12 +36,24 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     error: "/login",
   },
   events: {
+    // "Twitch verbinden": the proven channel goes onto the driver profile straight away.
+    async linkAccount({ user, account, profile }) {
+      if (account.provider !== "twitch") return;
+      const userId = Number(user.id);
+      if (!Number.isInteger(userId)) return;
+      const { applyVerifiedTwitchChannel } = await import("@/lib/twitch/account-link");
+      await applyVerifiedTwitchChannel(userId, account.providerAccountId, profile?.name ?? null);
+    },
     // After every Discord login: create/place the driver profile from the Discord roles.
-    async signIn({ user, account }) {
-      if (account?.provider !== "discord") return;
+    async signIn({ user, account, profile }) {
+      if (account?.provider !== "discord" && account?.provider !== "twitch") return;
       const userId = Number(user.id);
       if (!Number.isInteger(userId)) return;
       const run = async () => {
+        if (account.provider === "twitch") {
+          const { applyVerifiedTwitchChannel } = await import("@/lib/twitch/account-link");
+          await applyVerifiedTwitchChannel(userId, account.providerAccountId, typeof profile?.preferred_username === "string" ? profile.preferred_username : null);
+        }
         const { syncMemberOnLogin } = await import("@/lib/discord/member-sync");
         await syncMemberOnLogin(userId);
       };
@@ -48,6 +67,21 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   },
   callbacks: {
     async signIn({ user, account, profile }) {
+      if (account?.provider === "twitch") {
+        // Twitch never creates an account: it either signs in an account that linked Twitch before,
+        // or gets linked to the account that is signed in right now ("Twitch verbinden" in Einstellungen).
+        const prisma = getPrismaClient();
+        const linked = await prisma.account.findUnique({
+          where: { provider_providerAccountId: { provider: "twitch", providerAccountId: account.providerAccountId } },
+          select: { user: { select: { active: true, lockedAt: true, roles: true, discordVerifiedAt: true } } },
+        });
+        if (linked) {
+          const ok = linked.user.active && !linked.user.lockedAt && linked.user.roles.length > 0 && linked.user.discordVerifiedAt;
+          return ok ? true : "/login?error=konto-gesperrt";
+        }
+        const { sessionUserIdFromCookie } = await import("@/lib/twitch/account-link");
+        return (await sessionUserIdFromCookie()) ? true : "/login?error=twitch-nicht-verknuepft";
+      }
       if (account?.provider !== "discord") return true;
       const parsedProfile = discordProfileSchema.safeParse(profile);
       const userId = Number(user.id);

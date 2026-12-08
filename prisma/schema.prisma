@@ -604,6 +604,8 @@ model Driver {
   eaName                   String?                  @db.VarChar(64)
   /// Twitch login (lower case) for the live/onboard page; null = not streaming.
   twitchLogin              String?                  @db.VarChar(25)
+  /// Set when the channel came from a Twitch sign-in (proven owner), cleared when typed in by hand.
+  twitchVerifiedAt         DateTime?
   imageUrl                 String?                  @db.Text
   resultGraphicImageUrl    String?                  @db.Text
   /// Marktwert in Euro (Grundlage für Fahrerkauf). null = noch nicht festgelegt.
