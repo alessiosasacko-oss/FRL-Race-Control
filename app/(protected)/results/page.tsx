@@ -13,11 +13,25 @@ import {
 } from "@/lib/championship/league-colors";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { publicRaceTrack } from "@/lib/races/visibility";
+import RemakeResults from "@/components/remake/RemakeResults";
+import { getAppDesign } from "@/lib/design/app-design-server";
+import { getRemakeResultEvents } from "@/lib/remake/results";
 
 type AccentStyle = CSSProperties & Record<`--${string}`, string>;
 
 export default async function ResultsPage() {
   await requirePermission(Permission.ViewChampionship);
+  if ((await getAppDesign()) === "remake") {
+    const events = await getRemakeResultEvents();
+    return (
+      <AppLayout>
+        <div className="page-stack">
+          <RemakeResults events={events} />
+          {events.length ? null : <EmptyState icon={<Trophy size={22} />} title="Noch keine Ergebnisse" description="Sobald eine Klassifikation veröffentlicht wurde, erscheint sie hier." />}
+        </div>
+      </AppLayout>
+    );
+  }
   const sessions = await getPrismaClient().raceResultSession.findMany({
     where: { publicationStatus: "PUBLISHED" },
     orderBy: [{ publishedAt: "desc" }, { updatedAt: "desc" }],

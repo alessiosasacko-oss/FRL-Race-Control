@@ -10,6 +10,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { embedParent, parseWatchList, toggleWatch, twitchChannelUrl, twitchPlayerUrl } from "@/lib/twitch/channel";
 import { getLiveOverview, type LiveDriver } from "@/lib/twitch/live-queries";
 import { liveSince } from "@/lib/twitch/streams";
+import { getAppDesign } from "@/lib/design/app-design-server";
 
 export const metadata: Metadata = { title: "Live & Onboards" };
 export const dynamic = "force-dynamic";
@@ -27,7 +28,8 @@ export default async function LivePage({ searchParams }: LivePageProps) {
   const overviewPromise = getLiveOverview();
   const query = await searchParams;
   const requestHeaders = await headers();
-  const overview = await overviewPromise;
+  const [overview, design] = await Promise.all([overviewPromise, getAppDesign()]);
+  const remake = design === "remake";
   const parent = embedParent(requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"));
   const watch = parseWatchList(query.watch, new Set(overview.knownLogins));
   const byLogin = new Map(overview.groups.flatMap((group) => group.drivers.map((driver) => [driver.login, { driver, code: group.code }] as const)));
@@ -38,14 +40,27 @@ export default async function LivePage({ searchParams }: LivePageProps) {
     <AppLayout>
       <div className="page-stack min-w-0">
         {overview.configured ? <LiveAutoRefresh /> : null}
-        <PageHeader
-          eyebrow="Twitch"
-          title="Live & Onboards"
-          subtitle="Wer gerade streamt, nach Liga sortiert. Öffne ein Onboard oder bis zu vier nebeneinander."
-          icon={Tv}
-        >
-          <Link href="/profile#profile-edit-title" className="wizard-secondary-button min-h-11 justify-center px-4">Eigenen Kanal eintragen</Link>
-        </PageHeader>
+        {remake ? (
+          <header className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="flex items-center gap-3 text-[2.6rem] font-extrabold leading-none tracking-[-0.04em] sm:text-5xl">
+                Live
+                {overview.liveCount ? <span className="rounded-full bg-red-600 px-3 py-1 text-base font-extrabold tracking-normal text-white">{overview.liveCount}</span> : null}
+              </h1>
+              <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">Wer gerade streamt, nach Liga. Bis zu vier Onboards nebeneinander.</p>
+            </div>
+            <Link href="/profile#profile-edit-title" className="wizard-secondary-button min-h-11 justify-center px-4">Eigenen Kanal eintragen</Link>
+          </header>
+        ) : (
+          <PageHeader
+            eyebrow="Twitch"
+            title="Live & Onboards"
+            subtitle="Wer gerade streamt, nach Liga sortiert. Öffne ein Onboard oder bis zu vier nebeneinander."
+            icon={Tv}
+          >
+            <Link href="/profile#profile-edit-title" className="wizard-secondary-button min-h-11 justify-center px-4">Eigenen Kanal eintragen</Link>
+          </PageHeader>
+        )}
 
         {watch.length ? (
           <section id="player" aria-label="Onboards" className="surface-panel scroll-mt-24 p-3 sm:p-4">
@@ -54,7 +69,7 @@ export default async function LivePage({ searchParams }: LivePageProps) {
                 {watch.length === 1 ? "Onboard" : `Mehrfachansicht · ${watch.length} von 4`}
                 <span className="ml-2 font-normal text-slate-400">Ton im Player einschalten</span>
               </p>
-              <Link href="/live" scroll={false} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-slate-300 hover:bg-white/5 hover:text-white">
+              <Link href="/live" scroll={false} className={`inline-flex items-center gap-1.5 px-3 text-sm text-slate-300 hover:bg-white/5 hover:text-white ${remake ? "min-h-11 rounded-full" : "min-h-9 rounded-lg"}`}>
                 <X size={15} aria-hidden="true" /> Alle schließen
               </Link>
             </div>
@@ -78,10 +93,10 @@ export default async function LivePage({ searchParams }: LivePageProps) {
                         {entry ? `#${entry.driver.number} ${entry.driver.name}` : login}
                         {!entry ? <span className="ml-2 font-normal text-slate-400">gerade offline</span> : null}
                       </span>
-                      <a href={twitchChannelUrl(login)} target="_blank" rel="noreferrer" aria-label={`${login} auf Twitch öffnen`} className="grid size-8 place-items-center rounded-md text-slate-400 hover:bg-white/5 hover:text-white">
+                      <a href={twitchChannelUrl(login)} target="_blank" rel="noreferrer" aria-label={`${login} auf Twitch öffnen`} className={`grid place-items-center text-slate-400 hover:bg-white/5 hover:text-white ${remake ? "size-11 rounded-full" : "size-8 rounded-md"}`}>
                         <ExternalLink size={15} aria-hidden="true" />
                       </a>
-                      <Link href={watchHref(toggleWatch(watch, login))} scroll={false} aria-label={`${login} schließen`} className="grid size-8 place-items-center rounded-md text-slate-400 hover:bg-white/5 hover:text-white">
+                      <Link href={watchHref(toggleWatch(watch, login))} scroll={false} aria-label={`${login} schließen`} className={`grid place-items-center text-slate-400 hover:bg-white/5 hover:text-white ${remake ? "size-11 rounded-full" : "size-8 rounded-md"}`}>
                         <X size={16} aria-hidden="true" />
                       </Link>
                     </figcaption>
@@ -125,14 +140,14 @@ export default async function LivePage({ searchParams }: LivePageProps) {
                     <Radio size={15} aria-hidden="true" /> {group.drivers.length} live
                   </span>
                   {group.drivers.length > 1 ? (
-                    <Link href={watchHref(groupLogins)} className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 text-sm font-semibold text-slate-200 hover:border-violet-400/60 hover:text-white">
+                    <Link href={watchHref(groupLogins)} className={`ml-auto inline-flex items-center gap-1.5 border border-[var(--color-border)] px-3 text-sm font-semibold text-slate-200 hover:border-violet-400/60 hover:text-white ${remake ? "min-h-11 rounded-full" : "min-h-9 rounded-lg"}`}>
                       <Eye size={15} aria-hidden="true" /> {group.drivers.length > 4 ? "Top 4" : "Alle"} nebeneinander
                     </Link>
                   ) : null}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {group.drivers.map((driver) => (
-                    <StreamCard key={driver.login} driver={driver} watch={watch} />
+                    <StreamCard key={driver.login} driver={driver} watch={watch} remake={remake} />
                   ))}
                 </div>
               </section>
@@ -144,11 +159,15 @@ export default async function LivePage({ searchParams }: LivePageProps) {
   );
 }
 
-function StreamCard({ driver, watch }: { driver: LiveDriver; watch: string[] }) {
+function StreamCard({ driver, watch, remake = false }: { driver: LiveDriver; watch: string[]; remake?: boolean }) {
   const inView = watch.includes(driver.login);
   const full = !inView && watch.length >= 4;
+  // Remake: rounder card, FRL blue buttons, 44 px touch targets.
+  const look = remake
+    ? { card: "rounded-[1.25rem]", ring: "border-[#1460FF]", primary: "min-h-11 rounded-full bg-[#1460FF] hover:bg-[#2F7BFF]", secondary: "min-h-11 rounded-full", icon: "min-h-11 w-11 rounded-full" }
+    : { card: "rounded-xl", ring: "border-violet-400/70", primary: "min-h-10 rounded-lg bg-violet-600 hover:bg-violet-500", secondary: "min-h-10 rounded-lg", icon: "min-h-10 w-10 rounded-lg" };
   return (
-    <article className={`min-w-0 overflow-hidden rounded-xl border bg-[var(--color-card)] ${inView ? "border-violet-400/70" : "border-[var(--color-border)]"}`}>
+    <article className={`min-w-0 overflow-hidden border bg-[var(--color-card)] ${look.card} ${inView ? look.ring : "border-[var(--color-border)]"}`}>
       <Link href={watchHref([driver.login])} className="group relative block aspect-video bg-slate-900" aria-label={`Onboard von ${driver.name} ansehen`}>
         {driver.stream.thumbnailUrl ? (
           // Twitch preview frames change every few minutes; next/image would only cache them.
@@ -174,17 +193,17 @@ function StreamCard({ driver, watch }: { driver: LiveDriver; watch: string[] }) 
         </div>
       </div>
       <div className="flex gap-2 border-t border-[var(--color-border)] p-2">
-        <Link href={watchHref([driver.login])} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3 text-sm font-semibold text-white hover:bg-violet-500">
+        <Link href={watchHref([driver.login])} className={`inline-flex flex-1 items-center justify-center gap-1.5 px-3 text-sm font-semibold text-white ${look.primary}`}>
           <Eye size={15} aria-hidden="true" /> Ansehen
         </Link>
         {watch.length === 0 ? null : full ? (
-          <span className="inline-flex min-h-10 flex-1 items-center justify-center rounded-lg px-3 text-xs text-slate-500">4 Onboards offen</span>
+          <span className={`inline-flex flex-1 items-center justify-center px-3 text-xs text-slate-500 ${look.secondary}`}>4 Onboards offen</span>
         ) : (
-          <Link href={watchHref(toggleWatch(watch, driver.login))} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] px-3 text-sm font-semibold text-slate-200 hover:border-violet-400/60 hover:text-white">
+          <Link href={watchHref(toggleWatch(watch, driver.login))} className={`inline-flex flex-1 items-center justify-center gap-1.5 border border-[var(--color-border)] px-3 text-sm font-semibold text-slate-200 hover:border-violet-400/60 hover:text-white ${look.secondary}`}>
             {inView ? <Minus size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />} {inView ? "Entfernen" : "Daneben"}
           </Link>
         )}
-        <a href={twitchChannelUrl(driver.login)} target="_blank" rel="noreferrer" aria-label={`${driver.name} auf Twitch öffnen`} className="grid min-h-10 w-10 place-items-center rounded-lg border border-[var(--color-border)] text-slate-300 hover:text-white">
+        <a href={twitchChannelUrl(driver.login)} target="_blank" rel="noreferrer" aria-label={`${driver.name} auf Twitch öffnen`} className={`grid place-items-center border border-[var(--color-border)] text-slate-300 hover:text-white ${look.icon}`}>
           <ExternalLink size={15} aria-hidden="true" />
         </a>
       </div>

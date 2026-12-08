@@ -97,7 +97,7 @@ export default async function VergleichPage({ searchParams }: Props) {
 function DriverSide({ driver }: { driver: H2HDriver }) {
   return (
     <Link href={`/drivers/${driver.id}`} className="flex min-w-0 flex-col items-center text-center">
-      <span className="rounded-full border-4 shadow-[0_10px_28px_rgb(0_0_0/0.45)]" style={{ borderColor: driver.team?.color ?? "#fff" }}>
+      <span className="flex rounded-full border-4 shadow-[0_10px_28px_rgb(0_0_0/0.45)]" style={{ borderColor: driver.team?.color ?? "#fff" }}>
         <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="lg" className="!size-20 sm:!size-28" />
       </span>
       <span className="mt-2 w-full truncate text-base font-extrabold sm:text-xl">{driver.name}</span>

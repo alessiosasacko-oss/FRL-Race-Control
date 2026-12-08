@@ -26,7 +26,7 @@ function PodiumCard({ row, leader }: { row: DriverRow; leader: boolean }) {
       {!leader ? <svg className="absolute right-0 top-0 h-[60%] w-[72%]" viewBox="0 0 190 92" preserveAspectRatio="none" aria-hidden="true"><path fill={color} d={BRUSH_RIGHT} /></svg> : null}
       <span className="relative flex items-start justify-between gap-2">
         <span className="rounded-full bg-black/40 px-2.5 py-1 text-xs font-extrabold text-white">P{row.position}</span>
-        <span className={`rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)] ${leader ? "" : "mr-1"}`}>
+        <span className={`flex rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)] ${leader ? "" : "mr-1"}`}>
           <DriverAvatar imageUrl={row.driver.imageUrl} name={row.driver.name} size="lg" className={leader ? "!size-24 sm:!size-28" : "!size-[4.5rem] sm:!size-20"} priority={leader} />
         </span>
       </span>
