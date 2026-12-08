@@ -44,7 +44,7 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
 
       <section aria-label="Deine Saison" className="relative overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] p-5">
         {driver ? (
-          <svg className="absolute right-0 top-0 h-full w-40 sm:w-56" viewBox="0 0 190 92" preserveAspectRatio="none" aria-hidden="true"><path fill={color(driver.team?.color, "#E10600")} d="M62 0 L190 0 L190 92 L40 92 L58 84 L30 76 L60 68 L24 58 L56 50 L34 42 L62 34 L28 24 L58 16 L38 8 Z" /></svg>
+          <svg className="absolute right-0 top-0 h-full w-40 sm:w-56" viewBox="0 0 190 92" preserveAspectRatio="none" aria-hidden="true"><path fill={color(driver.team?.color, "#1460FF")} d="M62 0 L190 0 L190 92 L40 92 L58 84 L30 76 L60 68 L24 58 L56 50 L34 42 L62 34 L28 24 L58 16 L38 8 Z" /></svg>
         ) : null}
         {driver ? (
           <span className="absolute right-5 top-1/2 -translate-y-1/2 rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)]">
@@ -82,7 +82,7 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
                       <span className="block truncate font-bold">{row.driver.name}</span>
                       <span className="block truncate text-xs text-[var(--color-text-muted)]">{row.driver.teamName ?? "Ohne Team"}</span>
                     </span>
-                    <span className="shrink-0 font-extrabold">{pts(row.points)} <span className="ml-0.5 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-black text-[#7E0B12]">PKT</span></span>
+                    <span className="shrink-0 font-extrabold">{pts(row.points)} <span className="ml-0.5 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-black text-[#0A2A9E]">PKT</span></span>
                   </Link>
                 </li>
               ))}

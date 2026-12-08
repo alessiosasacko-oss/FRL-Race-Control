@@ -1143,7 +1143,7 @@ html {
 
 .theme-root[data-design="remake"] .nav-link-active {
   color: #fff;
-  background: #d7333a;
+  background: #1460ff;
   border-radius: 999px;
 }
 
@@ -1158,14 +1158,14 @@ html {
 .theme-root[data-design="remake"] .wizard-primary-button {
   clip-path: none;
   border-radius: 999px;
-  background: #d7333a;
+  background: #1460ff;
   text-transform: none;
   letter-spacing: 0;
   font-size: 0.875rem;
 }
 
 .theme-root[data-design="remake"] .wizard-primary-button:hover:not(:disabled) {
-  background: #e0453a;
+  background: #2f7bff;
 }
 
 .theme-root[data-design="remake"] .wizard-secondary-button {
@@ -1194,11 +1194,11 @@ html {
   filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px rgb(255 255 255 / 0.5));
 }
 
-/* Red → orange → amber wash behind the hero of the new pages. */
+/* FRL blue → cyan wash behind the hero of the new pages (colours of the FRL logo). */
 .neu-hero {
   background:
-    radial-gradient(70% 55% at 78% 62%, rgb(238 170 32 / 0.85) 0%, rgb(232 110 24 / 0.45) 45%, transparent 78%),
-    linear-gradient(170deg, #7e0b12 0%, #c3161d 38%, #a8131a 62%, #4a090c 100%);
+    radial-gradient(70% 55% at 78% 62%, rgb(0 216 255 / 0.7) 0%, rgb(0 120 255 / 0.4) 45%, transparent 78%),
+    linear-gradient(170deg, #03135c 0%, #0a3fd6 38%, #0628a8 62%, #020a2e 100%);
 }
 
 
@@ -1206,15 +1206,15 @@ html {
 /* Remake: pages draw their own big titles and posters. */
 .remake-hero {
   background:
-    radial-gradient(75% 45% at 75% 62%, rgb(238 170 32 / 0.9) 0%, rgb(232 110 24 / 0.5) 45%, transparent 78%),
-    linear-gradient(180deg, #7e0b12 0%, #c3161d 30%, #a8131a 58%, #3a0709 100%);
+    radial-gradient(75% 45% at 75% 62%, rgb(0 216 255 / 0.75) 0%, rgb(0 120 255 / 0.45) 45%, transparent 78%),
+    linear-gradient(180deg, #03135c 0%, #0a3fd6 30%, #0628a8 58%, #020a2e 100%);
 }
 
-/* Over a track photo: keep the photo, tint it in the same red → amber wash. */
+/* Over a track photo: keep the photo, tint it in the same blue → cyan wash. */
 .remake-hero-overlay {
   background:
-    radial-gradient(70% 40% at 75% 60%, rgb(238 150 32 / 0.55) 0%, transparent 75%),
-    linear-gradient(180deg, rgb(126 11 18 / 0.88) 0%, rgb(195 22 29 / 0.62) 35%, rgb(90 10 13 / 0.7) 70%, rgb(11 11 12 / 0.96) 100%);
+    radial-gradient(70% 40% at 75% 60%, rgb(0 200 255 / 0.5) 0%, transparent 75%),
+    linear-gradient(180deg, rgb(3 19 92 / 0.88) 0%, rgb(10 63 214 / 0.6) 35%, rgb(2 10 46 / 0.72) 70%, rgb(11 11 12 / 0.96) 100%);
 }
 
 /* Uploaded track layouts become a white glowing line. */

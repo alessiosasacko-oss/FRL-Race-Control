@@ -9,8 +9,8 @@ export function parseAppDesign(value: string | null | undefined): AppDesign {
 
 /** Colours, fonts and radii of the remake; they replace the theme's values on the app root. */
 export const NEU_THEME_VARIABLES: Record<string, string> = {
-  "--color-primary": "#E0453A",
-  "--color-secondary": "#FF9F43",
+  "--color-primary": "#1460FF",
+  "--color-secondary": "#00D8FF",
   "--color-background": "#0B0B0C",
   "--color-background-elevated": "#121316",
   "--color-card": "#16171B",

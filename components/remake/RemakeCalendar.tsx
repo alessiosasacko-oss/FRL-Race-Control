@@ -33,7 +33,7 @@ export default function RemakeCalendar({ leagues, league, seasonName, races, nex
               key={item.id}
               href={`/calendar?leagueId=${item.id}`}
               aria-current={item.id === league?.id ? "page" : undefined}
-              className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition ${item.id === league?.id ? "border-transparent bg-[#E0453A] text-white" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-white"}`}
+              className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition ${item.id === league?.id ? "border-transparent bg-[#1460FF] text-white" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-white"}`}
             >
               {item.code}
             </Link>
@@ -48,7 +48,7 @@ export default function RemakeCalendar({ leagues, league, seasonName, races, nex
           const past = race.status === "COMPLETED";
           return (
             <li key={race.id}>
-              <Link href={`/calendar/${race.id}`} className={`flex min-h-[6.5rem] gap-3 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-card)] p-2.5 transition hover:border-slate-500 ${race.status === "CANCELLED" ? "opacity-55" : ""} ${race.id === next?.id ? "ring-2 ring-[#E0453A]" : ""}`}>
+              <Link href={`/calendar/${race.id}`} className={`flex min-h-[6.5rem] gap-3 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-card)] p-2.5 transition hover:border-slate-500 ${race.status === "CANCELLED" ? "opacity-55" : ""} ${race.id === next?.id ? "ring-2 ring-[#1460FF]" : ""}`}>
                 <span className="relative h-[5.25rem] w-28 shrink-0 overflow-hidden rounded-xl bg-[#0B0B0C]">
                   <Thumb race={race} />
                   <span className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-extrabold text-white">R{race.round}</span>
@@ -57,7 +57,7 @@ export default function RemakeCalendar({ leagues, league, seasonName, races, nex
                   <span className="truncate text-[17px] font-extrabold leading-tight">{race.name}</span>
                   <span className="truncate text-[13px] text-[var(--color-text-muted)]">{race.circuit ?? (race.revealed ? "" : "Strecke wird noch enthüllt")}{race.countryCode ? ` · ${race.countryCode}` : ""}</span>
                   <span className="mt-1.5 flex items-center gap-2 text-[13px]">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${past ? "bg-white/10 text-white" : race.status === "CANCELLED" ? "bg-red-500/15 text-red-200" : "bg-[#E0453A]/20 text-[#FFB4AE]"}`}>{statusLabel[race.status]}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${past ? "bg-white/10 text-white" : race.status === "CANCELLED" ? "bg-red-500/15 text-red-200" : "bg-[#1460FF]/20 text-[#9CC2FF]"}`}>{statusLabel[race.status]}</span>
                     <span className="truncate text-[var(--color-text-muted)]">{dateFormat.format(new Date(race.scheduledAt))}</span>
                   </span>
                 </span>
