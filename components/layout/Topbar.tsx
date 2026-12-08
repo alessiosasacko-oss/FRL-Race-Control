@@ -61,7 +61,7 @@ export default function Topbar({
         <Link
           href="/profile"
           aria-label="Profil öffnen"
-          className="topbar-action flex size-11 shrink-0 items-center justify-center gap-3 rounded-md border p-1.5 transition lg:min-h-11 lg:w-auto lg:px-2.5 lg:py-1.5"
+          className="topbar-action flex size-11 shrink-0 items-center justify-center gap-3 rounded-md border p-1.5 transition xl:min-h-11 xl:w-auto xl:px-2.5 xl:py-1.5"
         >
           {user.avatarUrl ? (
             <Image
@@ -76,7 +76,7 @@ export default function Topbar({
               {user.displayName.slice(0, 1).toUpperCase()}
             </span>
           )}
-          <span className="hidden min-w-0 lg:block">
+          <span className="hidden min-w-0 xl:block">
             <span className="block max-w-44 truncate text-xs font-bold text-white">
               {user.displayName}
             </span>
