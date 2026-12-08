@@ -63,7 +63,7 @@ export default function RemakeCalendar({ leagues, league, seasonName, races, nex
                 </span>
                 {race.winner ? (
                   <span className="hidden shrink-0 flex-col items-center justify-center gap-1 pr-1 text-center min-[400px]:flex">
-                    <span className="rounded-full border-2" style={{ borderColor: race.winner.teamColor ?? "#fff" }}><DriverAvatar imageUrl={race.winner.imageUrl} name={race.winner.name} size="sm" /></span>
+                    <span className="flex rounded-full border-2" style={{ borderColor: race.winner.teamColor ?? "#fff" }}><DriverAvatar imageUrl={race.winner.imageUrl} name={race.winner.name} size="sm" /></span>
                     <span className="max-w-[4.5rem] truncate text-[11px] font-semibold">{race.winner.name}</span>
                   </span>
                 ) : null}

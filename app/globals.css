@@ -1147,6 +1147,11 @@ html {
   border-radius: 999px;
 }
 
+/* The pill is the marker – no extra bar on its left edge. */
+.theme-root[data-design="remake"] .nav-link-active > span:first-child:not(.nav-icon-active) {
+  display: none;
+}
+
 .theme-root[data-design="remake"] .nav-link-active .nav-icon-active {
   color: #fff;
 }

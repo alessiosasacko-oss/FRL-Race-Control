@@ -47,7 +47,7 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
           <svg className="absolute right-0 top-0 h-full w-40 sm:w-56" viewBox="0 0 190 92" preserveAspectRatio="none" aria-hidden="true"><path fill={color(driver.team?.color, "#1460FF")} d="M62 0 L190 0 L190 92 L40 92 L58 84 L30 76 L60 68 L24 58 L56 50 L34 42 L62 34 L28 24 L58 16 L38 8 Z" /></svg>
         ) : null}
         {driver ? (
-          <span className="absolute right-5 top-1/2 -translate-y-1/2 rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)]">
+          <span className="absolute right-5 top-1/2 -translate-y-1/2 flex rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)]">
             <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="lg" className="!size-20 sm:!size-24" />
           </span>
         ) : null}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, BadgeInfo, BarChart3, MessageCircle, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BadgeInfo, BarChart3, MessageCircle, ShieldCheck, Swords } from "lucide-react";
 import { notFound } from "next/navigation";
 import AppLayout from "@/components/layout/AppLayout";
 import CountryFlag from "@/components/ui/CountryFlag";
@@ -13,6 +13,7 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getDriverById } from "@/lib/master-data/queries";
 import { entityIdSchema } from "@/lib/master-data/schemas";
+import { getAppDesign } from "@/lib/design/app-design-server";
 
 type DriverDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -26,9 +27,10 @@ export default async function DriverDetailPage({
 
   if (!parsedId.success) notFound();
 
-  const [driver, license] = await Promise.all([
+  const [driver, license, design] = await Promise.all([
     getDriverById(parsedId.data),
     getDriverLicenseAccount(parsedId.data),
+    getAppDesign(),
   ]);
 
   if (!driver) notFound();
@@ -38,6 +40,82 @@ export default async function DriverDetailPage({
     Permission.ManageMasterData,
   );
   const canEditProfile = canManage || driver.userId === user.id;
+
+  if (design === "remake") {
+    const own = driver.userId === user.id;
+    const teamColor = driver.team?.color && /^#[0-9a-f]{6}$/i.test(driver.team.color) ? driver.team.color : "#FFFFFF";
+    const career: Array<[string, number]> = [
+      ["Rennen", driver.careerStats.raceStarts],
+      ["Siege", driver.careerStats.wins],
+      ["Podien", driver.careerStats.podiums],
+      ["Poles", driver.careerStats.poles],
+      ["Schnellste Runden", driver.careerStats.fastestLaps],
+      ["Punkte", driver.careerStats.points],
+    ];
+    const card = "rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)]";
+    return (
+      <AppLayout>
+        <div className="remake-page mx-auto max-w-5xl space-y-4">
+          <section className="remake-bleed remake-hero relative overflow-hidden px-5 pb-6 pt-4 text-white sm:rounded-[1.75rem] sm:px-8 sm:pb-8 sm:pt-6">
+            <span aria-hidden="true" className="pointer-events-none absolute -right-3 -top-4 select-none text-[9rem] font-black leading-none tracking-[-0.06em] text-white/10 sm:text-[14rem]">{driver.number}</span>
+            <Link href="/drivers" className="relative inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/80 hover:text-white"><ArrowLeft size={16} aria-hidden="true" /> Fahrer</Link>
+            <div className="relative mt-2 flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
+              <span className="flex shrink-0 rounded-full border-4 shadow-[0_18px_40px_rgb(0_0_0/0.45)]" style={{ borderColor: teamColor }}>
+                <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="profile" priority className="!size-40 sm:!size-48 lg:!size-56" />
+              </span>
+              <div className="min-w-0 pb-1">
+                <p className="text-sm font-semibold text-white/80">{[driver.league?.code ?? "Ohne Liga", `#${driver.number}`].join(" · ")}</p>
+                <h1 className="mt-1 break-words text-[2.6rem] font-extrabold leading-[0.95] tracking-[-0.04em] sm:text-6xl">{driver.name}</h1>
+                <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm text-white/85 sm:justify-start">
+                  <CountryFlag countryCode={driver.countryCode} fallbackFlag={driver.flag} size="sm" />
+                  {driver.team ? <Link href={`/teams/${driver.team.id}`} className="inline-flex min-h-11 items-center gap-2 font-semibold hover:text-white"><TeamLogo logoUrl={driver.team.logoUrl} teamName={driver.team.name} shortName={driver.team.shortName} primaryColor={driver.team.color} size="xs" />{driver.team.name}</Link> : <span>Ohne Team</span>}
+                </p>
+              </div>
+            </div>
+            <dl className="relative mt-6 grid grid-cols-3 divide-x divide-white/20 rounded-[1.25rem] bg-black/25 py-3 text-center">
+              <div><dt className="text-xs text-white/70">WM</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{driver.standing ? `P${driver.standing.position}` : "–"}</dd></div>
+              <div><dt className="text-xs text-white/70">Punkte</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{driver.standing?.points ?? "–"}</dd></div>
+              <div><dt className="text-xs text-white/70">Siege</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{driver.careerStats.wins}</dd></div>
+            </dl>
+            <div className="relative mt-4 flex flex-wrap gap-2">
+              {!own ? <Link href={`/vergleich?b=${driver.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-black"><Swords size={16} aria-hidden="true" /> Head-to-Head</Link> : null}
+              <Link href={`/statistiken/fahrer/d${driver.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-black/30 px-5 text-sm font-bold text-white hover:bg-black/40"><BarChart3 size={16} aria-hidden="true" /> Statistik</Link>
+              {canManage ? <Link href="/admin/drivers" className="inline-flex min-h-11 items-center rounded-full bg-black/30 px-5 text-sm font-bold text-white hover:bg-black/40">Fahrer verwalten</Link> : null}
+            </div>
+          </section>
+
+          <section aria-labelledby="career" className={`${card} p-5`}>
+            <h2 id="career" className="text-xl font-extrabold">Karriere</h2>
+            <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-4">
+              {career.map(([label, value]) => (
+                <div key={label} className="min-w-0"><dd className="m-0 text-3xl font-extrabold tracking-[-0.03em]">{value}</dd><dt className="truncate text-xs text-[var(--color-text-muted)]">{label}</dt></div>
+              ))}
+            </dl>
+            <div className="mt-5 grid gap-3 border-t border-[var(--color-border)] pt-4 sm:grid-cols-2">
+              <div><p className="text-xs text-[var(--color-text-muted)]">Erster GP</p><p className="mt-1 font-semibold">{driver.careerStats.firstGrandPrix ?? "Noch kein Rennen erfasst"}</p></div>
+              <div><p className="text-xs text-[var(--color-text-muted)]">Frühere Teams</p><div className="mt-1.5 flex flex-wrap gap-1.5">{driver.careerStats.pastTeams.length ? driver.careerStats.pastTeams.map((team) => <span key={team} className="rounded-full bg-white/10 px-3 py-1 text-sm">{team}</span>) : <span className="text-sm text-[var(--color-text-muted)]">Keine</span>}</div></div>
+            </div>
+          </section>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section aria-label="Details" className={`${card} p-5`}>
+              <dl className="grid grid-cols-2 gap-4">
+                <div><dt className="text-xs text-[var(--color-text-muted)]">Herkunft</dt><dd className="m-0 mt-1 font-semibold"><CountryFlag countryCode={driver.countryCode} fallbackFlag={driver.flag} showLabel /></dd></div>
+                <div><dt className="text-xs text-[var(--color-text-muted)]">Status</dt><dd className={`m-0 mt-1 font-semibold ${driver.active ? "text-green-300" : "text-[var(--color-text-muted)]"}`}>{driver.active ? "Aktiv" : "Inaktiv"}</dd></div>
+                <div><dt className="text-xs text-[var(--color-text-muted)]">Liga</dt><dd className="m-0 mt-1 font-semibold">{driver.league?.name ?? "Keine"}</dd></div>
+                <div><dt className="text-xs text-[var(--color-text-muted)]">Wertungseinträge</dt><dd className="m-0 mt-1 font-semibold">{driver.standingCount}</dd></div>
+                <div className="col-span-2"><dt className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]"><MessageCircle size={13} aria-hidden="true" /> Discord</dt><dd className="m-0 mt-1 truncate font-semibold">{driver.user ? driver.user.displayName : "Nicht verknüpft"}</dd></div>
+              </dl>
+            </section>
+            <LicensePointsCard total={license.total} seasonName={license.season?.name ?? null} entries={license.entries} />
+          </div>
+
+          {canEditProfile ? <div className="space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} /><DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin={canManage} /></div> : null}
+          <p className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]"><ShieldCheck size={14} aria-hidden="true" /> Zuletzt aktualisiert {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date(driver.updatedAt))}</p>
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>
