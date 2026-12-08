@@ -286,14 +286,14 @@ body::before {
 
 .app-topbar {
   border-color: color-mix(in srgb, var(--color-border) 75%, transparent);
-  background: color-mix(in srgb, var(--color-header) 92%, transparent);
-  backdrop-filter: blur(14px);
+  /* Solid instead of a blurred glass layer: Safari on iPad/iPhone drew the text in a blurred layer soft. */
+  background: var(--color-header);
 }
 
 .app-mobile-nav {
   border-color: color-mix(in srgb, var(--color-border) 85%, transparent);
   color: var(--color-text-muted);
-  background: color-mix(in srgb, var(--color-sidebar) 96%, transparent);
+  background: var(--color-sidebar);
   box-shadow: 0 -12px 30px rgb(0 0 0 / 0.45);
 }
 
@@ -923,11 +923,11 @@ html {
   }
 
   /*
-   * Blur behind cards and overlays is very expensive on iPhones: scrolling lags and
-   * taps get lost. Keep it only on the top bar and the bottom navigation.
+   * Blur behind cards and overlays is very expensive on iPhones and iPads: scrolling lags,
+   * taps get lost and text in a blurred layer looks soft. Top bar and bottom navigation are solid.
    */
   .surface-panel,
-  [class*="backdrop-blur"]:not(.app-mobile-nav):not(.app-topbar) {
+  [class*="backdrop-blur"] {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }

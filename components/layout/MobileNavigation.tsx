@@ -78,7 +78,7 @@ export default function MobileNavigation({
     <>
       <nav
         aria-label="Mobile Hauptnavigation"
-        className="app-mobile-nav fixed inset-x-0 bottom-0 z-50 grid border-t px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        className="app-mobile-nav fixed inset-x-0 bottom-0 z-50 grid border-t px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
         style={{ gridTemplateColumns: `repeat(${visibleItems.length + 1}, minmax(0, 1fr))` }}
       >
         {visibleItems.map((item) => {
