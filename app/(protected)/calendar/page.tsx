@@ -25,6 +25,9 @@ import {
   parseMasterDataListQuery,
 } from "@/lib/master-data/queries";
 import type { RaceItem } from "@/lib/master-data/types";
+import RemakeCalendar from "@/components/remake/RemakeCalendar";
+import { getAppDesign } from "@/lib/design/app-design-server";
+import { getRemakeCalendarData } from "@/lib/remake/context";
 
 type CalendarPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -45,7 +48,16 @@ export default async function CalendarPage({
   searchParams,
 }: CalendarPageProps) {
   const user = await requirePermission(Permission.ViewMasterData);
-  const query = parseMasterDataListQuery(await searchParams);
+  const params = await searchParams;
+  if ((await getAppDesign()) === "remake") {
+    const remake = await getRemakeCalendarData(user.id, params.leagueId);
+    return (
+      <AppLayout>
+        <RemakeCalendar {...remake} />
+      </AppLayout>
+    );
+  }
+  const query = parseMasterDataListQuery(params);
   const [racesResult, optionsResult] = await Promise.allSettled([
     getRaceItems(query),
     getMasterDataFilterOptions(),

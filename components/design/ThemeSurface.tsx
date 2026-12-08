@@ -21,7 +21,7 @@ export default function ThemeSurface({
   mode: ThemeMode;
   children: React.ReactNode;
   scope?: "PROTECTED_APP" | "LOGIN" | "PUBLIC";
-  /** "neu" lays the new look over the theme; "klassisch" leaves everything as configured. */
+  /** "remake" lays the new look over the theme; "klassisch" leaves everything as configured. */
   design?: AppDesign;
 }) {
   const pathname = usePathname();
@@ -43,7 +43,7 @@ export default function ThemeSurface({
     };
   }, [mode]);
 
-  const neu = design === "neu";
+  const neu = design === "remake";
   // The new look is dark only.
   const resolvedMode = neu ? "DARK" : mode === "SYSTEM" ? systemMode : mode;
   const backgroundEnabled = neu ? false : scope === "PROTECTED_APP"

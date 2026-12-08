@@ -7,7 +7,9 @@ import LiveNowBanner from "@/components/twitch/LiveNowBanner";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getPersonalDashboardLayout } from "@/lib/dashboard/layout-queries";
 import { getDashboardData } from "@/lib/dashboard/queries";
-import NeuDashboardHero from "@/components/neu/NeuDashboardHero";
+import RemakeStart from "@/components/remake/RemakeStart";
+import { getRemakeRaces, nextRemakeRace } from "@/lib/remake/races";
+import { getRemakeTopDrivers } from "@/lib/remake/standings";
 import { getAppDesign } from "@/lib/design/app-design-server";
 import { getH2HData, defaultOpponentId } from "@/lib/h2h/queries";
 import { savedOpponentId } from "@/lib/h2h/opponent-cookie";
@@ -27,7 +29,14 @@ export default async function DashboardPage() {
     layoutPromise,
     getAppDesign(),
   ]);
-  const neu = design === "neu" ? await loadNeuExtras(data.identity.driver?.id ?? null) : null;
+  const remake = design === "remake" ? await loadRemake(data) : null;
+  if (remake) {
+    return (
+      <AppLayout>
+        <RemakeStart data={data} {...remake} />
+      </AppLayout>
+    );
+  }
   const widgetData = {
     nextRace: data.nextRace,
     championship: data.championship,
@@ -44,9 +53,6 @@ export default async function DashboardPage() {
         key={layout.updatedAt}
         data={widgetData}
         pinnedContent={
-          neu ? (
-            <NeuDashboardHero data={data} h2h={neu.h2h} live={neu.live} />
-          ) : (
           <>
             <DriverHero data={data} />
             <Suspense fallback={null}>
@@ -54,7 +60,6 @@ export default async function DashboardPage() {
             </Suspense>
             <NextRaceWidget race={data.nextRace} league={data.identity.driver?.league?.code ?? null} />
           </>
-          )
         }
         initialLayout={layout}
         availableWidgetIds={availableWidgetIds}
@@ -63,15 +68,25 @@ export default async function DashboardPage() {
   );
 }
 
-/** Head-to-Head (saved or nearest rival) and Twitch for the new start page; failures just hide the tile. */
-async function loadNeuExtras(driverId: number | null) {
-  const live = await getLiveSummary().catch(() => null);
-  if (!driverId) return { h2h: null, live };
+/** Everything the remake start page shows; each part fails on its own and just hides its card. */
+async function loadRemake(data: Awaited<ReturnType<typeof getDashboardData>>) {
+  const driverId = data.identity.driver?.id ?? null;
+  const leagueId = data.identity.driver?.league?.id ?? null;
+  const seasonId = data.identity.season?.id ?? null;
+  const [live, races, top] = await Promise.all([
+    getLiveSummary().catch(() => null),
+    seasonId ? getRemakeRaces(seasonId, leagueId).catch(() => []) : Promise.resolve([]),
+    seasonId && leagueId ? getRemakeTopDrivers(seasonId, leagueId).catch(() => []) : Promise.resolve([]),
+  ]);
+  const next = nextRemakeRace(races);
+  const last = [...races].filter((race) => race.status === "COMPLETED").sort((a, b) => b.round - a.round)[0] ?? null;
+  const base = { next, last, totalRounds: races.length, top, live };
+  if (!driverId) return { ...base, h2h: null };
   const saved = await savedOpponentId(driverId);
   let h2h = saved ? await getH2HData(driverId, saved).catch(() => null) : null;
   if (!h2h) {
     const fallback = await defaultOpponentId(driverId).catch(() => null);
     h2h = fallback ? await getH2HData(driverId, fallback).catch(() => null) : null;
   }
-  return { h2h, live };
+  return { ...base, h2h };
 }
