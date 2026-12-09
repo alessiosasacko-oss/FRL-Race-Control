@@ -24,9 +24,9 @@ export default function TrackForm({ track }: { track?: TrackItem }) {
         <label className="master-label">Land<CountrySelect defaultValue={track?.countryCode ?? "DE"} /></label>
         <label className="master-label">Status<select name="active" defaultValue={track?.active === false ? "off" : "on"} className="form-control mt-2"><option value="on">Aktiv</option><option value="off">Inaktiv</option></select></label>
         <Field label="Streckenlänge (km)" name="lengthKm" type="number" step="0.001" defaultValue={track?.lengthKm ?? undefined} />
-        <Field label="Runden" name="lapCount" type="number" defaultValue={track?.lapCount ?? undefined} />
-        <Field label="Sektoren" name="sectorCount" type="number" defaultValue={track?.sectorCount ?? 3} required />
-        <Field label="SM Straight Mode (Zonen)" name="smStraightModeZones" type="number" min="0" max="20" defaultValue={track?.smStraightModeZones ?? undefined} />
+        <Field label="Runden (50 % im Game)" name="lapCount" type="number" defaultValue={track?.lapCount ?? undefined} />
+        <input type="hidden" name="sectorCount" value={track?.sectorCount ?? 3} />
+        <Field label="SM-Zonen (Straight Mode)" name="smStraightModeZones" type="number" min="0" max="20" defaultValue={track?.smStraightModeZones ?? undefined} />
         <Field label="Längste Gerade (m)" name="longestStraightM" type="number" defaultValue={track?.longestStraightM ?? undefined} />
         <Field label="Pitlane-Verlust (s)" name="pitLaneLossSeconds" type="number" step="0.1" defaultValue={track?.pitLaneLossSeconds ?? undefined} />
         <label className="master-label">Pole-Seite<select name="poleSide" defaultValue={track?.poleSide ?? ""} className="form-control mt-2"><option value="">Nicht hinterlegt</option><option value="LEFT">Links</option><option value="RIGHT">Rechts</option></select></label>

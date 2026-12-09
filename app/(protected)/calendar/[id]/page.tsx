@@ -204,8 +204,7 @@ function MobileTrackFacts({ race }: { race: RaceWeekendData }) {
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <Fact icon={Ruler} label="Streckenlänge" value={formatKilometers(race.track.lengthKm)} />
         <Fact icon={Route} label="Runden" value={race.track.lapCount ?? "Noch offen"} />
-        <Fact icon={Zap} label="SM Straight Mode" value={formatStraightMode(race.track.smStraightModeZones)} />
-        <Fact icon={Route} label="Sektoren" value={race.track.sectorCount} />
+        <Fact icon={Zap} label="SM-Zonen" value={formatStraightMode(race.track.smStraightModeZones)} />
       </div>
       <details className="mt-4 rounded-xl border border-[var(--color-border)]">
         <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-bold text-cyan-200">
@@ -231,9 +230,8 @@ function DesktopTrackFacts({ race }: { race: RaceWeekendData }) {
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <Fact icon={Ruler} label="Streckenlänge" value={formatKilometers(race.track.lengthKm)} />
         <Fact icon={Route} label="Runden" value={race.track.lapCount ?? "Noch offen"} />
-        <Fact icon={Zap} label="SM Straight Mode" value={formatStraightMode(race.track.smStraightModeZones)} />
+        <Fact icon={Zap} label="SM-Zonen" value={formatStraightMode(race.track.smStraightModeZones)} />
         <Fact icon={Timer} label="Pitlane-Verlust" value={race.track.pitLaneLossSeconds ? `${race.track.pitLaneLossSeconds} s` : "Noch offen"} />
-        <Fact icon={Route} label="Sektoren" value={race.track.sectorCount} />
         <Fact icon={Ruler} label="Längste Gerade" value={race.track.longestStraightM ? `${race.track.longestStraightM} m` : "Noch offen"} />
         <Fact icon={Flag} label="Pole-Seite" value={race.track.poleSide ?? "Noch offen"} />
       </div>
@@ -280,7 +278,8 @@ function formatKilometers(value: number | null) {
 }
 
 function formatStraightMode(value: number | null) {
-  if (value === null) return "Keine Angabe";
+  if (value === null) return "Noch offen";
+  if (value === 0) return "Keine (wie Monaco)";
   return `${value} ${value === 1 ? "Zone" : "Zonen"}`;
 }
 

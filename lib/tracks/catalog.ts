@@ -1,7 +1,8 @@
 /**
- * FRL track package: every circuit of the F1 25 game (2025 calendar plus the
- * three reverse layouts) with official name, country, length, laps, corners,
- * city, first F1 race and colours from the country's flag.
+ * FRL track package: every circuit of the F1 25 game (2025 calendar, Madring
+ * from the 2026 season pack, three reverse layouts) with official name,
+ * country, length, the league's lap count (50 % race distance in the game),
+ * Straight Mode zones (F1 2026), corners, city, first F1 race and flag colours.
  * Pure data + matching – no database access.
  */
 
@@ -12,7 +13,10 @@ export type CatalogTrack = {
   countryCode: string;
   city: string;
   lengthKm: number;
-  lapCount: number;
+  /** Laps of the real Grand Prix (100 %). */
+  raceLaps: number;
+  /** Straight Mode zones (F1 2026, set by the FIA); null where the circuit was not raced in 2026. */
+  smZones: number | null;
   corners: number;
   /** Year of the first Formula 1 race on this circuit. */
   firstGrandPrix: number;
@@ -22,44 +26,61 @@ export type CatalogTrack = {
 };
 
 export const TRACK_CATALOG: CatalogTrack[] = [
-  { name: "Bahrain International Circuit", aliases: ["Bahrain", "Sakhir", "Bahrain GP"], countryCode: "BH", city: "Sakhir", lengthKm: 5.412, lapCount: 57, corners: 15, firstGrandPrix: 2004, primaryColor: "#CE1126", secondaryColor: "#F2F2F2" },
-  { name: "Jeddah Corniche Circuit", aliases: ["Jeddah", "Dschidda", "Saudi Arabien", "Saudi-Arabien", "Saudi Arabia"], countryCode: "SA", city: "Dschidda", lengthKm: 6.174, lapCount: 50, corners: 27, firstGrandPrix: 2021, primaryColor: "#006C35", secondaryColor: "#E8F5EE" },
-  { name: "Albert Park Circuit", aliases: ["Albert Park", "Melbourne", "Australien", "Australia"], countryCode: "AU", city: "Melbourne", lengthKm: 5.278, lapCount: 58, corners: 14, firstGrandPrix: 1996, primaryColor: "#00843D", secondaryColor: "#FFCD00" },
-  { name: "Suzuka International Racing Course", aliases: ["Suzuka", "Suzuka Circuit", "Japan"], countryCode: "JP", city: "Suzuka", lengthKm: 5.807, lapCount: 53, corners: 18, firstGrandPrix: 1987, primaryColor: "#BC002D", secondaryColor: "#F5F5F5" },
-  { name: "Shanghai International Circuit", aliases: ["Shanghai", "China"], countryCode: "CN", city: "Shanghai", lengthKm: 5.451, lapCount: 56, corners: 16, firstGrandPrix: 2004, primaryColor: "#DE2910", secondaryColor: "#FFDE00" },
-  { name: "Miami International Autodrome", aliases: ["Miami"], countryCode: "US", city: "Miami Gardens", lengthKm: 5.412, lapCount: 57, corners: 19, firstGrandPrix: 2022, primaryColor: "#00A3AD", secondaryColor: "#F25C9B" },
-  { name: "Autodromo Internazionale Enzo e Dino Ferrari", aliases: ["Imola", "Emilia-Romagna", "Emilia Romagna", "Enzo e Dino Ferrari"], countryCode: "IT", city: "Imola", lengthKm: 4.909, lapCount: 63, corners: 19, firstGrandPrix: 1980, primaryColor: "#CE2B37", secondaryColor: "#009246" },
-  { name: "Circuit de Monaco", aliases: ["Monaco", "Monte Carlo", "Monte-Carlo"], countryCode: "MC", city: "Monte-Carlo", lengthKm: 3.337, lapCount: 78, corners: 19, firstGrandPrix: 1950, primaryColor: "#CE1126", secondaryColor: "#F5F5F5" },
-  { name: "Circuit Gilles Villeneuve", aliases: ["Montreal", "Montréal", "Kanada", "Canada", "Gilles Villeneuve"], countryCode: "CA", city: "Montréal", lengthKm: 4.361, lapCount: 70, corners: 14, firstGrandPrix: 1978, primaryColor: "#D80621", secondaryColor: "#F5F5F5" },
-  { name: "Circuit de Barcelona-Catalunya", aliases: ["Barcelona", "Catalunya", "Spanien", "Spain", "Montmeló"], countryCode: "ES", city: "Montmeló", lengthKm: 4.657, lapCount: 66, corners: 14, firstGrandPrix: 1991, primaryColor: "#AA151B", secondaryColor: "#F1BF00" },
-  { name: "Red Bull Ring", aliases: ["Spielberg", "Österreich", "Oesterreich", "Austria"], countryCode: "AT", city: "Spielberg", lengthKm: 4.318, lapCount: 71, corners: 10, firstGrandPrix: 1970, primaryColor: "#ED2939", secondaryColor: "#F5F5F5" },
-  { name: "Silverstone Circuit", aliases: ["Silverstone", "Großbritannien", "Grossbritannien", "Great Britain", "British"], countryCode: "GB", city: "Silverstone", lengthKm: 5.891, lapCount: 52, corners: 18, firstGrandPrix: 1950, primaryColor: "#012169", secondaryColor: "#C8102E" },
-  { name: "Hungaroring", aliases: ["Ungarn", "Hungary", "Budapest", "Mogyoród"], countryCode: "HU", city: "Mogyoród", lengthKm: 4.381, lapCount: 70, corners: 14, firstGrandPrix: 1986, primaryColor: "#CD2A3E", secondaryColor: "#436F4D" },
-  { name: "Circuit de Spa-Francorchamps", aliases: ["Spa", "Spa-Francorchamps", "Belgien", "Belgium"], countryCode: "BE", city: "Stavelot", lengthKm: 7.004, lapCount: 44, corners: 19, firstGrandPrix: 1950, primaryColor: "#EF3340", secondaryColor: "#FDDA24" },
-  { name: "Circuit Zandvoort", aliases: ["Zandvoort", "Niederlande", "Netherlands", "Holland", "Dutch"], countryCode: "NL", city: "Zandvoort", lengthKm: 4.259, lapCount: 72, corners: 14, firstGrandPrix: 1952, primaryColor: "#FF6B00", secondaryColor: "#21468B" },
-  { name: "Autodromo Nazionale Monza", aliases: ["Monza", "Italien", "Italy"], countryCode: "IT", city: "Monza", lengthKm: 5.793, lapCount: 53, corners: 11, firstGrandPrix: 1950, primaryColor: "#009246", secondaryColor: "#CE2B37" },
-  { name: "Baku City Circuit", aliases: ["Baku", "Aserbaidschan", "Azerbaijan", "Baku GP"], countryCode: "AZ", city: "Baku", lengthKm: 6.003, lapCount: 51, corners: 20, firstGrandPrix: 2016, primaryColor: "#00B5E2", secondaryColor: "#509E2F" },
-  { name: "Marina Bay Street Circuit", aliases: ["Marina Bay", "Singapur", "Singapore"], countryCode: "SG", city: "Singapur", lengthKm: 4.94, lapCount: 62, corners: 19, firstGrandPrix: 2008, primaryColor: "#EF3340", secondaryColor: "#F5F5F5" },
-  { name: "Circuit of the Americas", aliases: ["COTA", "Austin", "USA", "Texas", "United States"], countryCode: "US", city: "Austin", lengthKm: 5.513, lapCount: 56, corners: 20, firstGrandPrix: 2012, primaryColor: "#BF0A30", secondaryColor: "#002868" },
-  { name: "Autódromo Hermanos Rodríguez", aliases: ["Mexiko", "Mexico", "Mexico City", "Mexiko-Stadt", "Hermanos Rodriguez"], countryCode: "MX", city: "Mexiko-Stadt", lengthKm: 4.304, lapCount: 71, corners: 17, firstGrandPrix: 1963, primaryColor: "#006847", secondaryColor: "#CE1126" },
-  { name: "Autódromo José Carlos Pace", aliases: ["Interlagos", "Brasilien", "Brazil", "São Paulo", "Sao Paulo"], countryCode: "BR", city: "São Paulo", lengthKm: 4.309, lapCount: 71, corners: 15, firstGrandPrix: 1973, primaryColor: "#009C3B", secondaryColor: "#FFDF00" },
-  { name: "Las Vegas Strip Circuit", aliases: ["Las Vegas", "Vegas"], countryCode: "US", city: "Las Vegas", lengthKm: 6.201, lapCount: 50, corners: 17, firstGrandPrix: 2023, primaryColor: "#9B30FF", secondaryColor: "#FFD23F" },
-  { name: "Lusail International Circuit", aliases: ["Lusail", "Katar", "Qatar", "Losail"], countryCode: "QA", city: "Lusail", lengthKm: 5.419, lapCount: 57, corners: 16, firstGrandPrix: 2021, primaryColor: "#8A1538", secondaryColor: "#F5F5F5" },
-  { name: "Yas Marina Circuit", aliases: ["Yas Marina", "Abu Dhabi", "Abu-Dhabi"], countryCode: "AE", city: "Abu Dhabi", lengthKm: 5.281, lapCount: 58, corners: 16, firstGrandPrix: 2009, primaryColor: "#00732F", secondaryColor: "#EF3340" },
+  { name: "Bahrain International Circuit", aliases: ["Bahrain", "Sakhir", "Bahrain GP"], countryCode: "BH", city: "Sakhir", lengthKm: 5.412, raceLaps: 57, smZones: 4, corners: 15, firstGrandPrix: 2004, primaryColor: "#CE1126", secondaryColor: "#F2F2F2" },
+  { name: "Jeddah Corniche Circuit", aliases: ["Jeddah", "Dschidda", "Saudi Arabien", "Saudi-Arabien", "Saudi Arabia"], countryCode: "SA", city: "Dschidda", lengthKm: 6.174, raceLaps: 50, smZones: null, corners: 27, firstGrandPrix: 2021, primaryColor: "#006C35", secondaryColor: "#E8F5EE" },
+  { name: "Albert Park Circuit", aliases: ["Albert Park", "Melbourne", "Australien", "Australia"], countryCode: "AU", city: "Melbourne", lengthKm: 5.278, raceLaps: 58, smZones: 5, corners: 14, firstGrandPrix: 1996, primaryColor: "#00843D", secondaryColor: "#FFCD00" },
+  { name: "Suzuka International Racing Course", aliases: ["Suzuka", "Suzuka Circuit", "Japan"], countryCode: "JP", city: "Suzuka", lengthKm: 5.807, raceLaps: 53, smZones: 2, corners: 18, firstGrandPrix: 1987, primaryColor: "#BC002D", secondaryColor: "#F5F5F5" },
+  { name: "Shanghai International Circuit", aliases: ["Shanghai", "China"], countryCode: "CN", city: "Shanghai", lengthKm: 5.451, raceLaps: 56, smZones: 4, corners: 16, firstGrandPrix: 2004, primaryColor: "#DE2910", secondaryColor: "#FFDE00" },
+  { name: "Miami International Autodrome", aliases: ["Miami"], countryCode: "US", city: "Miami Gardens", lengthKm: 5.412, raceLaps: 57, smZones: 3, corners: 19, firstGrandPrix: 2022, primaryColor: "#00A3AD", secondaryColor: "#F25C9B" },
+  { name: "Autodromo Internazionale Enzo e Dino Ferrari", aliases: ["Imola", "Emilia-Romagna", "Emilia Romagna", "Enzo e Dino Ferrari"], countryCode: "IT", city: "Imola", lengthKm: 4.909, raceLaps: 63, smZones: null, corners: 19, firstGrandPrix: 1980, primaryColor: "#CE2B37", secondaryColor: "#009246" },
+  { name: "Circuit de Monaco", aliases: ["Monaco", "Monte Carlo", "Monte-Carlo"], countryCode: "MC", city: "Monte-Carlo", lengthKm: 3.337, raceLaps: 78, smZones: 0, corners: 19, firstGrandPrix: 1950, primaryColor: "#CE1126", secondaryColor: "#F5F5F5" },
+  { name: "Circuit Gilles Villeneuve", aliases: ["Montreal", "Montréal", "Kanada", "Canada", "Gilles Villeneuve"], countryCode: "CA", city: "Montréal", lengthKm: 4.361, raceLaps: 70, smZones: 3, corners: 14, firstGrandPrix: 1978, primaryColor: "#D80621", secondaryColor: "#F5F5F5" },
+  { name: "Circuit de Barcelona-Catalunya", aliases: ["Barcelona", "Catalunya", "Spanien", "Spain", "Montmeló"], countryCode: "ES", city: "Montmeló", lengthKm: 4.657, raceLaps: 66, smZones: 4, corners: 14, firstGrandPrix: 1991, primaryColor: "#AA151B", secondaryColor: "#F1BF00" },
+  { name: "Red Bull Ring", aliases: ["Spielberg", "Österreich", "Oesterreich", "Austria"], countryCode: "AT", city: "Spielberg", lengthKm: 4.318, raceLaps: 71, smZones: 4, corners: 10, firstGrandPrix: 1970, primaryColor: "#ED2939", secondaryColor: "#F5F5F5" },
+  { name: "Silverstone Circuit", aliases: ["Silverstone", "Großbritannien", "Grossbritannien", "Great Britain", "British"], countryCode: "GB", city: "Silverstone", lengthKm: 5.891, raceLaps: 52, smZones: 4, corners: 18, firstGrandPrix: 1950, primaryColor: "#012169", secondaryColor: "#C8102E" },
+  { name: "Hungaroring", aliases: ["Ungarn", "Hungary", "Budapest", "Mogyoród"], countryCode: "HU", city: "Mogyoród", lengthKm: 4.381, raceLaps: 70, smZones: 4, corners: 14, firstGrandPrix: 1986, primaryColor: "#CD2A3E", secondaryColor: "#436F4D" },
+  { name: "Circuit de Spa-Francorchamps", aliases: ["Spa", "Spa-Francorchamps", "Belgien", "Belgium"], countryCode: "BE", city: "Stavelot", lengthKm: 7.004, raceLaps: 44, smZones: 5, corners: 19, firstGrandPrix: 1950, primaryColor: "#EF3340", secondaryColor: "#FDDA24" },
+  { name: "Circuit Zandvoort", aliases: ["Zandvoort", "Niederlande", "Netherlands", "Holland", "Dutch"], countryCode: "NL", city: "Zandvoort", lengthKm: 4.259, raceLaps: 72, smZones: 2, corners: 14, firstGrandPrix: 1952, primaryColor: "#FF6B00", secondaryColor: "#21468B" },
+  { name: "Autodromo Nazionale Monza", aliases: ["Monza", "Italien", "Italy"], countryCode: "IT", city: "Monza", lengthKm: 5.793, raceLaps: 53, smZones: 4, corners: 11, firstGrandPrix: 1950, primaryColor: "#009246", secondaryColor: "#CE2B37" },
+  { name: "Baku City Circuit", aliases: ["Baku", "Aserbaidschan", "Azerbaijan", "Baku GP"], countryCode: "AZ", city: "Baku", lengthKm: 6.003, raceLaps: 51, smZones: 2, corners: 20, firstGrandPrix: 2016, primaryColor: "#00B5E2", secondaryColor: "#509E2F" },
+  { name: "Marina Bay Street Circuit", aliases: ["Marina Bay", "Singapur", "Singapore"], countryCode: "SG", city: "Singapur", lengthKm: 4.94, raceLaps: 62, smZones: 5, corners: 19, firstGrandPrix: 2008, primaryColor: "#EF3340", secondaryColor: "#F5F5F5" },
+  { name: "Circuit of the Americas", aliases: ["COTA", "Austin", "USA", "Texas", "United States"], countryCode: "US", city: "Austin", lengthKm: 5.513, raceLaps: 56, smZones: 2, corners: 20, firstGrandPrix: 2012, primaryColor: "#BF0A30", secondaryColor: "#002868" },
+  { name: "Autódromo Hermanos Rodríguez", aliases: ["Mexiko", "Mexico", "Mexico City", "Mexiko-Stadt", "Hermanos Rodriguez"], countryCode: "MX", city: "Mexiko-Stadt", lengthKm: 4.304, raceLaps: 71, smZones: 3, corners: 17, firstGrandPrix: 1963, primaryColor: "#006847", secondaryColor: "#CE1126" },
+  { name: "Autódromo José Carlos Pace", aliases: ["Interlagos", "Brasilien", "Brazil", "São Paulo", "Sao Paulo"], countryCode: "BR", city: "São Paulo", lengthKm: 4.309, raceLaps: 71, smZones: 2, corners: 15, firstGrandPrix: 1973, primaryColor: "#009C3B", secondaryColor: "#FFDF00" },
+  { name: "Las Vegas Strip Circuit", aliases: ["Las Vegas", "Vegas"], countryCode: "US", city: "Las Vegas", lengthKm: 6.201, raceLaps: 50, smZones: 3, corners: 17, firstGrandPrix: 2023, primaryColor: "#9B30FF", secondaryColor: "#FFD23F" },
+  { name: "Lusail International Circuit", aliases: ["Lusail", "Katar", "Qatar", "Losail"], countryCode: "QA", city: "Lusail", lengthKm: 5.419, raceLaps: 57, smZones: 4, corners: 16, firstGrandPrix: 2021, primaryColor: "#8A1538", secondaryColor: "#F5F5F5" },
+  { name: "Yas Marina Circuit", aliases: ["Yas Marina", "Abu Dhabi", "Abu-Dhabi"], countryCode: "AE", city: "Abu Dhabi", lengthKm: 5.281, raceLaps: 58, smZones: 4, corners: 16, firstGrandPrix: 2009, primaryColor: "#00732F", secondaryColor: "#EF3340" },
+  { name: "Madring", aliases: ["Madrid", "Circuito de Madring", "IFEMA Madrid", "Spanien Madrid"], countryCode: "ES", city: "Madrid", lengthKm: 5.416, raceLaps: 57, smZones: 2, corners: 22, firstGrandPrix: 2026, primaryColor: "#E4002B", secondaryColor: "#F1BF00" },
   // Reverse layouts of the F1 25 game: same length and laps, driven the other way round.
-  { name: "Silverstone Circuit (Reverse)", aliases: ["Silverstone Reverse", "Silverstone Rückwärts"], countryCode: "GB", city: "Silverstone", lengthKm: 5.891, lapCount: 52, corners: 18, firstGrandPrix: 1950, primaryColor: "#C8102E", secondaryColor: "#012169", reverse: true },
-  { name: "Red Bull Ring (Reverse)", aliases: ["Red Bull Ring Reverse", "Spielberg Reverse", "Österreich Reverse", "Austria Reverse"], countryCode: "AT", city: "Spielberg", lengthKm: 4.318, lapCount: 71, corners: 10, firstGrandPrix: 1970, primaryColor: "#B71C2C", secondaryColor: "#F5F5F5", reverse: true },
-  { name: "Circuit Zandvoort (Reverse)", aliases: ["Zandvoort Reverse", "Niederlande Reverse", "Netherlands Reverse"], countryCode: "NL", city: "Zandvoort", lengthKm: 4.259, lapCount: 72, corners: 14, firstGrandPrix: 1952, primaryColor: "#21468B", secondaryColor: "#FF6B00", reverse: true },
+  { name: "Silverstone Circuit (Reverse)", aliases: ["Silverstone Reverse", "Silverstone Rückwärts"], countryCode: "GB", city: "Silverstone", lengthKm: 5.891, raceLaps: 52, smZones: null, corners: 18, firstGrandPrix: 1950, primaryColor: "#C8102E", secondaryColor: "#012169", reverse: true },
+  { name: "Red Bull Ring (Reverse)", aliases: ["Red Bull Ring Reverse", "Spielberg Reverse", "Österreich Reverse", "Austria Reverse"], countryCode: "AT", city: "Spielberg", lengthKm: 4.318, raceLaps: 71, smZones: null, corners: 10, firstGrandPrix: 1970, primaryColor: "#B71C2C", secondaryColor: "#F5F5F5", reverse: true },
+  { name: "Circuit Zandvoort (Reverse)", aliases: ["Zandvoort Reverse", "Niederlande Reverse", "Netherlands Reverse"], countryCode: "NL", city: "Zandvoort", lengthKm: 4.259, raceLaps: 72, smZones: null, corners: 14, firstGrandPrix: 1952, primaryColor: "#21468B", secondaryColor: "#FF6B00", reverse: true },
 ];
 
-/** Race distance in km (laps × length), one decimal. */
-export const raceDistanceKm = (track: Pick<CatalogTrack, "lengthKm" | "lapCount">) => Math.round(track.lengthKm * track.lapCount * 10) / 10;
+/** Laps of a 50 % race in the game (the game rounds up). */
+export const halfDistanceLaps = (track: Pick<CatalogTrack, "raceLaps">) => Math.ceil(track.raceLaps / 2);
 
-/** Text for the notes field, e.g. "Baku · 20 Kurven · Renndistanz 306,2 km · F1 seit 2016". */
+/** Full Grand Prix distance in km (laps × length), one decimal. */
+export const raceDistanceKm = (track: Pick<CatalogTrack, "lengthKm" | "raceLaps">) => Math.round(track.lengthKm * track.raceLaps * 10) / 10;
+
+/** Distance of the league race (50 %) in km, one decimal. */
+export const halfDistanceKm = (track: Pick<CatalogTrack, "lengthKm" | "raceLaps">) => Math.round(track.lengthKm * halfDistanceLaps(track) * 10) / 10;
+
+const km = (value: number) => value.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Text for the notes field, e.g. "Baku · 20 Kurven · 50 %: 26 Runden, 156,1 km (GP: 51 Runden) · F1 seit 2016". */
 export function catalogNotes(track: CatalogTrack): string {
-  const distance = raceDistanceKm(track).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return [track.city, `${track.corners} Kurven`, `Renndistanz ${distance} km`, `F1 seit ${track.firstGrandPrix}`, track.reverse ? "Gegen die Fahrtrichtung (F1 25)" : null].filter(Boolean).join(" · ");
+  return [
+    track.city,
+    `${track.corners} Kurven`,
+    `50 %: ${halfDistanceLaps(track)} Runden, ${km(halfDistanceKm(track))} km (GP: ${track.raceLaps} Runden)`,
+    `F1 seit ${track.firstGrandPrix}`,
+    track.reverse ? "Gegen die Fahrtrichtung (F1 25)" : null,
+  ].filter(Boolean).join(" · ");
 }
+
+/** Notes written by the first version of the package (full race distance) – replaced by the new text. */
+const OLD_PACKAGE_NOTES = /Renndistanz [\d.,]+ km · F1 seit \d{4}/;
 
 export const trackKey = (value: string) => value.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -72,6 +93,7 @@ export type ExistingTrack = {
   countryCode: string;
   lengthKm: number | null;
   lapCount: number | null;
+  smStraightModeZones: number | null;
   notes: string | null;
   visual: { primaryColor: string; secondaryColor: string } | null;
 };
@@ -95,8 +117,10 @@ export function planTrackCatalog(existing: ExistingTrack[], catalog: CatalogTrac
     used.add(match.id);
     const fill: string[] = [];
     if (match.lengthKm == null) fill.push("Länge");
-    if (match.lapCount == null) fill.push("Runden");
-    if (!match.notes?.trim()) fill.push("Infos");
+    // Empty, or still the full GP laps (first package version / typed from F1.com) → 50 % laps.
+    if (match.lapCount == null || match.lapCount === entry.raceLaps) fill.push("Runden 50 %");
+    if (match.smStraightModeZones == null && entry.smZones != null) fill.push("SM-Zonen");
+    if (!match.notes?.trim() || OLD_PACKAGE_NOTES.test(match.notes)) fill.push("Infos");
     if (!match.visual || (match.visual.primaryColor.toUpperCase() === DEFAULT_PRIMARY && match.visual.secondaryColor.toUpperCase() === DEFAULT_SECONDARY)) fill.push("Farben");
     const rename = match.name !== entry.name && (trackKey(match.name) === trackKey(entry.name) || !takenNames.has(trackKey(entry.name)));
     if (!rename && !fill.length) return { kind: "ok", catalog: entry, existing: match } as const;
