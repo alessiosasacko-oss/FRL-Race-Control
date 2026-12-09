@@ -2,7 +2,8 @@ import ThemeSurface from "@/components/design/ThemeSurface";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import type { AuthenticatedUser } from "@/lib/auth/session";
 import { getResolvedThemeForPreference } from "@/lib/design/queries";
-import { getActiveSpecial, getAppDesign } from "@/lib/design/app-design-server";
+import { getActiveSpecial, getAppDesign, getColorMode } from "@/lib/design/app-design-server";
+import { colorModeToThemeMode } from "@/lib/design/app-design";
 import { getMaintenanceSettings } from "@/lib/maintenance/maintenance";
 import { Construction } from "lucide-react";
 import WelcomeTour from "@/components/onboarding/WelcomeTour";
@@ -17,11 +18,12 @@ type AppShellProps = {
 };
 
 export default async function AppShell({ children, user }: AppShellProps) {
-  const [theme, maintenance, design, special] = await Promise.all([
+  const [theme, maintenance, design, special, colorMode] = await Promise.all([
     getResolvedThemeForPreference(user.themePreference),
     getMaintenanceSettings(),
     getAppDesign(),
     getActiveSpecial(),
+    getColorMode(),
   ]);
   const canManageAdministration = hasPermission(
     user.roles,
@@ -29,7 +31,7 @@ export default async function AppShell({ children, user }: AppShellProps) {
   );
 
   return (
-    <ThemeSurface config={theme.config} mode={theme.mode} design={design} special={special}>
+    <ThemeSurface config={theme.config} mode={design === "remake" ? colorModeToThemeMode(colorMode) : theme.mode} design={design} special={special}>
       <div className="app-shell flex min-h-screen">
         <Sidebar user={user} settings={theme.config.navigationSettings} />
         <div className="min-w-0 flex-1">

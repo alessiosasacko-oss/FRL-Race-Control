@@ -82,7 +82,7 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
                       <span className="block truncate font-bold">{row.driver.name}</span>
                       <span className="block truncate text-xs text-[var(--color-text-muted)]">{row.driver.teamName ?? "Ohne Team"}</span>
                     </span>
-                    <span className="shrink-0 font-extrabold">{pts(row.points)} <span className="ml-0.5 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-black text-[#0A2A9E]">PKT</span></span>
+                    <span className="shrink-0 font-extrabold">{pts(row.points)} <span className="pkt-badge ml-0.5 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-black text-[#0A2A9E]">PKT</span></span>
                   </Link>
                 </li>
               ))}

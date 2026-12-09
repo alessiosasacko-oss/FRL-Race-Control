@@ -1,6 +1,6 @@
-import { Palette } from "lucide-react";
-import { setAppDesignAction } from "@/lib/design/app-design-actions";
-import type { AppDesign } from "@/lib/design/app-design";
+import { Monitor, Moon, Palette, Sun } from "lucide-react";
+import { setAppDesignAction, setColorModeAction } from "@/lib/design/app-design-actions";
+import type { AppDesign, ColorMode } from "@/lib/design/app-design";
 
 const options: Array<{ value: AppDesign; title: string; text: string; preview: string }> = [
   { value: "klassisch", title: "Klassisch", text: "Das bisherige Design der App.", preview: "linear-gradient(135deg,#0b0b0e 0%,#141419 60%,#e10600 60.5%,#e10600 64%,#141419 64.5%)" },
@@ -8,7 +8,13 @@ const options: Array<{ value: AppDesign; title: string; text: string; preview: s
 ];
 
 /** Einstellungen → Design: switch between the classic and the new look (stored per browser). */
-export default function DesignSwitchPanel({ current, locked = false, special = null }: { current: AppDesign; locked?: boolean; special?: string | null }) {
+const modes: Array<{ value: ColorMode; label: string; icon: typeof Sun }> = [
+  { value: "light", label: "Hell", icon: Sun },
+  { value: "dark", label: "Dunkel", icon: Moon },
+  { value: "system", label: "Wie Gerät", icon: Monitor },
+];
+
+export default function DesignSwitchPanel({ current, locked = false, special = null, colorMode = "system" }: { current: AppDesign; locked?: boolean; special?: string | null; colorMode?: ColorMode }) {
   return (
     <section id="design" aria-labelledby="design-title" className="master-card scroll-mt-24">
       <div className="flex items-start gap-3">
@@ -45,6 +51,27 @@ export default function DesignSwitchPanel({ current, locked = false, special = n
           );
         })}
       </div>
+      {current === "remake" ? (
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold text-white">Helligkeit</h3>
+          <p className="mt-1 text-sm text-slate-400">„Wie Gerät“ folgt der Einstellung von Handy, iPad oder PC – hell bleibt hell, dunkel bleibt dunkel. Gilt für dieses Gerät.</p>
+          <div role="radiogroup" aria-label="Helligkeit" className="mt-3 grid grid-cols-3 gap-1 rounded-full border border-slate-700 p-1 sm:max-w-md">
+            {modes.map((mode) => {
+              const Icon = mode.icon;
+              const active = mode.value === colorMode;
+              return (
+                <form key={mode.value} action={setColorModeAction}>
+                  <input type="hidden" name="mode" value={mode.value} />
+                  <input type="hidden" name="back" value="/settings#design" />
+                  <button type="submit" role="radio" aria-checked={active} className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold transition ${active ? "bg-[var(--color-primary)] text-[#fff]" : "text-slate-400 hover:text-white"}`}>
+                    <Icon size={16} aria-hidden="true" /> {mode.label}
+                  </button>
+                </form>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
