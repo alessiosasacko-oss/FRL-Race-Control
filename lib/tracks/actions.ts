@@ -108,7 +108,7 @@ export async function applyTrackCatalogAction(_state: TrackCatalogState, _formDa
   const { planTrackCatalog, catalogNotes, halfDistanceLaps } = await import("@/lib/tracks/catalog");
   const prisma = getPrismaClient();
   const existing = await prisma.track.findMany({
-    select: { id: true, name: true, countryCode: true, lengthKm: true, lapCount: true, smStraightModeZones: true, notes: true, visual: { select: { primaryColor: true, secondaryColor: true } } },
+    select: { id: true, name: true, countryCode: true, lengthKm: true, lapCount: true, smStraightModeZones: true, longestStraightM: true, poleSide: true, pitLaneLossSeconds: true, notes: true, visual: { select: { primaryColor: true, secondaryColor: true } } },
   });
   const plan = planTrackCatalog(existing);
   let created = 0;
@@ -120,7 +120,7 @@ export async function applyTrackCatalogAction(_state: TrackCatalogState, _formDa
       if (item.kind === "create") {
         await prisma.track.create({
           data: {
-            name: entry.name, countryCode: entry.countryCode, lengthKm: entry.lengthKm, lapCount: halfDistanceLaps(entry), smStraightModeZones: entry.smZones, sectorCount: 3, notes: catalogNotes(entry), active: true,
+            name: entry.name, countryCode: entry.countryCode, lengthKm: entry.lengthKm, lapCount: halfDistanceLaps(entry), smStraightModeZones: entry.smZones, longestStraightM: entry.longestStraightM, poleSide: entry.poleSide, pitLaneLossSeconds: entry.pitLossS, sectorCount: 3, notes: catalogNotes(entry), active: true,
             visual: { create: { primaryColor: entry.primaryColor, secondaryColor: entry.secondaryColor } },
           },
         });
@@ -134,6 +134,9 @@ export async function applyTrackCatalogAction(_state: TrackCatalogState, _formDa
             ...(track.lengthKm == null ? { lengthKm: entry.lengthKm } : {}),
             ...(item.fill.includes("Runden 50 %") ? { lapCount: halfDistanceLaps(entry) } : {}),
             ...(item.fill.includes("SM-Zonen") ? { smStraightModeZones: entry.smZones } : {}),
+            ...(item.fill.includes("Längste Gerade") ? { longestStraightM: entry.longestStraightM } : {}),
+            ...(item.fill.includes("Pole-Seite") ? { poleSide: entry.poleSide } : {}),
+            ...(item.fill.includes("Pitlane-Verlust") ? { pitLaneLossSeconds: entry.pitLossS } : {}),
             ...(item.fill.includes("Infos") ? { notes: catalogNotes(entry) } : {}),
           },
         });

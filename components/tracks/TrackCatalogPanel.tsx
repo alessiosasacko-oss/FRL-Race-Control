@@ -21,7 +21,7 @@ export default function TrackCatalogPanel({ rows }: { rows: CatalogPreviewRow[] 
           <span className="rounded-xl bg-emerald-500/15 p-3 text-emerald-300"><PackagePlus size={22} aria-hidden="true" /></span>
           <div className="min-w-0">
             <h2 id="track-catalog-title" className="text-xl font-black">Streckenpaket F1 25</h2>
-            <p className="mt-1 text-sm text-slate-400">Alle 24 Strecken, Madring (Saison-2026-Paket) und 3 Reverse-Layouts mit offiziellem Namen, Land, Länge, Runden für 50 % Renndistanz im Game, SM-Zonen (Straight Mode 2026), Kurven, Debütjahr und Landesfarben. Vorhandene Strecken werden erkannt (auch unter Namen wie „Baku“) und nur ergänzt – deine Einträge, Bilder und Layouts bleiben.</p>
+            <p className="mt-1 text-sm text-slate-400">Alle 24 Strecken, Madring (Saison-2026-Paket) und 3 Reverse-Layouts mit offiziellem Namen, Land, Länge, Runden für 50 % Renndistanz im Game, SM-Zonen (Straight Mode 2026), längste Gerade, Pole-Seite, Pitlane-Verlust, Kurven, Debütjahr und Landesfarben. Vorhandene Strecken werden erkannt (auch unter Namen wie „Baku“) und nur ergänzt – deine Einträge, Bilder und Layouts bleiben.</p>
           </div>
         </div>
         <form action={apply}>
