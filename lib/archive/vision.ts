@@ -1,21 +1,32 @@
 import "server-only";
 
 import {
+  archiveToolSchema,
+  chatCompletionJson,
   claudeToolInput,
   geminiJson,
   geminiRequestBody,
+  jsonOnlyInstruction,
+  mistralRequestBody,
   parseVisionInput,
   visionPrompt,
   visionRequestBody,
   type VisionMediaType,
   type VisionReading,
 } from "./vision-format";
+import { cooldownMs, isGemma, rankGeminiModels, type GeminiModelInfo } from "./vision-models";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+const MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions";
 const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5";
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-const TIMEOUT_MS = 90_000;
+const DEFAULT_MISTRAL_MODEL = "mistral-small-latest";
+/** Used when Google's model list can't be read. */
+const FALLBACK_GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemma-3-27b-it", "gemma-3-12b-it"];
+const CALL_TIMEOUT_MS = 60_000;
+/** Routes run for at most 120 s: no new model is started after this. */
+const TOTAL_BUDGET_MS = 85_000;
+const MODEL_LIST_CACHE_MS = 60 * 60 * 1000;
 
 export class VisionError extends Error {
   constructor(readonly code: "NOT_CONFIGURED" | "INVALID_KEY" | "BUSY" | "UNREADABLE" | "FAILED", message: string) {
@@ -23,83 +34,138 @@ export class VisionError extends Error {
   }
 }
 
-type Provider = { kind: "gemini" | "claude"; apiKey: string; model: string };
+type Provider =
+  | { kind: "gemini"; apiKey: string; model: string }
+  | { kind: "mistral"; apiKey: string; model: string }
+  | { kind: "claude"; apiKey: string; model: string };
 
-/** Free Google Gemini key wins; otherwise Claude (paid). */
-function provider(): Provider | null {
-  const gemini = process.env.GEMINI_API_KEY?.trim();
-  if (gemini) return { kind: "gemini", apiKey: gemini, model: process.env.GEMINI_VISION_MODEL?.trim() || DEFAULT_GEMINI_MODEL };
-  const claude = process.env.ANTHROPIC_API_KEY?.trim();
-  if (claude) return { kind: "claude", apiKey: claude, model: process.env.ANTHROPIC_VISION_MODEL?.trim() || DEFAULT_CLAUDE_MODEL };
-  return null;
-}
+const keys = () => ({
+  gemini: process.env.GEMINI_API_KEY?.trim() || null,
+  mistral: process.env.MISTRAL_API_KEY?.trim() || null,
+  claude: process.env.ANTHROPIC_API_KEY?.trim() || null,
+});
 
 export function visionConfigured(): boolean {
-  return provider() !== null;
+  const { gemini, mistral, claude } = keys();
+  return Boolean(gemini || mistral || claude);
 }
 
-async function send(url: string, headers: Record<string, string>, body: unknown): Promise<Response> {
+/** Models that hit a limit or failed, skipped until the time stored here (per server instance). */
+const cooldowns = new Map<string, number>();
+let geminiModelCache: { at: number; models: string[] } | null = null;
+
+async function geminiModels(apiKey: string): Promise<string[]> {
+  if (geminiModelCache && Date.now() - geminiModelCache.at < MODEL_LIST_CACHE_MS) return geminiModelCache.models;
+  let models: string[] = [];
+  try {
+    const response = await fetch(`${GEMINI_URL}?pageSize=200`, { headers: { "x-goog-api-key": apiKey }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    if (response.ok) models = rankGeminiModels(((await response.json()) as { models?: GeminiModelInfo[] }).models ?? []);
+  } catch {
+    // Network problem: use the fixed list below.
+  }
+  if (!models.length) models = FALLBACK_GEMINI_MODELS;
+  const preferred = process.env.GEMINI_VISION_MODEL?.trim();
+  if (preferred) models = [preferred, ...models.filter((model) => model !== preferred)];
+  geminiModelCache = { at: Date.now(), models };
+  return models;
+}
+
+/** Free models first (every Gemini/Gemma model has its own daily limit), then Mistral, then paid Claude. */
+async function providers(): Promise<Provider[]> {
+  const { gemini, mistral, claude } = keys();
+  const list: Provider[] = [];
+  if (gemini) list.push(...(await geminiModels(gemini)).map((model) => ({ kind: "gemini" as const, apiKey: gemini, model })));
+  if (mistral) list.push({ kind: "mistral", apiKey: mistral, model: process.env.MISTRAL_VISION_MODEL?.trim() || DEFAULT_MISTRAL_MODEL });
+  if (claude) list.push({ kind: "claude", apiKey: claude, model: process.env.ANTHROPIC_VISION_MODEL?.trim() || DEFAULT_CLAUDE_MODEL });
+  return list;
+}
+
+type Attempt = { ok: true; value: unknown } | { ok: false; status: number; detail: string };
+
+async function post(url: string, headers: Record<string, string>, body: unknown): Promise<Response | null> {
   try {
     return await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       cache: "no-store",
     });
   } catch {
-    throw new VisionError("BUSY", "Die Bilderkennung hat nicht rechtzeitig geantwortet. Bitte nochmal versuchen.");
+    return null;
   }
 }
 
-async function checkStatus(response: Response, kind: Provider["kind"]) {
-  if (response.ok) return;
-  const detail = await response.text().catch(() => "");
-  if (response.status === 401 || response.status === 403 || /API_KEY_INVALID|API key not valid/i.test(detail)) {
-    throw new VisionError("INVALID_KEY", "Der API-Schlüssel wurde abgelehnt. Bitte in Vercel prüfen.");
+async function callProvider(provider: Provider, input: { mediaType: VisionMediaType; base64: string; prompt: string; toolSchema?: object; geminiSchema?: object }): Promise<Attempt> {
+  const schema = input.toolSchema ?? archiveToolSchema;
+  let response: Response | null;
+  if (provider.kind === "gemini") {
+    const plainJson = isGemma(provider.model);
+    response = await post(
+      `${GEMINI_URL}/${encodeURIComponent(provider.model)}:generateContent`,
+      { "x-goog-api-key": provider.apiKey },
+      geminiRequestBody({ mediaType: input.mediaType, base64: input.base64, prompt: plainJson ? input.prompt + jsonOnlyInstruction(schema) : input.prompt, responseSchema: input.geminiSchema, plainJson }),
+    );
+  } else if (provider.kind === "mistral") {
+    response = await post(MISTRAL_URL, { authorization: `Bearer ${provider.apiKey}` }, mistralRequestBody({ model: provider.model, mediaType: input.mediaType, base64: input.base64, prompt: input.prompt + jsonOnlyInstruction(schema) }));
+  } else {
+    response = await post(
+      ANTHROPIC_URL,
+      { "x-api-key": provider.apiKey, "anthropic-version": "2023-06-01" },
+      visionRequestBody({ model: provider.model, mediaType: input.mediaType, base64: input.base64, prompt: input.prompt, toolSchema: input.toolSchema }),
+    );
   }
-  if (response.status === 429) {
-    throw new VisionError("BUSY", kind === "gemini"
-      ? "Das kostenlose Gemini-Limit ist gerade erreicht. Kurz warten (ca. 1 Minute) und nochmal versuchen."
-      : "Die Bilderkennung ist gerade ausgelastet. Bitte gleich nochmal versuchen.");
-  }
-  if (response.status === 529 || response.status >= 500) throw new VisionError("BUSY", "Die Bilderkennung ist gerade ausgelastet. Bitte gleich nochmal versuchen.");
-  console.error("[archive-vision] Request rejected.", { provider: kind, status: response.status, detail: detail.slice(0, 300) });
-  if (/credit|billing|balance/i.test(detail)) throw new VisionError("FAILED", "Beim API-Konto ist kein Guthaben/keine Zahlungsmethode hinterlegt.");
-  throw new VisionError("FAILED", "Das Bild konnte nicht gelesen werden.");
+  if (!response) return { ok: false, status: 504, detail: "timeout" };
+  if (!response.ok) return { ok: false, status: response.status, detail: (await response.text().catch(() => "")).slice(0, 600) };
+  const body = await response.json().catch(() => null);
+  const value = provider.kind === "gemini" ? geminiJson(body) : provider.kind === "mistral" ? chatCompletionJson(body) : claudeToolInput(body);
+  // An answer without the expected JSON counts like a short failure: the next model may do better.
+  return value === null ? { ok: false, status: 502, detail: "no json" } : { ok: true, value };
 }
+
+const invalidKey = (status: number, detail: string) => status === 401 || status === 403 || /API_KEY_INVALID|API key not valid|invalid.*api.?key/i.test(detail);
 
 /**
- * Sends one image with a prompt to the configured AI and returns the structured answer
- * (still unchecked: the caller validates it). The key never leaves the server.
+ * Sends one image with a prompt to the AI and returns the structured answer
+ * (still unchecked: the caller validates it). Tries every configured model in
+ * turn: when one hits its limit, the next one takes over. Keys never leave the server.
  */
 export async function requestVisionJson(input: {
   mediaType: VisionMediaType;
   base64: string;
   prompt: string;
-  /** JSON schema for Claude's forced tool */
+  /** JSON schema for Claude's forced tool (also the format for models without a JSON mode) */
   toolSchema?: object;
   /** Same structure in Gemini's schema format */
   geminiSchema?: object;
 }): Promise<unknown> {
-  const active = provider();
-  if (!active) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).");
-  if (active.kind === "gemini") {
-    const response = await send(
-      `${GEMINI_URL}/${encodeURIComponent(active.model)}:generateContent`,
-      { "x-goog-api-key": active.apiKey },
-      geminiRequestBody({ mediaType: input.mediaType, base64: input.base64, prompt: input.prompt, responseSchema: input.geminiSchema }),
-    );
-    await checkStatus(response, "gemini");
-    return geminiJson(await response.json().catch(() => null));
+  const all = await providers();
+  if (!all.length) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).");
+  const started = Date.now();
+  const rejectedKeys = new Set<Provider["kind"]>();
+  let billing = 0;
+  let tried = 0;
+  for (const provider of all) {
+    const id = `${provider.kind}:${provider.model}`;
+    if ((cooldowns.get(id) ?? 0) > Date.now() || rejectedKeys.has(provider.kind)) continue;
+    if (tried > 0 && Date.now() - started > TOTAL_BUDGET_MS) break;
+    tried += 1;
+    const attempt = await callProvider(provider, input);
+    if (attempt.ok) return attempt.value;
+    if (invalidKey(attempt.status, attempt.detail)) {
+      rejectedKeys.add(provider.kind);
+      console.error("[archive-vision] Key rejected.", { provider: provider.kind, status: attempt.status });
+      continue;
+    }
+    if (/credit|billing|balance/i.test(attempt.detail)) billing += 1;
+    cooldowns.set(id, Date.now() + cooldownMs(attempt.status, attempt.detail));
+    if (attempt.status !== 429 && attempt.status < 500) console.error("[archive-vision] Request rejected.", { model: id, status: attempt.status, detail: attempt.detail.slice(0, 200) });
   }
-  const response = await send(
-    ANTHROPIC_URL,
-    { "x-api-key": active.apiKey, "anthropic-version": "2023-06-01" },
-    visionRequestBody({ model: active.model, mediaType: input.mediaType, base64: input.base64, prompt: input.prompt, toolSchema: input.toolSchema }),
-  );
-  await checkStatus(response, "claude");
-  return claudeToolInput(await response.json().catch(() => null));
+  if (rejectedKeys.size && rejectedKeys.size === new Set(all.map((provider) => provider.kind)).size) {
+    throw new VisionError("INVALID_KEY", "Der API-Schlüssel wurde abgelehnt. Bitte in Vercel prüfen.");
+  }
+  if (billing && billing === tried) throw new VisionError("FAILED", "Beim API-Konto ist kein Guthaben/keine Zahlungsmethode hinterlegt.");
+  throw new VisionError("BUSY", "Alle kostenlosen KI-Modelle haben gerade ihr Limit erreicht. Kurz warten – es geht automatisch weiter, sobald eins wieder frei ist.");
 }
 
 /** Archive: one screenshot → rows for the editable archive table. */
