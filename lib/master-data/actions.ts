@@ -542,6 +542,9 @@ export async function createRaceAction(
   if (!(await validateRaceSeason(parsed.data.seasonId))) {
     return errorState("Die Saison ist für keinen aktiven Ligabetrieb verfügbar.");
   }
+  // Unticked when a whole calendar is entered at once, so members don't get one message per round.
+  const notifyValues = formData.getAll("notify");
+  const notifyMembers = notifyValues.length === 0 || notifyValues.includes("on");
 
   const prisma = getPrismaClient();
   const season = await prisma.season.findUnique({
@@ -630,7 +633,7 @@ export async function createRaceAction(
         },
       });
       const track = publicRaceTrack(race);
-      for (const league of race.season.participatingLeagues) {
+      for (const league of notifyMembers ? race.season.participatingLeagues : []) {
         const recipients = await leagueUserIds(transaction, league.id);
         await createNotifications(
           transaction,
