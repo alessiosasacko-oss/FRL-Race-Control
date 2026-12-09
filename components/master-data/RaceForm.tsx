@@ -226,6 +226,14 @@ export default function RaceForm({
             Mystery Track
           </label>
         </div>
+        {race ? null : (
+          <label className="flex min-h-11 items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
+            {/* Hidden "off" is sent when the box is unticked; a ticked box overrides it with "on". */}
+            <input type="hidden" name="notify" value="off" />
+            <input type="checkbox" name="notify" value="on" defaultChecked className="h-4 w-4 accent-blue-600" />
+            Mitglieder über das neue Rennen benachrichtigen
+          </label>
+        )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <ActionMessage state={state} />
           <button disabled={pending} className="wizard-primary-button">
