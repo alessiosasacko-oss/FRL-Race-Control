@@ -7,14 +7,14 @@ import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getTrackAdminData } from "@/lib/tracks/queries";
 import TrackCatalogPanel, { type CatalogPreviewRow } from "@/components/tracks/TrackCatalogPanel";
-import { planTrackCatalog } from "@/lib/tracks/catalog";
+import { halfDistanceLaps, planTrackCatalog } from "@/lib/tracks/catalog";
 
 export default async function TracksAdminPage() {
   await requirePermission(Permission.ManageBranding);
   const tracks = await getTrackAdminData();
-  const plan = planTrackCatalog(tracks.map((track) => ({ id: track.id, name: track.name, countryCode: track.countryCode, lengthKm: track.lengthKm, lapCount: track.lapCount, notes: track.notes, visual: track.visual ? { primaryColor: track.visual.primaryColor, secondaryColor: track.visual.secondaryColor } : null })));
+  const plan = planTrackCatalog(tracks.map((track) => ({ id: track.id, name: track.name, countryCode: track.countryCode, lengthKm: track.lengthKm, lapCount: track.lapCount, smStraightModeZones: track.smStraightModeZones, notes: track.notes, visual: track.visual ? { primaryColor: track.visual.primaryColor, secondaryColor: track.visual.secondaryColor } : null })));
   const catalogRows: CatalogPreviewRow[] = plan.map((item) => ({
-    name: item.catalog.name, countryCode: item.catalog.countryCode, lengthKm: item.catalog.lengthKm, lapCount: item.catalog.lapCount, corners: item.catalog.corners,
+    name: item.catalog.name, countryCode: item.catalog.countryCode, lengthKm: item.catalog.lengthKm, lapCount: halfDistanceLaps(item.catalog), smZones: item.catalog.smZones, corners: item.catalog.corners,
     primaryColor: item.catalog.primaryColor, secondaryColor: item.catalog.secondaryColor,
     status: item.kind === "create" ? "neu" : item.kind === "update" ? "ergänzen" : "fertig",
     detail: item.kind === "update" ? [item.rename ? `aus „${item.existing.name}“` : null, item.fill.length ? `+ ${item.fill.join(", ")}` : null].filter(Boolean).join(" ") : "",

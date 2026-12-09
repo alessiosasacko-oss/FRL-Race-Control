@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalogNotes, planTrackCatalog, raceDistanceKm, TRACK_CATALOG, trackKey } from "./catalog";
+import { catalogNotes, halfDistanceLaps, planTrackCatalog, raceDistanceKm, TRACK_CATALOG, trackKey } from "./catalog";
 
 test("catalog is complete and consistent", () => {
-  assert.equal(TRACK_CATALOG.length, 27);
+  assert.equal(TRACK_CATALOG.length, 28);
   const names = new Set(TRACK_CATALOG.map((track) => trackKey(track.name)));
   assert.equal(names.size, TRACK_CATALOG.length);
   for (const track of TRACK_CATALOG) {
@@ -21,20 +21,28 @@ test("catalog is complete and consistent", () => {
     assert.ok(!seen.has(key) || seen.get(key) === track.name, `${alias}: ${seen.get(key)} / ${track.name}`);
     seen.set(key, track.name);
   }
-  assert.equal(catalogNotes(TRACK_CATALOG.find((track) => track.name === "Baku City Circuit")!), "Baku · 20 Kurven · Renndistanz 306,2 km · F1 seit 2016");
+  const baku = TRACK_CATALOG.find((track) => track.name === "Baku City Circuit")!;
+  assert.equal(halfDistanceLaps(baku), 26);
+  assert.equal(catalogNotes(baku), "Baku · 20 Kurven · 50 %: 26 Runden, 156,1 km (GP: 51 Runden) · F1 seit 2016");
+  // 50 % in the game rounds up: Spa 44 → 22, Monza 53 → 27, Monaco 78 → 39.
+  const half = (name: string) => halfDistanceLaps(TRACK_CATALOG.find((track) => track.name === name)!);
+  assert.deepEqual([half("Circuit de Spa-Francorchamps"), half("Autodromo Nazionale Monza"), half("Circuit de Monaco")], [22, 27, 39]);
+  // Straight Mode zones 2026: Monaco none, Australia/Spa/Singapore five.
+  const sm = (name: string) => TRACK_CATALOG.find((track) => track.name === name)!.smZones;
+  assert.deepEqual([sm("Circuit de Monaco"), sm("Albert Park Circuit"), sm("Circuit de Spa-Francorchamps"), sm("Marina Bay Street Circuit"), sm("Madring")], [0, 5, 5, 5, 2]);
 });
 
 test("plan: create missing, rename and fill matched, keep entered values", () => {
   const plan = planTrackCatalog([
-    { id: 1, name: "Baku", countryCode: "AZ", lengthKm: null, lapCount: 51, notes: null, visual: { primaryColor: "#3B82F6", secondaryColor: "#22D3EE" } },
-    { id: 2, name: "Circuit de Monaco", countryCode: "MC", lengthKm: 3.337, lapCount: 78, notes: "eigene Notiz", visual: { primaryColor: "#123456", secondaryColor: "#654321" } },
+    { id: 1, name: "Baku", countryCode: "AZ", lengthKm: null, lapCount: 51, smStraightModeZones: null, notes: "Baku · 20 Kurven · Renndistanz 306,2 km · F1 seit 2016", visual: { primaryColor: "#3B82F6", secondaryColor: "#22D3EE" } },
+    { id: 2, name: "Circuit de Monaco", countryCode: "MC", lengthKm: 3.337, lapCount: 39, smStraightModeZones: 0, notes: "eigene Notiz", visual: { primaryColor: "#123456", secondaryColor: "#654321" } },
   ]);
   const baku = plan.find((item) => item.catalog.name === "Baku City Circuit")!;
   assert.equal(baku.kind, "update");
   if (baku.kind === "update") {
     assert.equal(baku.rename, true);
-    assert.deepEqual(baku.fill, ["Länge", "Infos", "Farben"]);
+    assert.deepEqual(baku.fill, ["Länge", "Runden 50 %", "SM-Zonen", "Infos", "Farben"]);
   }
   assert.equal(plan.find((item) => item.catalog.name === "Circuit de Monaco")!.kind, "ok");
-  assert.equal(plan.filter((item) => item.kind === "create").length, 25);
+  assert.equal(plan.filter((item) => item.kind === "create").length, 26);
 });

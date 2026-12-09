@@ -8,7 +8,7 @@ import { applyTrackCatalogAction, type TrackCatalogState } from "@/lib/tracks/ac
 
 const initial: TrackCatalogState = { status: "idle", message: "" };
 
-export type CatalogPreviewRow = { name: string; countryCode: string; lengthKm: number; lapCount: number; corners: number; primaryColor: string; secondaryColor: string; status: "neu" | "ergänzen" | "fertig"; detail: string };
+export type CatalogPreviewRow = { name: string; countryCode: string; lengthKm: number; lapCount: number; smZones: number | null; corners: number; primaryColor: string; secondaryColor: string; status: "neu" | "ergänzen" | "fertig"; detail: string };
 
 /** Admin → Strecken: preview and apply the FRL track package (all F1 25 circuits). */
 export default function TrackCatalogPanel({ rows }: { rows: CatalogPreviewRow[] }) {
@@ -21,7 +21,7 @@ export default function TrackCatalogPanel({ rows }: { rows: CatalogPreviewRow[] 
           <span className="rounded-xl bg-emerald-500/15 p-3 text-emerald-300"><PackagePlus size={22} aria-hidden="true" /></span>
           <div className="min-w-0">
             <h2 id="track-catalog-title" className="text-xl font-black">Streckenpaket F1 25</h2>
-            <p className="mt-1 text-sm text-slate-400">Alle 24 Strecken plus 3 Reverse-Layouts mit offiziellem Namen, Land, Länge, Runden, Kurven, Renndistanz, Debütjahr und Landesfarben. Vorhandene Strecken werden erkannt (auch unter Namen wie „Baku“) und nur ergänzt – deine Einträge, Bilder und Layouts bleiben.</p>
+            <p className="mt-1 text-sm text-slate-400">Alle 24 Strecken, Madring (Saison-2026-Paket) und 3 Reverse-Layouts mit offiziellem Namen, Land, Länge, Runden für 50 % Renndistanz im Game, SM-Zonen (Straight Mode 2026), Kurven, Debütjahr und Landesfarben. Vorhandene Strecken werden erkannt (auch unter Namen wie „Baku“) und nur ergänzt – deine Einträge, Bilder und Layouts bleiben.</p>
           </div>
         </div>
         <form action={apply}>
@@ -38,7 +38,7 @@ export default function TrackCatalogPanel({ rows }: { rows: CatalogPreviewRow[] 
               <CountryFlag countryCode={row.countryCode} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold">{row.name}</span>
-                <span className="block truncate text-xs text-slate-400">{row.lengthKm.toLocaleString("de-DE")} km · {row.lapCount} Runden · {row.corners} Kurven{row.detail ? ` · ${row.detail}` : ""}</span>
+                <span className="block truncate text-xs text-slate-400">{row.lengthKm.toLocaleString("de-DE")} km · {row.lapCount} Runden (50 %) · {row.smZones == null ? "SM offen" : `${row.smZones} SM`}{row.detail ? ` · ${row.detail}` : ""}</span>
               </span>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${row.status === "neu" ? "bg-emerald-500/15 text-emerald-300" : row.status === "ergänzen" ? "bg-amber-500/15 text-amber-300" : "bg-slate-500/15 text-slate-400"}`}>{row.status}</span>
             </li>

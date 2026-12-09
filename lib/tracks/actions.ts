@@ -105,10 +105,10 @@ export type TrackCatalogState = { status: "idle" | "success" | "error"; message:
 /** Admin → Strecken: creates the FRL track package and completes matching tracks (never deletes, keeps entered values). */
 export async function applyTrackCatalogAction(_state: TrackCatalogState, _formData: FormData): Promise<TrackCatalogState> {
   const user = await requirePermission(Permission.ManageBranding);
-  const { planTrackCatalog, catalogNotes } = await import("@/lib/tracks/catalog");
+  const { planTrackCatalog, catalogNotes, halfDistanceLaps } = await import("@/lib/tracks/catalog");
   const prisma = getPrismaClient();
   const existing = await prisma.track.findMany({
-    select: { id: true, name: true, countryCode: true, lengthKm: true, lapCount: true, notes: true, visual: { select: { primaryColor: true, secondaryColor: true } } },
+    select: { id: true, name: true, countryCode: true, lengthKm: true, lapCount: true, smStraightModeZones: true, notes: true, visual: { select: { primaryColor: true, secondaryColor: true } } },
   });
   const plan = planTrackCatalog(existing);
   let created = 0;
@@ -120,7 +120,7 @@ export async function applyTrackCatalogAction(_state: TrackCatalogState, _formDa
       if (item.kind === "create") {
         await prisma.track.create({
           data: {
-            name: entry.name, countryCode: entry.countryCode, lengthKm: entry.lengthKm, lapCount: entry.lapCount, sectorCount: 3, notes: catalogNotes(entry), active: true,
+            name: entry.name, countryCode: entry.countryCode, lengthKm: entry.lengthKm, lapCount: halfDistanceLaps(entry), smStraightModeZones: entry.smZones, sectorCount: 3, notes: catalogNotes(entry), active: true,
             visual: { create: { primaryColor: entry.primaryColor, secondaryColor: entry.secondaryColor } },
           },
         });
@@ -132,8 +132,9 @@ export async function applyTrackCatalogAction(_state: TrackCatalogState, _formDa
           data: {
             ...(item.rename ? { name: entry.name } : {}),
             ...(track.lengthKm == null ? { lengthKm: entry.lengthKm } : {}),
-            ...(track.lapCount == null ? { lapCount: entry.lapCount } : {}),
-            ...(!track.notes?.trim() ? { notes: catalogNotes(entry) } : {}),
+            ...(item.fill.includes("Runden 50 %") ? { lapCount: halfDistanceLaps(entry) } : {}),
+            ...(item.fill.includes("SM-Zonen") ? { smStraightModeZones: entry.smZones } : {}),
+            ...(item.fill.includes("Infos") ? { notes: catalogNotes(entry) } : {}),
           },
         });
         if (item.fill.includes("Farben")) {
