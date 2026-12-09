@@ -50,7 +50,7 @@ export default async function CalendarPage({
   const user = await requirePermission(Permission.ViewMasterData);
   const params = await searchParams;
   if ((await getAppDesign()) === "remake") {
-    const remake = await getRemakeCalendarData(user.id, params.leagueId);
+    const remake = await getRemakeCalendarData(user.id);
     return (
       <AppLayout>
         <RemakeCalendar {...remake} />

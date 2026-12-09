@@ -1,21 +1,22 @@
 import "server-only";
 import { getPrismaClient } from "@/lib/db/prisma";
-import { getRemakeLeagues, getRemakeRaces, nextRemakeRace, type RemakeLeague, type RemakeRace } from "./races";
+import { getRemakeLeagues, getRemakeRaces, nextRemakeRace, type RemakeRace } from "./races";
+import { raceWeek, type RaceWeek } from "./race-week";
 
-/** League (from ?leagueId, else the user's own, else the first) and its current season's races. */
-export async function getRemakeCalendarData(userId: number, leagueParam: string | string[] | undefined) {
+/** One calendar for every league: the shared season's rounds, the week each round is raced in, the viewer's own start times. */
+export async function getRemakeCalendarData(userId: number) {
   const [leagues, own] = await Promise.all([
     getRemakeLeagues(),
     getPrismaClient().driver.findUnique({ where: { userId }, select: { leagueId: true } }),
   ]);
-  const wanted = Number(Array.isArray(leagueParam) ? leagueParam[0] : leagueParam);
-  const league: RemakeLeague | null =
-    leagues.find((item) => item.id === wanted) ?? leagues.find((item) => item.id === own?.leagueId) ?? leagues[0] ?? null;
-  const [season, races] = league?.seasonId
-    ? await Promise.all([
-        getPrismaClient().season.findUnique({ where: { id: league.seasonId }, select: { name: true } }),
-        getRemakeRaces(league.seasonId, league.id),
-      ])
-    : [null, [] as RemakeRace[]];
-  return { leagues, league, seasonName: season?.name ?? null, races, next: nextRemakeRace(races) };
+  const ownLeague = leagues.find((item) => item.id === own?.leagueId) ?? null;
+  const seasonId = ownLeague?.seasonId ?? leagues.find((item) => item.seasonId)?.seasonId ?? null;
+  if (!seasonId) return { seasonName: null, ownLeague, races: [] as RemakeRace[], weeks: {} as Record<number, RaceWeek>, next: null };
+  const [season, races, weekRows] = await Promise.all([
+    getPrismaClient().season.findUnique({ where: { id: seasonId }, select: { name: true } }),
+    getRemakeRaces(seasonId, ownLeague?.id ?? null),
+    getPrismaClient().race.findMany({ where: { seasonId }, select: { id: true, scheduledAt: true, leagueSchedules: { select: { scheduledAt: true } } } }),
+  ]);
+  const weeks = Object.fromEntries(weekRows.map((row) => [row.id, raceWeek(row.scheduledAt, row.leagueSchedules.map((item) => item.scheduledAt))]));
+  return { seasonName: season?.name ?? null, ownLeague, races, weeks, next: nextRemakeRace(races) };
 }
