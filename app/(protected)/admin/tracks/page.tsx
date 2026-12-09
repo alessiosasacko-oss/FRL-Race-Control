@@ -6,14 +6,24 @@ import CountryFlag from "@/components/ui/CountryFlag";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getTrackAdminData } from "@/lib/tracks/queries";
+import TrackCatalogPanel, { type CatalogPreviewRow } from "@/components/tracks/TrackCatalogPanel";
+import { planTrackCatalog } from "@/lib/tracks/catalog";
 
 export default async function TracksAdminPage() {
   await requirePermission(Permission.ManageBranding);
   const tracks = await getTrackAdminData();
+  const plan = planTrackCatalog(tracks.map((track) => ({ id: track.id, name: track.name, countryCode: track.countryCode, lengthKm: track.lengthKm, lapCount: track.lapCount, notes: track.notes, visual: track.visual ? { primaryColor: track.visual.primaryColor, secondaryColor: track.visual.secondaryColor } : null })));
+  const catalogRows: CatalogPreviewRow[] = plan.map((item) => ({
+    name: item.catalog.name, countryCode: item.catalog.countryCode, lengthKm: item.catalog.lengthKm, lapCount: item.catalog.lapCount, corners: item.catalog.corners,
+    primaryColor: item.catalog.primaryColor, secondaryColor: item.catalog.secondaryColor,
+    status: item.kind === "create" ? "neu" : item.kind === "update" ? "ergänzen" : "fertig",
+    detail: item.kind === "update" ? [item.rename ? `aus „${item.existing.name}“` : null, item.fill.length ? `+ ${item.fill.join(", ")}` : null].filter(Boolean).join(" ") : "",
+  }));
   return (
     <AppLayout>
       <div className="page-stack page-accent-race">
         <PageHeader title="Streckenverwaltung" eyebrow="Design & Branding" subtitle="Fachliche Streckendaten, Layouts und responsive Race-Weekend-Visuals zentral pflegen." icon={Map} />
+        <TrackCatalogPanel rows={catalogRows} />
         <details className="master-card" open={tracks.length === 0}>
           <summary className="cursor-pointer text-lg font-black">Neue Strecke anlegen</summary>
           <div className="mt-5 border-t border-[var(--color-border)] pt-5"><TrackForm /></div>

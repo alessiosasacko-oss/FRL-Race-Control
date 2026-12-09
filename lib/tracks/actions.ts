@@ -99,3 +99,58 @@ export async function deleteTrackAction(id: number): Promise<void> {
   await writeSystemAudit(getPrismaClient(), { actorId: user.id, action: "TRACK_DELETED", entityType: "Track", entityId: id });
   await revalidateTracks();
 }
+
+export type TrackCatalogState = { status: "idle" | "success" | "error"; message: string };
+
+/** Admin → Strecken: creates the FRL track package and completes matching tracks (never deletes, keeps entered values). */
+export async function applyTrackCatalogAction(_state: TrackCatalogState, _formData: FormData): Promise<TrackCatalogState> {
+  const user = await requirePermission(Permission.ManageBranding);
+  const { planTrackCatalog, catalogNotes } = await import("@/lib/tracks/catalog");
+  const prisma = getPrismaClient();
+  const existing = await prisma.track.findMany({
+    select: { id: true, name: true, countryCode: true, lengthKm: true, lapCount: true, notes: true, visual: { select: { primaryColor: true, secondaryColor: true } } },
+  });
+  const plan = planTrackCatalog(existing);
+  let created = 0;
+  let updated = 0;
+  const failed: string[] = [];
+  for (const item of plan) {
+    const entry = item.catalog;
+    try {
+      if (item.kind === "create") {
+        await prisma.track.create({
+          data: {
+            name: entry.name, countryCode: entry.countryCode, lengthKm: entry.lengthKm, lapCount: entry.lapCount, sectorCount: 3, notes: catalogNotes(entry), active: true,
+            visual: { create: { primaryColor: entry.primaryColor, secondaryColor: entry.secondaryColor } },
+          },
+        });
+        created++;
+      } else if (item.kind === "update") {
+        const track = item.existing;
+        await prisma.track.update({
+          where: { id: track.id },
+          data: {
+            ...(item.rename ? { name: entry.name } : {}),
+            ...(track.lengthKm == null ? { lengthKm: entry.lengthKm } : {}),
+            ...(track.lapCount == null ? { lapCount: entry.lapCount } : {}),
+            ...(!track.notes?.trim() ? { notes: catalogNotes(entry) } : {}),
+          },
+        });
+        if (item.fill.includes("Farben")) {
+          await prisma.trackVisual.upsert({
+            where: { trackId: track.id },
+            create: { trackId: track.id, primaryColor: entry.primaryColor, secondaryColor: entry.secondaryColor },
+            update: { primaryColor: entry.primaryColor, secondaryColor: entry.secondaryColor },
+          });
+        }
+        updated++;
+      }
+    } catch {
+      failed.push(entry.name);
+    }
+  }
+  await writeSystemAudit(prisma, { actorId: user.id, action: "TRACK_CATALOG_APPLIED", entityType: "Track", entityId: null, metadata: { created, updated, failed } });
+  await revalidateTracks();
+  if (failed.length) return { status: "error", message: `${created} angelegt, ${updated} ergänzt. Nicht möglich: ${failed.join(", ")}.` };
+  return { status: "success", message: created || updated ? `${created} Strecken angelegt, ${updated} ergänzt.` : "Alle Strecken sind schon vollständig." };
+}
