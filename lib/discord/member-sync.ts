@@ -1,5 +1,7 @@
 import "server-only";
 
+import { claimArchiveResults } from "@/lib/archive/archive";
+import { reconcileDriverCareerStatsMany } from "@/lib/drivers/career-stats";
 import { revalidatePath } from "next/cache";
 import { DriverLineupStatus, Role } from "@/domain/enums";
 import { Prisma } from "@/generated/prisma/client";
@@ -509,6 +511,18 @@ export async function runMemberSync(trigger: MemberSyncSummary["trigger"] | "log
       } catch (error: unknown) {
         summary.issues.push({ discordName: "Autobilder", message: `konnten nicht gelesen werden (${error instanceof Error ? error.message : "unbekannt"})` });
       }
+    }
+
+    // Old seasons: results stored under a name are linked once that person has a driver profile.
+    try {
+      const claimed = await claimArchiveResults();
+      if (claimed.driverIds.length) {
+        await reconcileDriverCareerStatsMany(claimed.driverIds);
+        revalidatePath("/statistiken");
+        revalidatePath("/drivers", "layout");
+      }
+    } catch (error: unknown) {
+      summary.issues.push({ discordName: "Archiv", message: `alte Ergebnisse konnten nicht zugeordnet werden (${error instanceof Error ? error.message : "unbekannt"})` });
     }
 
     if (summary.assigned || summary.removed || summary.renamed || summary.created || summary.rolesChanged || summary.principalsChanged || summary.accountsCreated || summary.cockpitsFilled || summary.rosterChanged || summary.avatarsUpdated || summary.carsUpdated?.length) {

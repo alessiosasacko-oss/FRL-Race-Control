@@ -5,15 +5,41 @@ import { archiveDriverKey, type ArchiveRace } from "./rows";
 
 const CREATE_CHUNK = 1000;
 
-/** Normalised app driver names → driver id (only names that belong to exactly one driver). */
+/**
+ * Normalised app driver names and EA / in-game names → driver id
+ * (only names that belong to exactly one driver).
+ */
 async function appDriverIdsByKey(): Promise<Map<string, number>> {
-  const drivers = await getPrismaClient().driver.findMany({ select: { id: true, name: true } });
+  const drivers = await getPrismaClient().driver.findMany({ select: { id: true, name: true, eaName: true } });
   const byKey = new Map<string, number | null>();
   for (const driver of drivers) {
-    const key = archiveDriverKey(driver.name);
-    byKey.set(key, byKey.has(key) ? null : driver.id);
+    for (const key of new Set([driver.name, driver.eaName].filter((name): name is string => Boolean(name?.trim())).map(archiveDriverKey))) {
+      byKey.set(key, byKey.has(key) && byKey.get(key) !== driver.id ? null : driver.id);
+    }
   }
   return new Map([...byKey].filter((entry): entry is [string, number] => entry[1] !== null));
+}
+
+/**
+ * Archive names without an app driver are kept as "temporary" drivers (name only).
+ * As soon as someone with that name or EA name has a driver profile (e.g. after
+ * signing up), their old results are linked here, the nation entered in the archive
+ * is copied to the profile, and the caller recalculates their career numbers.
+ */
+export async function claimArchiveResults(): Promise<{ driverIds: number[] }> {
+  const prisma = getPrismaClient();
+  const open = await prisma.archiveResult.findMany({ where: { driverId: null }, distinct: ["driverKey"], select: { driverKey: true } });
+  if (!open.length) return { driverIds: [] };
+  const appDrivers = await appDriverIdsByKey();
+  const claims = open.map((row) => [row.driverKey, appDrivers.get(row.driverKey)] as const).filter((entry): entry is readonly [string, number] => entry[1] !== undefined);
+  if (!claims.length) return { driverIds: [] };
+  const countries = await countriesByKey(claims.map(([key]) => key));
+  for (const [driverKey, driverId] of claims) {
+    await prisma.archiveResult.updateMany({ where: { driverKey, driverId: null }, data: { driverId } });
+    const countryCode = countries.get(driverKey);
+    if (countryCode) await prisma.driver.update({ where: { id: driverId }, data: { countryCode, flag: countryCode } });
+  }
+  return { driverIds: [...new Set(claims.map(([, driverId]) => driverId))] };
 }
 
 /** Nations already set for former drivers stay set when their next season is imported. */
@@ -194,8 +220,9 @@ export async function getArchiveOverview() {
 export async function knownDriverNames(limit = 400): Promise<string[]> {
   const prisma = getPrismaClient();
   const [drivers, archived] = await Promise.all([
-    prisma.driver.findMany({ select: { name: true } }),
+    prisma.driver.findMany({ select: { name: true, eaName: true } }),
     prisma.archiveResult.findMany({ distinct: ["driverKey"], select: { driverName: true }, take: limit }),
   ]);
-  return [...new Set([...drivers.map((driver) => driver.name), ...archived.map((row) => row.driverName)])].slice(0, limit);
+  const appNames = drivers.flatMap((driver) => [driver.eaName, driver.name]).filter((name): name is string => Boolean(name?.trim()));
+  return [...new Set([...appNames, ...archived.map((row) => row.driverName)])].slice(0, limit);
 }
