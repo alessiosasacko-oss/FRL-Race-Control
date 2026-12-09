@@ -44,7 +44,8 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
 
       <section aria-label="Deine Saison" className="relative overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] p-5">
         {driver ? (
-          <svg className="absolute right-0 top-0 h-full w-40 sm:w-56" viewBox="0 0 190 92" preserveAspectRatio="none" aria-hidden="true"><path fill={color(driver.team?.color, "#1460FF")} d="M62 0 L190 0 L190 92 L40 92 L58 84 L30 76 L60 68 L24 58 L56 50 L34 42 L62 34 L28 24 L58 16 L38 8 Z" /></svg>
+          // Soft wash in the team colour from the right edge, behind the driver picture.
+          <span aria-hidden="true" className="absolute inset-y-0 right-0 w-[85%] sm:w-[60%]" style={{ background: `radial-gradient(120% 150% at 100% 50%, ${color(driver.team?.color, "#1460FF")} 0%, ${color(driver.team?.color, "#1460FF")}b3 28%, ${color(driver.team?.color, "#1460FF")}40 58%, transparent 82%)` }} />
         ) : null}
         {driver ? (
           <span className="absolute right-5 top-1/2 -translate-y-1/2 flex rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)]">

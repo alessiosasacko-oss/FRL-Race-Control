@@ -11,7 +11,6 @@ type TeamRow = { position: number; points: number; wins: number; podiums: number
 type LeagueLink = { id: number; label: string; name: string; href: string; active: boolean };
 
 const pts = (value: number) => value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
-const BRUSH_RIGHT = "M62 0 L190 0 L190 92 L40 92 L58 84 L30 76 L60 68 L24 58 L56 50 L34 42 L62 34 L28 24 L58 16 L38 8 Z";
 
 function Pkt() {
   return <span className="pkt-badge ml-1 rounded-full bg-white px-1.5 py-0.5 align-middle text-[9px] font-black text-[#0A2A9E]">PKT</span>;
@@ -24,7 +23,7 @@ function PodiumCard({ row, leader }: { row: DriverRow; leader: boolean }) {
       href={`/drivers/${row.driver.id}`}
       className={`relative flex h-full min-h-[11.5rem] flex-col overflow-hidden rounded-[1.5rem] border p-4 transition hover:border-slate-400 ${leader ? "remake-hero min-h-[13rem] border-transparent sm:min-h-[15rem]" : "border-[var(--color-border)] bg-[var(--color-card)]"}`}
     >
-      {!leader ? <svg className="absolute right-0 top-0 h-[60%] w-[72%]" viewBox="0 0 190 92" preserveAspectRatio="none" aria-hidden="true"><path fill={color} d={BRUSH_RIGHT} /></svg> : null}
+      {!leader ? <span aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(110% 95% at 100% 0%, ${color} 0%, ${color}b3 26%, ${color}40 55%, transparent 80%)` }} /> : null}
       <span className="relative flex items-start justify-between gap-2">
         <span className="rounded-full bg-black/40 px-2.5 py-1 text-xs font-extrabold text-white">P{row.position}</span>
         <span className={`flex rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)] ${leader ? "" : "mr-1"}`}>
