@@ -100,12 +100,41 @@ export function claudeToolInput(body: unknown): unknown {
 export function geminiJson(body: unknown): unknown {
   const parts = (body as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] })?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts) ? parts.map((part) => (typeof part?.text === "string" ? part.text : "")).join("") : "";
+  return jsonFromText(text);
+}
+
+/**
+ * JSON object inside a model's text answer: plain, in a ```json block, or with
+ * words around it (models without a JSON mode, e.g. Gemma). Null when there is none.
+ */
+export function jsonFromText(text: string): unknown {
   if (!text) return null;
+  const cleaned = text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
   try {
-    return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    return JSON.parse(cleaned);
   } catch {
-    return null;
+    const start = cleaned.indexOf("{");
+    const end = cleaned.lastIndexOf("}");
+    if (start < 0 || end <= start) return null;
+    try {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    } catch {
+      return null;
+    }
   }
+}
+
+/** For models without a JSON mode: the answer format, appended to the prompt. */
+export function jsonOnlyInstruction(schema: object): string {
+  return `\n\nAnswer with exactly one JSON object and nothing else (no explanation, no markdown). It must follow this JSON schema:\n${JSON.stringify(schema)}`;
+}
+
+/** The JSON object of an OpenAI-style chat answer (Mistral). */
+export function chatCompletionJson(body: unknown): unknown {
+  const content = (body as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return jsonFromText(content);
+  if (Array.isArray(content)) return jsonFromText(content.map((part) => (typeof (part as { text?: unknown })?.text === "string" ? (part as { text: string }).text : "")).join(""));
+  return null;
 }
 
 /** Reads the Claude tool answer; anything unexpected is dropped instead of trusted. */
@@ -114,14 +143,29 @@ export function parseVisionResponse(body: unknown): VisionReading | null {
 }
 
 /** Free alternative: Google Gemini (JSON answer in the first text part). */
-export function geminiRequestBody(input: { mediaType: VisionMediaType; base64: string; prompt: string; responseSchema?: object }) {
+export function geminiRequestBody(input: { mediaType: VisionMediaType; base64: string; prompt: string; responseSchema?: object; /** Gemma: no JSON mode, the format is in the prompt */ plainJson?: boolean }) {
   return {
     contents: [{ role: "user", parts: [{ inline_data: { mime_type: input.mediaType, data: input.base64 } }, { text: input.prompt }] }],
-    generationConfig: {
-      temperature: 0,
-      responseMimeType: "application/json",
-      responseSchema: input.responseSchema ?? archiveGeminiSchema,
-    },
+    generationConfig: input.plainJson
+      ? { temperature: 0 }
+      : { temperature: 0, responseMimeType: "application/json", responseSchema: input.responseSchema ?? archiveGeminiSchema },
+  };
+}
+
+/** Mistral (OpenAI-style chat with an image). */
+export function mistralRequestBody(input: { model: string; mediaType: VisionMediaType; base64: string; prompt: string }) {
+  return {
+    model: input.model,
+    temperature: 0,
+    max_tokens: 4096,
+    response_format: { type: "json_object" },
+    messages: [{
+      role: "user",
+      content: [
+        { type: "text", text: input.prompt },
+        { type: "image_url", image_url: `data:${input.mediaType};base64,${input.base64}` },
+      ],
+    }],
   };
 }
 

@@ -70,3 +70,13 @@ test("the free Gemini answer (JSON text) is read the same way", async () => {
   assert.equal(parseGeminiResponse({ candidates: [{ content: { parts: [{ text: "not json" }] } }] }), null);
   assert.equal(parseGeminiResponse({}), null);
 });
+
+test("JSON is found in chatty or fenced answers (Gemma, Mistral)", async () => {
+  const { jsonFromText, chatCompletionJson, geminiRequestBody } = await import("./vision-format");
+  assert.deepEqual(jsonFromText("Hier ist das Ergebnis:\n```json\n{\"kind\":\"race\",\"rows\":[]}\n```"), { kind: "race", rows: [] });
+  assert.deepEqual(jsonFromText("Sure! {\"kind\":\"other\",\"rows\":[]} Hope this helps."), { kind: "other", rows: [] });
+  assert.equal(jsonFromText("no json here"), null);
+  assert.deepEqual(chatCompletionJson({ choices: [{ message: { content: "{\"kind\":\"race\",\"rows\":[]}" } }] }), { kind: "race", rows: [] });
+  const plain = geminiRequestBody({ mediaType: "image/jpeg", base64: "AA", prompt: "p", plainJson: true });
+  assert.deepEqual(plain.generationConfig, { temperature: 0 });
+});
