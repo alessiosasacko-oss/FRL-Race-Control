@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { CSSProperties } from "react";
 import AppBackground from "@/components/design/AppBackground";
 import type { DesignThemeConfig, ThemeMode } from "@/lib/design/theme";
 import { themeCssVariables } from "@/lib/design/presentation";
-import { NEU_THEME_VARIABLES, type AppDesign } from "@/lib/design/app-design";
+import { NEU_THEME_VARIABLES, REMAKE_OWN_COLORS, type AppDesign } from "@/lib/design/app-design";
 import { appSpecialInfo, type AppSpecial } from "@/lib/design/app-look";
 import SpecialEffects from "@/components/design/SpecialEffects";
 
@@ -48,9 +48,11 @@ export default function ThemeSurface({
     };
   }, [mode]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const neu = design === "remake";
-  // The new look is dark only.
-  const resolvedMode = neu ? "DARK" : mode === "SYSTEM" ? systemMode : mode;
+  // Classic resolves "system" in the browser; the remake does it in CSS (prefers-color-scheme), so there is no flash.
+  const resolvedMode = mode === "SYSTEM" ? systemMode : mode;
+  const modeAttribute = neu && mode === "SYSTEM" ? "system" : resolvedMode.toLowerCase();
   const backgroundEnabled = neu ? false : scope === "PROTECTED_APP"
     ? config.backgroundSettings.scopes.includes("PROTECTED_APP") || (pathname === "/dashboard" && config.backgroundSettings.scopes.includes("DASHBOARD"))
     : config.backgroundSettings.scopes.includes(scope);
@@ -101,10 +103,12 @@ export default function ThemeSurface({
         : settings.density === "COMFORTABLE"
           ? "1.14"
           : "1";
+    const tokens = themeCssVariables(config, neu ? "DARK" : resolvedMode);
+    if (neu) for (const key of REMAKE_OWN_COLORS) delete tokens[key];
     return {
-      ...themeCssVariables(config, resolvedMode),
+      ...tokens,
       "--radius-card": radius,
-      "--shadow-card": shadow,
+      ...(neu ? {} : { "--shadow-card": shadow }),
       "--glow-strength": glow,
       "--spacing-density": density,
       "--heading-weight": settings.headingWeight,
@@ -118,12 +122,28 @@ export default function ThemeSurface({
     };
   }, [config, resolvedMode, neu, special]);
 
+  // Browser bar / iPhone status bar in the app's background colour (also when the device switches light ↔ dark).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      const background = getComputedStyle(root).getPropertyValue("--color-background").trim();
+      if (!background) return;
+      document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", background));
+    };
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [design, mode, special, resolvedMode]);
+
   return (
     <div
+      ref={rootRef}
       className="theme-root relative isolate min-h-screen overflow-x-clip"
       data-design={design}
       data-special={special ? special.toLowerCase() : undefined}
-      data-theme-mode={resolvedMode.toLowerCase()}
+      data-theme-mode={modeAttribute}
       data-density={config.componentSettings.density.toLowerCase()}
       data-texture={config.componentSettings.texture.toLowerCase()}
       data-texture-scope={config.componentSettings.textureScope.toLowerCase()}

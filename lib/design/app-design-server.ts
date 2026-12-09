@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { APP_DESIGN_COOKIE, type AppDesign } from "./app-design";
+import { APP_DESIGN_COOKIE, COLOR_MODE_COOKIE, parseColorMode, type AppDesign, type ColorMode } from "./app-design";
 import { activeSpecial, resolveAppDesign, type AppSpecial } from "./app-look";
 import { getAppLook } from "./app-look-server";
 
@@ -13,4 +13,9 @@ export async function getAppDesign(): Promise<AppDesign> {
 /** The special design (Christmas …) that is on right now, or null. */
 export async function getActiveSpecial(): Promise<Exclude<AppSpecial, "NONE"> | null> {
   return activeSpecial(await getAppLook());
+}
+
+/** Remake brightness for this device (default: like the device). */
+export async function getColorMode(): Promise<ColorMode> {
+  return parseColorMode((await cookies()).get(COLOR_MODE_COOKIE)?.value);
 }

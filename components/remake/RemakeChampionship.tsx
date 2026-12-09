@@ -14,7 +14,7 @@ const pts = (value: number) => value.toLocaleString("de-DE", { maximumFractionDi
 const BRUSH_RIGHT = "M62 0 L190 0 L190 92 L40 92 L58 84 L30 76 L60 68 L24 58 L56 50 L34 42 L62 34 L28 24 L58 16 L38 8 Z";
 
 function Pkt() {
-  return <span className="ml-1 rounded-full bg-white px-1.5 py-0.5 align-middle text-[9px] font-black text-[#0A2A9E]">PKT</span>;
+  return <span className="pkt-badge ml-1 rounded-full bg-white px-1.5 py-0.5 align-middle text-[9px] font-black text-[#0A2A9E]">PKT</span>;
 }
 
 function PodiumCard({ row, leader }: { row: DriverRow; leader: boolean }) {

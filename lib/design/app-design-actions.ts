@@ -7,7 +7,7 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { getCurrentUser, requireAuthenticatedUser } from "@/lib/auth/session";
 import { writeSystemAudit } from "@/lib/audit/system";
 import { getPrismaClient } from "@/lib/db/prisma";
-import { APP_DESIGN_COOKIE, parseAppDesign } from "./app-design";
+import { APP_DESIGN_COOKIE, COLOR_MODE_COOKIE, parseAppDesign, parseColorMode } from "./app-design";
 import { appSpecialInfo, berlinLocalToDate, parseAppSpecial } from "./app-look";
 import { forgetAppLook, getAppLook } from "./app-look-server";
 
@@ -22,6 +22,16 @@ export async function setAppDesignAction(formData: FormData): Promise<void> {
   (await cookies()).set(APP_DESIGN_COOKIE, design, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365, httpOnly: false });
   revalidatePath("/", "layout");
   redirect(target);
+}
+
+/** Remake brightness for this device: Hell, Dunkel or wie das Gerät. */
+export async function setColorModeAction(formData: FormData): Promise<void> {
+  await requireAuthenticatedUser();
+  const mode = parseColorMode(String(formData.get("mode") ?? ""));
+  (await cookies()).set(COLOR_MODE_COOKIE, mode, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365, httpOnly: false });
+  revalidatePath("/", "layout");
+  const back = String(formData.get("back") ?? "/settings");
+  redirect(back.startsWith("/") && !back.startsWith("//") ? back : "/settings");
 }
 
 export type PublishLookState = { status: "idle" | "success" | "error"; message: string };

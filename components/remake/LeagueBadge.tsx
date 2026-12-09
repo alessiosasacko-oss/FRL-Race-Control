@@ -19,5 +19,8 @@ export default function LeagueBadge({ code, color, className = "" }: { code: str
 /** Pill style for league switches: filled in the league colour when active, outlined otherwise. */
 export function leagueChipStyle(code: string, active: boolean, color?: string | null): React.CSSProperties {
   const accent = leagueAccentColor({ code, color });
-  return active ? { background: accent, borderColor: accent, color: textOn(accent) } : { borderColor: `${accent}66`, color: accent };
+  // Inactive: league colour as text; the light mode darkens it via --chip-text (globals.css) so yellow stays readable.
+  return active
+    ? { background: accent, borderColor: accent, color: textOn(accent) }
+    : ({ borderColor: `${accent}66`, "--chip": accent, color: "var(--chip-text, var(--chip))" } as React.CSSProperties);
 }

@@ -47,7 +47,7 @@ function TeamLogoComponent({
         role="img"
         aria-label={`${teamName} Logo-Platzhalter`}
         title={teamName}
-        className={`${shared} font-black tracking-tight text-white shadow-inner`}
+        className={`on-color ${shared} font-black tracking-tight text-white shadow-inner`}
         style={{ backgroundColor: primaryColor ?? "#2563EB" }}
       >
         {initials(teamName, shortName)}
