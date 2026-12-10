@@ -3,7 +3,7 @@ import { Archive, BarChart3 } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import ArchiveImporter from "@/components/archive/ArchiveImporter";
 import ArchiveManager from "@/components/archive/ArchiveManager";
-import DiscordArchiveImport from "@/components/archive/DiscordArchiveImport";
+import RltArchiveImport from "@/components/archive/RltArchiveImport";
 import PageHeader from "@/components/ui/PageHeader";
 import { getArchiveOverview } from "@/lib/archive/archive";
 import { visionConfigured } from "@/lib/archive/vision";
@@ -28,7 +28,7 @@ export default async function ArchivePage() {
         >
           <Link href="/statistiken" className="wizard-secondary-button"><BarChart3 size={17} />Statistiken ansehen</Link>
         </PageHeader>
-        <DiscordArchiveImport visionReady={visionConfigured()} />
+        <RltArchiveImport />
         <div data-tour="archive-import">
           <ArchiveImporter visionReady={visionConfigured()} />
         </div>
