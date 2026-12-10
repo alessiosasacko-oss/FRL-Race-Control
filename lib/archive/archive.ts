@@ -69,7 +69,11 @@ async function linkedDriverIdsByKey(keys: readonly string[]): Promise<Map<string
  * completely, so importing the same screenshot twice never doubles anything.
  * Returns every app driver whose career numbers have to be recalculated.
  */
-export async function importArchiveRaces(races: readonly ArchiveRace[]) {
+/**
+ * Saves archive races (same season, league and round are replaced).
+ * `countryOverrides`: nation per driver key from the source (e.g. Racing League Tools).
+ */
+export async function importArchiveRaces(races: readonly ArchiveRace[], countryOverrides: ReadonlyMap<string, string> = new Map()) {
   const prisma = getPrismaClient();
   const keys = [...new Set(races.flatMap((race) => race.results.map((result) => result.driverKey)))];
   const [linked, appDrivers, countries] = await Promise.all([linkedDriverIdsByKey(keys), appDriverIdsByKey(), countriesByKey(keys)]);
@@ -112,7 +116,7 @@ export async function importArchiveRaces(races: readonly ArchiveRace[]) {
           driverKey: result.driverKey,
           driverId: driverIdFor(result.driverKey),
           teamName: result.team,
-          countryCode: countries.get(result.driverKey) ?? null,
+          countryCode: countryOverrides.get(result.driverKey) ?? countries.get(result.driverKey) ?? null,
           pole: result.pole,
           fastestLap: result.fastestLap,
           points: result.points,
@@ -136,6 +140,16 @@ export async function importArchiveRaces(races: readonly ArchiveRace[]) {
       unlinkedNames: new Set(rows.filter((row) => row.driverId === null).map((row) => row.driverKey)).size,
     };
   }, { timeout: 120_000, maxWait: 15_000 });
+
+  // The source knows the nation (e.g. Racing League Tools): app drivers get it on their profile too.
+  const nations = new Map<number, string>();
+  for (const [key, countryCode] of countryOverrides) {
+    const driverId = driverIdFor(key);
+    if (driverId) nations.set(driverId, countryCode);
+  }
+  for (const [id, countryCode] of nations) {
+    await prisma.driver.update({ where: { id }, data: { countryCode, flag: countryCode } });
+  }
 
   return outcome;
 }

@@ -5,7 +5,7 @@ import { normalizeCountryCode } from "@/lib/countries";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { reconcileDriverCareerStatsMany } from "@/lib/drivers/career-stats";
-import { deleteArchiveSeason, importArchiveRaces, linkArchiveDriver } from "./archive";
+import { claimArchiveResults, deleteArchiveSeason, importArchiveRaces, linkArchiveDriver } from "./archive";
 import { ARCHIVE_LIMITS, archiveDriverKey, validateArchiveRows, type ArchiveRowDraft } from "./rows";
 
 export type ArchiveActionState = { status: "idle" | "success" | "error"; message: string };
@@ -42,6 +42,23 @@ function draftsFrom(value: FormDataEntryValue | null): ArchiveRowDraft[] | null 
   }
 }
 
+/** Optional nation per driver name (from a Racing League Tools file), keyed like the archive. */
+function countriesFrom(value: FormDataEntryValue | null): Map<string, string> {
+  const map = new Map<string, string>();
+  if (typeof value !== "string" || !value || value.length > 200_000) return map;
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return map;
+    for (const [name, code] of Object.entries(parsed as Record<string, unknown>).slice(0, 2000)) {
+      const country = typeof code === "string" ? normalizeCountryCode(code) : null;
+      if (country && name.trim()) map.set(archiveDriverKey(name), country);
+    }
+  } catch {
+    // No nations: the import still works.
+  }
+  return map;
+}
+
 /** Imports the checked table. Existing races (same season, league, round) are replaced. */
 export async function importArchiveAction(_previous: ArchiveActionState, formData: FormData): Promise<ArchiveActionState> {
   await requirePermission(Permission.ManageResults);
@@ -51,8 +68,9 @@ export async function importArchiveAction(_previous: ArchiveActionState, formDat
   if (errors.length) return { status: "error", message: `Bitte zuerst ${errors.length} Fehler in der Tabelle beheben.` };
   if (!rowCount) return { status: "error", message: "Die Tabelle ist leer." };
   try {
-    const result = await importArchiveRaces(races);
-    await reconcileDriverCareerStatsMany(result.affectedDriverIds);
+    const result = await importArchiveRaces(races, countriesFrom(formData.get("countries")));
+    const claimed = await claimArchiveResults();
+    await reconcileDriverCareerStatsMany([...result.affectedDriverIds, ...claimed.driverIds]);
     refresh();
     const replaced = result.replacedResults ? ` (${result.replacedResults} alte Einträge ersetzt)` : "";
     const unlinked = result.unlinkedNames ? ` ${result.unlinkedNames} Namen ohne App-Fahrer – unten bei „Fahrer zuordnen“ prüfen.` : "";
