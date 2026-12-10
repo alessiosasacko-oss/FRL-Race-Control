@@ -31,7 +31,11 @@ export async function claimArchiveResults(): Promise<{ driverIds: number[] }> {
   const open = await prisma.archiveResult.findMany({ where: { driverId: null }, distinct: ["driverKey"], select: { driverKey: true } });
   if (!open.length) return { driverIds: [] };
   const appDrivers = await appDriverIdsByKey();
-  const claims = open.map((row) => [row.driverKey, appDrivers.get(row.driverKey)] as const).filter((entry): entry is readonly [string, number] => entry[1] !== undefined);
+  const claims: [string, number][] = [];
+  for (const row of open as { driverKey: string }[]) {
+    const driverId = appDrivers.get(row.driverKey);
+    if (driverId !== undefined) claims.push([row.driverKey, driverId]);
+  }
   if (!claims.length) return { driverIds: [] };
   const countries = await countriesByKey(claims.map(([key]) => key));
   for (const [driverKey, driverId] of claims) {
