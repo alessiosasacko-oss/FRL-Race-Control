@@ -16,6 +16,7 @@ type Organization = {
   logoUrl: string | null;
   carImageUrl: string | null;
   principalName: string;
+  coPrincipalName?: string | null;
   leagues: TeamLeague[];
 };
 
@@ -74,6 +75,7 @@ export default function RemakeTeams({
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-xl font-extrabold leading-tight">{team.name}</h2>
                   <p className="truncate text-xs text-[var(--color-text-muted)]">Teamchef: {team.principalName}</p>
+                  {team.coPrincipalName ? <p className="truncate text-xs text-[var(--color-text-muted)]">Co-Teamchef: {team.coPrincipalName}</p> : null}
                 </div>
                 {href ? (
                   <Link href={href} aria-label={`${team.name} ansehen`} className="grid size-11 shrink-0 place-items-center rounded-full border border-[var(--color-border)] text-[var(--color-text-muted)] transition hover:text-white">
