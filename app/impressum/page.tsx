@@ -29,16 +29,8 @@ export default async function ImpressumPage() {
 
           <div className="mt-10 space-y-8 text-base leading-7 text-slate-300">
             <section>
-              <h2 className="text-lg font-bold text-white">Angaben gemäß § 18 Abs. 1 MStV</h2>
-              <address className="mt-3 not-italic">
-                {IMPRINT.name}
-                <br />
-                {IMPRINT.street}
-                <br />
-                {IMPRINT.city}
-                <br />
-                {IMPRINT.country}
-              </address>
+              <h2 className="text-lg font-bold text-white">Verantwortlich</h2>
+              <p className="mt-3">{IMPRINT.name}</p>
             </section>
 
             <section>

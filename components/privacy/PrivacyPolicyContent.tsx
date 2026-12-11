@@ -10,7 +10,7 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          Verantwortlich für die FRL Race Control ist {IMPRINT.name}, {IMPRINT.street}, {IMPRINT.city}, E-Mail:{" "}
+          Verantwortlich für die FRL Race Control ist {IMPRINT.name}, E-Mail:{" "}
           <a href={`mailto:${IMPRINT.email}`} className="break-all font-semibold text-white underline underline-offset-2">{IMPRINT.email}</a>. Die App ist ein privates, nicht-kommerzielles
           Angebot für Mitglieder der F1 Realistic League (FRL).
         </p>
