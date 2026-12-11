@@ -1,3 +1,4 @@
+import { IMPRINT } from "@/lib/legal/imprint";
 import { PRIVACY_UPDATED_LABEL } from "@/lib/privacy/policy";
 
 type Section = { title: string; body: React.ReactNode };
@@ -6,11 +7,17 @@ const sections: Section[] = [
   {
     title: "1. Wer ist verantwortlich?",
     body: (
-      <p>
-        Verantwortlich für die FRL Race Control ist die Leitung der F1 Realistic League (FRL). Die App ist ein
-        privates, nicht-kommerzielles Angebot für Mitglieder des FRL-Discords. Erreichbar sind wir über den
-        FRL-Discord-Server – per Ticket oder per Nachricht an die Liga-Leitung.
-      </p>
+      <>
+        <p>
+          Verantwortlich für die FRL Race Control ist {IMPRINT.name}, {IMPRINT.street}, {IMPRINT.city}, E-Mail:{" "}
+          <a href={`mailto:${IMPRINT.email}`} className="break-all font-semibold text-white underline underline-offset-2">{IMPRINT.email}</a>. Die App ist ein privates, nicht-kommerzielles
+          Angebot für Mitglieder der F1 Realistic League (FRL).
+        </p>
+        <p>
+          Erreichbar sind wir per E-Mail oder über den FRL-Discord-Server – per Ticket oder per Nachricht an die
+          Liga-Leitung.
+        </p>
+      </>
     ),
   },
   {

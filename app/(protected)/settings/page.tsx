@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { FileText, RefreshCw, ShieldCheck } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import SettingsForms from "@/components/settings/SettingsForms";
 import LoginSecurityPanel from "@/components/settings/LoginSecurityPanel";
@@ -121,6 +121,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Link href="/datenschutz" className="wizard-secondary-button">
               <ShieldCheck size={17} />
               Datenschutzerklärung
+            </Link>
+            <Link href="/impressum" className="wizard-secondary-button">
+              <FileText size={17} />
+              Impressum
             </Link>
           </div>
         </section>

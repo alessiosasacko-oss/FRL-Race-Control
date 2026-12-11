@@ -4,6 +4,7 @@ const publicRoutes = new Set([
   "/",
   "/login",
   "/datenschutz",
+  "/impressum",
   "/offline",
   "/start",
   "/manifest.webmanifest",

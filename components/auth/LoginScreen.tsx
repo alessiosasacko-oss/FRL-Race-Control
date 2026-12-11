@@ -88,7 +88,10 @@ export default async function LoginScreen({ callbackUrl, error, privacyDeclined,
               <Link href="/datenschutz" className="text-slate-300 underline underline-offset-2 hover:text-white">
                 Datenschutzerklärung
               </Link>
-              .
+              .{" "}
+              <Link href="/impressum" className="text-slate-300 underline underline-offset-2 hover:text-white">
+                Impressum
+              </Link>
             </p>
           </section>
         </div>
