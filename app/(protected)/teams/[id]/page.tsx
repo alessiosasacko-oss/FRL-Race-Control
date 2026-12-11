@@ -65,7 +65,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
               <form action={`/teams/${id}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><select name="seasonId" defaultValue={team.season?.id ?? ""} aria-label="Saison" className="form-control min-h-11 !rounded-full !py-2">{team.seasons.map((season) => <option key={season.id} value={season.id}>{season.name}</option>)}</select><button className="wizard-secondary-button min-h-11">Saison</button></form>
             </div>
             <dl className="grid grid-cols-2 border-t border-[var(--color-border)] sm:grid-cols-4">
-              {([["Stammfahrer", primaries.length], ["Ersatzfahrer", substitutes.length], ["Ligen", team.leagues.filter((league) => league.primaryDrivers.length || league.substitutes.length).length], ["Teamchef", team.principalName]] as Array<[string, React.ReactNode]>).map(([label, value]) => (
+              {([["Stammfahrer", primaries.length], ["Ersatzfahrer", substitutes.length], ["Ligen", team.leagues.filter((league) => league.primaryDrivers.length || league.substitutes.length).length], ["Teamchef", <>{team.principalName}{team.coPrincipalName ? <span className="block truncate text-xs font-semibold text-[var(--color-text-muted)]">Co-Teamchef: {team.coPrincipalName}</span> : null}</>]] as Array<[string, React.ReactNode]>).map(([label, value]) => (
                 <div key={label} className="min-w-0 border-[var(--color-border)] px-5 py-3 odd:border-r sm:border-r sm:last:border-r-0"><dt className="text-xs text-[var(--color-text-muted)]">{label}</dt><dd className="m-0 truncate text-xl font-extrabold">{value}</dd></div>
               ))}
             </dl>
@@ -87,7 +87,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
               <form action={`/teams/${id}`} className="grid gap-2 sm:grid-cols-[1fr_auto]"><select name="seasonId" defaultValue={team.season?.id ?? ""} className="form-control">{team.seasons.map((season) => <option key={season.id} value={season.id}>{season.name}</option>)}</select><button className="wizard-secondary-button">Saison</button></form>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Metric label="Stammfahrer" value={primaries.length} /><Metric label="Ersatzfahrer" value={substitutes.length} /><Metric label="Ligen" value={team.leagues.filter((league) => league.primaryDrivers.length || league.substitutes.length).length} /><Metric label="Teamchef" value={team.principalName} />
+              <Metric label="Stammfahrer" value={primaries.length} /><Metric label="Ersatzfahrer" value={substitutes.length} /><Metric label="Ligen" value={team.leagues.filter((league) => league.primaryDrivers.length || league.substitutes.length).length} /><Metric label="Teamchef" value={<>{team.principalName}{team.coPrincipalName ? <span className="mt-1 block text-xs font-semibold text-slate-400">Co-Teamchef: {team.coPrincipalName}</span> : null}</>} />
             </div>
           </div>
         </section>
@@ -132,7 +132,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
           )}
         </section>
 
-        <aside className="surface-panel p-5"><MessageCircle size={21} className="text-blue-300" /><h2 className="mt-3 font-bold text-white">Teamchef</h2><p className="mt-2 text-sm text-slate-400">{team.principalName}</p></aside>
+        <aside className="surface-panel p-5"><MessageCircle size={21} className="text-blue-300" /><h2 className="mt-3 font-bold text-white">Teamchef</h2><p className="mt-2 text-sm text-slate-400">{team.principalName}</p>{team.coPrincipalName ? <><h2 className="mt-4 font-bold text-white">Co-Teamchef</h2><p className="mt-2 text-sm text-slate-400">{team.coPrincipalName}</p></> : null}</aside>
       </div>
     </AppLayout>
   );

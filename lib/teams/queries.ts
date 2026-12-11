@@ -46,7 +46,7 @@ export async function getGlobalTeamOverview(input: {
       seasons: {
         where: { seasonId: season.id },
         take: 1,
-        include: { principal: { select: { displayName: true } } },
+        include: { principal: { select: { displayName: true } }, coPrincipal: { select: { displayName: true } } },
       },
       driverAssignments: {
         where: { seasonId: season.id },
@@ -96,6 +96,8 @@ export async function getGlobalTeamOverview(input: {
         organization.seasons[0]?.principal?.displayName ??
         organization.teams.find((team) => team.principal)?.principal?.displayName ??
         "Nicht zugewiesen",
+      /** Co-Teamchef of this season (null = none). */
+      coPrincipalName: organization.seasons[0]?.coPrincipal?.displayName ?? null,
       leagues: leagues.map((league) => {
         const drivers = organization.driverAssignments
           .filter((assignment) => assignment.leagueId === league.id)
