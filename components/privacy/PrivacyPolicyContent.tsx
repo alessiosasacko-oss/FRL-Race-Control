@@ -125,7 +125,8 @@ const sections: Section[] = [
           </li>
           <li>Push-Dienste von Apple, Google oder Mozilla – nur wenn du Push-Benachrichtigungen einschaltest</li>
           <li>
-            E-Mail-Versand per SMTP über den E-Mail-Anbieter der Liga – nur wenn du E-Mail-Benachrichtigungen nutzt
+            GMX (1&amp;1 Mail &amp; Media GmbH, Deutschland) – E-Mail-Versand, nur wenn du E-Mail-Benachrichtigungen
+            nutzt
           </li>
         </ul>
         <p>
