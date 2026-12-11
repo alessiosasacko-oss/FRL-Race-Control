@@ -81,6 +81,21 @@ export async function importArchiveAction(_previous: ArchiveActionState, formDat
   }
 }
 
+/** Links every archived name that matches exactly one app driver (also without "F2" etc.). */
+export async function autoLinkArchiveAction(_previous: ArchiveActionState, _formData: FormData): Promise<ArchiveActionState> {
+  await requirePermission(Permission.ManageResults);
+  try {
+    const claimed = await claimArchiveResults();
+    await reconcileDriverCareerStatsMany(claimed.driverIds);
+    refresh();
+    return claimed.names
+      ? { status: "success", message: `${claimed.names} Namen automatisch mit App-Fahrern verknüpft.` }
+      : { status: "success", message: "Keine weiteren eindeutigen Treffer gefunden – die übrigen Namen bitte von Hand zuordnen." };
+  } catch {
+    return { status: "error", message: "Die automatische Zuordnung ist fehlgeschlagen." };
+  }
+}
+
 /** Links an archived name to an app driver ("" removes the link). */
 export async function linkArchiveDriverAction(_previous: ArchiveActionState, formData: FormData): Promise<ArchiveActionState> {
   await requirePermission(Permission.ManageResults);

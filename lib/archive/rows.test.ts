@@ -85,3 +85,20 @@ test("pasted spreadsheet tables (tabs) and CSV (semicolon) are read via the head
 
   assert.match(parseArchiveTable("Runde;Team\n1;Ferrari").error ?? "", /Platz/);
 });
+
+test("app driver names match the archive without league and role tags", async () => {
+  const { archiveDriverKeyWithoutTags } = await import("./rows");
+  assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco F2"), "alessio losacco");
+  assert.equal(archiveDriverKeyWithoutTags("[F2] Alessio Losacco"), "alessio losacco");
+  assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco | FRL-F3 Reserve"), "alessio losacco");
+  assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco (F1/F2)"), "alessio losacco");
+  assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco - F4"), "alessio losacco");
+  assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco-F2"), "alessio losacco");
+  assert.equal(archiveDriverKeyWithoutTags("Jannik Fränzel F5 Ersatzfahrer"), "jannik franzel");
+  // Nothing to remove, or only tags: no extra key.
+  assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco"), null);
+  assert.equal(archiveDriverKeyWithoutTags("F2"), null);
+  // Real names that only look similar stay untouched.
+  assert.equal(archiveDriverKeyWithoutTags("Finn Finnbo"), null);
+  assert.equal(archiveDriverKeyWithoutTags("Fabio Costa"), null);
+});
