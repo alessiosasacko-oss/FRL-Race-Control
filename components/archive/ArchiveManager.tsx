@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Archive, Link2, Trash2, UserRound } from "lucide-react";
-import { deleteArchiveSeasonAction, linkArchiveDriverAction, type ArchiveActionState } from "@/lib/archive/actions";
+import { Archive, Link2, Trash2, UserRound, Wand2 } from "lucide-react";
+import { autoLinkArchiveAction, deleteArchiveSeasonAction, linkArchiveDriverAction, type ArchiveActionState } from "@/lib/archive/actions";
 import type { ArchiveOverview } from "@/lib/archive/archive";
 import CountrySelect from "@/components/ui/CountrySelect";
 
@@ -72,6 +72,19 @@ function NameRow({ person, drivers }: { person: ArchiveOverview["names"][number]
   );
 }
 
+function AutoLink() {
+  const [state, action, pending] = useActionState(autoLinkArchiveAction, initialState);
+  return (
+    <form action={action} className="space-y-2">
+      <button disabled={pending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500/40 px-4 text-sm font-bold text-blue-200 hover:bg-blue-500/10 disabled:opacity-60 sm:w-auto">
+        <Wand2 size={16} />{pending ? "Prüft …" : "Automatisch zuordnen"}
+      </button>
+      <p className="text-xs text-slate-500">Verknüpft jeden Namen, der genau einem App-Fahrer entspricht – auch wenn dort ein Liga-Kürzel wie „F2“ oder „Reserve“ dahintersteht.</p>
+      <Status state={state} />
+    </form>
+  );
+}
+
 export default function ArchiveManager({ overview }: { overview: ArchiveOverview }) {
   const [showAll, setShowAll] = useState(false);
   const unlinked = overview.names.filter((person) => person.driverId === null).length;
@@ -92,6 +105,7 @@ export default function ArchiveManager({ overview }: { overview: ArchiveOverview
           Fahrer ohne Konto bleiben einfach unter ihrem Namen in der Statistik. Ist jemand heute noch in der App (oder hieß früher anders), hier verknüpfen – dann zählen alte und neue Ergebnisse zusammen.
           {unlinked ? ` ${unlinked} Namen sind nicht verknüpft.` : ""}
         </p>
+        {unlinked ? <AutoLink /> : null}
         {names.length ? (
           <ul className="space-y-2">{names.map((person) => <NameRow key={person.driverKey} person={person} drivers={overview.drivers} />)}</ul>
         ) : (

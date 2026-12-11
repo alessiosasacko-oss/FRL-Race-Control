@@ -79,6 +79,26 @@ export function archiveDriverKey(name: string): string {
     .slice(0, ARCHIVE_LIMITS.name);
 }
 
+/** League and role tags in app / Discord names: "F2", "FRL-F3", "Reserve", "Ersatzfahrer" … */
+const NAME_TAG = /^(?:(?:frl[-_]?)?f\d{1,2}|frl|reserve|res|ersatz|ersatzfahrer|rookie|stammfahrer)$/;
+
+/**
+ * Key of an app driver name without league / role tags, so "Alessio Losacco F2",
+ * "[F2] Alessio Losacco" or "Alessio Losacco | F3 Reserve" find "Alessio Losacco"
+ * in the archive. Returns null when nothing was removed (or nothing would be left).
+ */
+export function archiveDriverKeyWithoutTags(name: string): string | null {
+  const full = archiveDriverKey(name);
+  const words = full
+    .split(/[\s|/()[\]{},;:•·]+/)
+    .map((word) => word.replace(/^[-–—_.]+|[-–—_.]+$/g, ""))
+    .map((word) => word.replace(/-(?:frl[-_]?)?f\d{1,2}$/, ""))
+    .filter((word) => word && !NAME_TAG.test(word));
+  if (!words.some((word) => /\p{L}/u.test(word))) return null;
+  const stripped = words.join(" ");
+  return stripped !== full ? stripped : null;
+}
+
 /** "FRL-F1", "f1", "F 1" → "F1". Other codes are kept (upper case). */
 export function archiveLeagueCode(value: string): string {
   const series = /F\s*(\d+)/i.exec(value);
