@@ -63,7 +63,7 @@ export default async function LoginScreen({ callbackUrl, error, privacyDeclined,
               ) : null}
               {privacyDeclined ? (
                 <p role="status" className="mb-4 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm leading-6 text-slate-200">
-                  Du wurdest abgemeldet, weil du der Datenschutzerklärung nicht zugestimmt hast. Du kannst dich jederzeit wieder anmelden.
+                  Du wurdest abgemeldet, weil du die Datenschutzerklärung nicht bestätigt hast. Du kannst dich jederzeit wieder anmelden.
                 </p>
               ) : null}
               {passwordChanged ? (
