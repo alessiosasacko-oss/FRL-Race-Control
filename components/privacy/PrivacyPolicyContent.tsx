@@ -1,4 +1,6 @@
+import { IMPRINT } from "@/lib/legal/imprint";
 import { PRIVACY_UPDATED_LABEL } from "@/lib/privacy/policy";
+import { AUDIT_RETENTION_YEARS } from "@/lib/privacy/retention";
 
 type Section = { title: string; body: React.ReactNode };
 
@@ -6,11 +8,17 @@ const sections: Section[] = [
   {
     title: "1. Wer ist verantwortlich?",
     body: (
-      <p>
-        Verantwortlich für die FRL Race Control ist die Leitung der F1 Realistic League (FRL). Die App ist ein
-        privates, nicht-kommerzielles Angebot für Mitglieder des FRL-Discords. Erreichbar sind wir über den
-        FRL-Discord-Server – per Ticket oder per Nachricht an die Liga-Leitung.
-      </p>
+      <>
+        <p>
+          Verantwortlich für die FRL Race Control ist {IMPRINT.name}, {IMPRINT.street}, {IMPRINT.city}, E-Mail:{" "}
+          <a href={`mailto:${IMPRINT.email}`} className="break-all font-semibold text-white underline underline-offset-2">{IMPRINT.email}</a>. Die App ist ein privates, nicht-kommerzielles
+          Angebot für Mitglieder der F1 Realistic League (FRL).
+        </p>
+        <p>
+          Erreichbar sind wir per E-Mail oder über den FRL-Discord-Server – per Ticket oder per Nachricht an die
+          Liga-Leitung.
+        </p>
+      </>
     ),
   },
   {
@@ -57,7 +65,7 @@ const sections: Section[] = [
         <li>Deine Einstellungen, z. B. Design und Benachrichtigungen</li>
         <li>Bei Push-Benachrichtigungen: die technische Adresse deines Geräts beim Push-Dienst</li>
         <li>Protokolle, wer wann Ergebnisse, Strafen oder Finanzen geändert hat</li>
-        <li>Wann du dieser Datenschutzerklärung zugestimmt hast</li>
+        <li>Wann du diese Datenschutzerklärung zur Kenntnis genommen hast</li>
       </ul>
     ),
   },
@@ -73,49 +81,91 @@ const sections: Section[] = [
     ),
   },
   {
-    title: "6. Rechtsgrundlage",
+    title: "6. Rechtsgrundlagen",
     body: (
-      <p>
-        Wir verarbeiten deine Daten auf Grundlage deiner Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), zur
-        Durchführung deiner Teilnahme an der Liga (Art. 6 Abs. 1 lit. b DSGVO) und aus unserem berechtigten
-        Interesse an einem geordneten und sicheren Liga-Betrieb (Art. 6 Abs. 1 lit. f DSGVO).
-      </p>
+      <>
+        <p>
+          Die Datenschutzerklärung musst du nur zur Kenntnis nehmen – für die normale Nutzung der App brauchen wir
+          keine Einwilligung. Wir stützen die Verarbeitung auf:
+        </p>
+        <ul>
+          <li>
+            Art. 6 Abs. 1 lit. b DSGVO – deine Teilnahme an der Liga: Konto, Rollen, Fahrerprofil, Ergebnisse,
+            Strafen, Statistiken und Teamfinanzen.
+          </li>
+          <li>
+            Art. 6 Abs. 1 lit. f DSGVO – unser berechtigtes Interesse an einem sicheren und nachvollziehbaren
+            Liga-Betrieb: Server-Logs, Änderungsprotokolle, das Archiv früherer Saisons und Ergebnisgrafiken im
+            FRL-Discord.
+          </li>
+          <li>
+            Art. 6 Abs. 1 lit. a DSGVO – deine Einwilligung, aber nur für freiwillige Zusatzfunktionen:
+            Push-Benachrichtigungen und E-Mail-Benachrichtigungen. Du schaltest sie selbst ein und kannst sie in den
+            Einstellungen jederzeit wieder ausschalten (Widerruf).
+          </li>
+        </ul>
+      </>
     ),
   },
   {
     title: "7. Dienste, die wir dafür nutzen",
     body: (
-      <ul>
-        <li>Discord – Anmeldung und Abgleich der Server-Rollen</li>
-        <li>Vercel – Betrieb der App (Hosting); Server auch in den USA</li>
-        <li>Supabase – Datenbank und Speicher für Bilder</li>
-        <li>
-          Google (Gemini) – liest Ergebnis-Screenshots aus, wenn das Liga-Team sie hochlädt. Die Bilder enthalten
-          Gamertags und Rundenzeiten.
-        </li>
-        <li>Push-Dienste von Apple, Google oder Mozilla – nur wenn du Push-Benachrichtigungen einschaltest</li>
-        <li>Ein E-Mail-Versanddienst – nur wenn E-Mail-Benachrichtigungen genutzt werden</li>
-      </ul>
+      <>
+        <ul>
+          <li>Discord (USA) – Anmeldung und Abgleich der Server-Rollen</li>
+          <li>
+            Vercel (USA) – Betrieb der App (Hosting). Bei jedem Aufruf verarbeitet Vercel technisch nötige Daten wie
+            IP-Adresse, Zeitpunkt, aufgerufene Seite und Browser-Kennung (Server-Logfiles).
+          </li>
+          <li>Supabase – Datenbank und Speicher für Bilder; die Datenbank liegt in der EU (Irland)</li>
+          <li>
+            Google Gemini (USA) und Mistral AI (Frankreich), bei Bedarf auch Anthropic (USA) – lesen
+            Ergebnis-Screenshots aus, wenn das Liga-Team sie hochlädt. Die Bilder enthalten Gamertags und
+            Rundenzeiten.
+          </li>
+          <li>Push-Dienste von Apple, Google oder Mozilla – nur wenn du Push-Benachrichtigungen einschaltest</li>
+          <li>
+            GMX (1&amp;1 Mail &amp; Media GmbH, Deutschland) – E-Mail-Versand, nur wenn du E-Mail-Benachrichtigungen
+            nutzt
+          </li>
+        </ul>
+        <p>
+          Einige dieser Anbieter sitzen in den USA, dorthin können Daten übertragen werden. Das geschieht auf Grundlage
+          des EU-US Data Privacy Framework (Angemessenheitsbeschluss der EU-Kommission, Art. 45 DSGVO), soweit der
+          Anbieter danach zertifiziert ist, sonst auf Grundlage der EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c
+          DSGVO).
+        </p>
+      </>
     ),
   },
   {
     title: "8. Cookies und lokaler Speicher",
     body: (
       <p>
-        Wir setzen nur technisch nötige Cookies: ein Anmelde-Cookie (gültig 30 Tage) und ein Cookie, das deine
-        Zustimmung zu dieser Datenschutzerklärung merkt. Im Speicher deines Browsers merken wir uns Kleinigkeiten
-        wie ein bereits gesehenes Tutorial. Es gibt kein Tracking, keine Werbung und keine Analyse-Tools.
+        Wir setzen nur technisch nötige Cookies: ein Anmelde-Cookie (gültig 30 Tage) und ein Cookie, das sich merkt,
+        dass du diese Datenschutzerklärung gesehen hast. Im Speicher deines Browsers merken wir uns Kleinigkeiten wie
+        ein bereits gesehenes Tutorial. Dafür ist keine Einwilligung nötig (§ 25 Abs. 2 TDDDG). Es gibt kein Tracking,
+        keine Werbung und keine Analyse-Tools.
       </p>
     ),
   },
   {
     title: "9. Wie lange wir Daten speichern",
     body: (
-      <p>
-        Dein Konto bleibt bestehen, solange du in der Liga aktiv bist. Rennergebnisse und Statistiken gehören zur
-        Geschichte der Liga und bleiben auch danach im Archiv. Auf Wunsch löschen wir dein Konto; Ergebnisse
-        bleiben dann nur noch mit deinem Fahrernamen erhalten, ohne Verbindung zu deinem Discord-Konto.
-      </p>
+      <ul>
+        <li>Dein Konto bleibt bestehen, solange du in der Liga aktiv bist.</li>
+        <li>
+          Rennergebnisse und Statistiken gehören zur Geschichte der Liga und bleiben auch danach im Archiv. Auf Wunsch
+          löschen wir dein Konto; Ergebnisse bleiben dann nur noch mit deinem Fahrernamen erhalten, ohne Verbindung zu
+          deinem Discord-Konto.
+        </li>
+        <li>
+          Änderungsprotokolle (wer wann Ergebnisse, Strafen oder Finanzen geändert hat) werden nach {AUDIT_RETENTION_YEARS}{" "}
+          Jahren automatisch gelöscht.
+        </li>
+        <li>Server-Logfiles bei Vercel werden nur kurz aufbewahrt – je nach Tarif zwischen einer Stunde und einem Tag.</li>
+        <li>Die Geräte-Adresse für Push-Benachrichtigungen löschen wir, sobald du Push ausschaltest.</li>
+      </ul>
     ),
   },
   {
@@ -123,11 +173,16 @@ const sections: Section[] = [
     body: (
       <>
         <p>
-          Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
-          Datenübertragbarkeit und Widerspruch. Deine Einwilligung kannst du jederzeit widerrufen – dann kannst du
-          die App allerdings nicht mehr nutzen. Schreib uns dafür im FRL-Discord.
+          Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und
+          Datenübertragbarkeit. Einer Verarbeitung auf Grundlage unseres berechtigten Interesses kannst du
+          widersprechen (Art. 21 DSGVO). Eine Einwilligung für Push- oder E-Mail-Benachrichtigungen kannst du jederzeit
+          in den Einstellungen widerrufen – die App kannst du danach ganz normal weiter nutzen.
         </p>
-        <p>Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+        <p>
+          Schreib uns dafür per E-Mail an{" "}
+          <a href={`mailto:${IMPRINT.email}`} className="break-all font-semibold text-white underline underline-offset-2">{IMPRINT.email}</a>{" "}
+          oder im FRL-Discord. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.
+        </p>
       </>
     ),
   },
@@ -135,7 +190,8 @@ const sections: Section[] = [
     title: "11. Änderungen",
     body: (
       <p>
-        Ändert sich diese Datenschutzerklärung, bitten wir dich beim nächsten Öffnen der App, ihr erneut zuzustimmen.
+        Ändert sich diese Datenschutzerklärung, zeigen wir dir die neue Fassung beim nächsten Öffnen der App, damit du
+        sie zur Kenntnis nehmen kannst.
       </p>
     ),
   },

@@ -26,7 +26,7 @@ const summary = [
   },
 ] as const;
 
-/** Shown once after login (and after each policy update) before the app opens. */
+/** Shown once after login (and after each policy update) before the app opens – acknowledgement, not consent. */
 export default function PrivacyConsentScreen({ displayName }: PrivacyConsentScreenProps) {
   const firstName = displayName.trim().split(/\s+/)[0] ?? "";
 
@@ -42,8 +42,8 @@ export default function PrivacyConsentScreen({ displayName }: PrivacyConsentScre
           {firstName ? `${firstName}, kurz zum Datenschutz` : "Kurz zum Datenschutz"}
         </h1>
         <p className="mt-3 max-w-xl text-base leading-7 text-slate-300">
-          Bevor du loslegst: Die App nutzt Daten aus deinem Discord-Konto. Hier steht, welche und wofür. Ohne deine
-          Zustimmung können wir dich nicht anmelden.
+          Bevor du loslegst: Die App nutzt Daten aus deinem Discord-Konto. Hier steht, welche und wofür. Bitte bestätige
+          kurz, dass du das gelesen hast.
         </p>
 
         <ul className="mt-7 grid gap-3 sm:grid-cols-3">
@@ -84,20 +84,20 @@ export default function PrivacyConsentScreen({ displayName }: PrivacyConsentScre
               <Link href="/datenschutz" target="_blank" className="font-semibold text-white underline underline-offset-2">
                 Datenschutzerklärung
               </Link>{" "}
-              gelesen und bin einverstanden, dass meine Discord-Daten wie beschrieben verarbeitet werden.
+              gelesen und zur Kenntnis genommen.
             </span>
           </label>
           <button
             type="submit"
             className="mt-4 flex min-h-13 w-full items-center justify-center rounded-xl bg-[var(--color-primary)] px-5 py-3.5 text-base font-bold text-white transition hover:brightness-110"
           >
-            Zustimmen und weiter
+            Gelesen und weiter
           </button>
         </form>
 
         <form action={declinePrivacyPolicy} className="mt-3 text-center">
           <button type="submit" className="min-h-11 px-3 text-sm font-semibold text-slate-400 underline-offset-2 transition hover:text-white hover:underline">
-            Ablehnen und abmelden
+            Abbrechen und abmelden
           </button>
         </form>
       </div>
