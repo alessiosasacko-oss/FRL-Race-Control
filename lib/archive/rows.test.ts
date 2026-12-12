@@ -95,6 +95,10 @@ test("app driver names match the archive without league and role tags", async ()
   assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco - F4"), "alessio losacco");
   assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco-F2"), "alessio losacco");
   assert.equal(archiveDriverKeyWithoutTags("Jannik Fränzel F5 Ersatzfahrer"), "jannik franzel");
+  assert.equal(archiveDriverKeyWithoutTags("Hope Priime F3 TC"), "hope priime");
+  assert.equal(archiveDriverKeyWithoutTags("Max Goozle [F4/CoTC]"), "max goozle");
+  assert.equal(archiveDriverKeyWithoutTags("Nicolas Kuli F3/TC"), "nicolas kuli");
+  assert.equal(archiveDriverKeyWithoutTags("Bakery Jatta F4 Co-TC"), "bakery jatta");
   // Nothing to remove, or only tags: no extra key.
   assert.equal(archiveDriverKeyWithoutTags("Alessio Losacco"), null);
   assert.equal(archiveDriverKeyWithoutTags("F2"), null);
