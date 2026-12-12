@@ -79,8 +79,8 @@ export function archiveDriverKey(name: string): string {
     .slice(0, ARCHIVE_LIMITS.name);
 }
 
-/** League and role tags in app / Discord names: "F2", "FRL-F3", "Reserve", "Ersatzfahrer" … */
-const NAME_TAG = /^(?:(?:frl[-_]?)?f\d{1,2}|frl|reserve|res|ersatz|ersatzfahrer|rookie|stammfahrer)$/;
+/** League and role tags in app / Discord names: "F2", "FRL-F3", "Reserve", "Ersatzfahrer", "TC", "CoTC" … */
+const NAME_TAG = /^(?:(?:frl[-_]?)?f\d{1,2}|frl|reserve|res|ersatz|ersatzfahrer|rookie|stammfahrer|tc|co[-_]?tc|teamchef|co[-_]?teamchef)$/;
 
 /**
  * Key of an app driver name without league / role tags, so "Alessio Losacco F2",
