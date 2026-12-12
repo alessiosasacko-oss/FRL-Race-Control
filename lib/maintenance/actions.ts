@@ -28,7 +28,7 @@ export async function toggleProfilePreviewAction(_previous: MaintenanceActionSta
   try {
     await setProfilePreview(enabled, actor.id);
     revalidatePath("/", "layout");
-    return { status: "success", message: enabled ? "Profil-Vorschau ist an – während der Wartung sehen alle ihr eigenes Profil und die Einstellungen." : "Profil-Vorschau ist aus – während der Wartung sehen alle wieder die Update-Seite." };
+    return { status: "success", message: enabled ? "Profil-Vorschau ist an – alle anderen sehen nur noch ihr eigenes Profil und die Einstellungen." : "Profil-Vorschau ist aus – es gilt wieder der Wartungsmodus (an: Update-Seite, aus: ganze App)." };
   } catch {
     return { status: "error", message: "Profil-Vorschau konnte nicht geändert werden. Ist das Datenbank-Update (Spalte profilePreview) schon eingespielt?" };
   }

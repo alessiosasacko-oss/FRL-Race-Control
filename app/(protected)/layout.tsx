@@ -32,9 +32,11 @@ export default async function ProtectedLayout({
   // Reminders, e-mails, pushes and Discord posts: due jobs run in the background while the app is used.
   after(maybeRunAutomationJobs);
 
-  const inMaintenance = maintenance.enabled && !bypassesMaintenance(user.roles);
-  // Wartungsmodus mit Profil-Vorschau: everyone else may only check their own profile and the settings.
-  const profilePreview = inMaintenance && maintenance.profilePreview;
+  const staff = bypassesMaintenance(user.roles);
+  const inMaintenance = maintenance.enabled && !staff;
+  // Profil-Vorschau (works on its own, with or without Wartungsmodus): everyone except staff may only
+  // check their own profile and the settings – no early access to the rest of the app.
+  const profilePreview = !staff && maintenance.profilePreview;
   const pathname = profilePreview ? (await headers()).get(PATHNAME_HEADER) : null;
   if (profilePreview && pathname && !isProfilePreviewPath(pathname)) redirect("/profile");
 
