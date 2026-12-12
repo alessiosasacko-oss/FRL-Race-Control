@@ -72,9 +72,8 @@ export default function MaintenanceSettingsForm({ settings }: { settings: Mainte
             <div className="min-w-0">
               <h2 className="text-lg font-black text-white">{settings.profilePreview ? "Profil-Vorschau ist AN" : "Profil-Vorschau ist aus"}</h2>
               <p className="mt-1 text-sm text-slate-400">
-                Ist sie an, sehen alle anderen während der Wartung statt der Update-Seite nur ihr <strong className="text-slate-200">eigenes Profil</strong> (Rennen, Siege, Podien …) und die <strong className="text-slate-200">Einstellungen</strong>, z. B. um Twitch zu verbinden. Alles andere bleibt gesperrt.
+                Ist sie an, sehen alle außer Inhaber, Co-Inhaber und Head of FRL Race Control nur ihr <strong className="text-slate-200">eigenes Profil</strong> (Rennen, Siege, Podien …) und die <strong className="text-slate-200">Einstellungen</strong>, z. B. um Twitch zu verbinden – mit oder ohne Wartungsmodus. Paddock, Ergebnisse, Teams und alles andere bleiben gesperrt.
               </p>
-              {!settings.enabled && settings.profilePreview ? <p className="mt-2 text-xs font-semibold text-amber-200">Wirkt erst, wenn der Wartungsmodus an ist.</p> : null}
             </div>
           </div>
           <form action={togglePreview} className="mt-4 space-y-2">
