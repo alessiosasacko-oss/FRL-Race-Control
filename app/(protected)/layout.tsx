@@ -1,7 +1,11 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import Link from "next/link";
 import { after } from "next/server";
 import ThemeSurface from "@/components/design/ThemeSurface";
 import MaintenanceScreen from "@/components/maintenance/MaintenanceScreen";
+import ProfilePreviewShell from "@/components/maintenance/ProfilePreviewShell";
+import { isProfilePreviewPath, PATHNAME_HEADER } from "@/lib/maintenance/content";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getResolvedThemeForPreference } from "@/lib/design/queries";
 import { maybeRunAutomationJobs } from "@/lib/automation/runner";
@@ -28,8 +32,14 @@ export default async function ProtectedLayout({
   // Reminders, e-mails, pushes and Discord posts: due jobs run in the background while the app is used.
   after(maybeRunAutomationJobs);
 
+  const inMaintenance = maintenance.enabled && !bypassesMaintenance(user.roles);
+  // Wartungsmodus mit Profil-Vorschau: everyone else may only check their own profile and the settings.
+  const profilePreview = inMaintenance && maintenance.profilePreview;
+  const pathname = profilePreview ? (await headers()).get(PATHNAME_HEADER) : null;
+  if (profilePreview && pathname && !isProfilePreviewPath(pathname)) redirect("/profile");
+
   // Wartungsmodus: everyone except Inhaber, Co-Inhaber and Race-Control Staff only sees the update page.
-  if (maintenance.enabled && !bypassesMaintenance(user.roles)) {
+  if (inMaintenance && !profilePreview) {
     const theme = await getResolvedThemeForPreference(user.themePreference);
     return (
       <ThemeSurface config={theme.config} mode={theme.mode}>
@@ -46,6 +56,23 @@ export default async function ProtectedLayout({
     return (
       <ThemeSurface config={theme.config} mode={theme.mode}>
         <PrivacyConsentScreen displayName={user.displayName} />
+      </ThemeSurface>
+    );
+  }
+
+  if (profilePreview) {
+    const theme = await getResolvedThemeForPreference(user.themePreference);
+    return (
+      <ThemeSurface config={theme.config} mode={theme.mode}>
+        {cookieAccepted ? null : <PrivacyCookieSync name={PRIVACY_COOKIE} value={consentCookie} />}
+        <ProfilePreviewShell pathname={pathname} displayName={user.displayName}>
+          {pathname ? children : (
+            <p className="surface-panel p-5 text-sm text-slate-300">
+              Während der Vorschau kannst du nur dein <Link href="/profile" className="font-bold text-blue-300 underline">Profil</Link> und die <Link href="/settings" className="font-bold text-blue-300 underline">Einstellungen</Link> öffnen.
+            </p>
+          )}
+        </ProfilePreviewShell>
+        <NavigationFeedback />
       </ThemeSurface>
     );
   }

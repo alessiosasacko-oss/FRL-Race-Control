@@ -21,12 +21,35 @@ export const getMaintenanceSettings = cache(async (): Promise<MaintenanceSetting
       message: row?.message || MAINTENANCE_DEFAULTS.message,
       backgroundUrl: row?.backgroundUrl || null,
       startedAt: row?.startedAt?.toISOString() ?? null,
+      profilePreview: row ? await readProfilePreview() : false,
     };
   } catch (error: unknown) {
     logger.error("Maintenance state could not be read", error);
-    return { enabled: false, ...MAINTENANCE_DEFAULTS, backgroundUrl: null, startedAt: null };
+    return { enabled: false, ...MAINTENANCE_DEFAULTS, backgroundUrl: null, startedAt: null, profilePreview: false };
   }
 });
+
+/**
+ * Read on its own: if the column is not in the database yet, maintenance itself keeps working
+ * (only the preview stays off) instead of failing open for everyone.
+ */
+async function readProfilePreview(): Promise<boolean> {
+  try {
+    const row = await getPrismaClient().maintenanceMode.findUnique({ where: { id: 1 }, select: { profilePreview: true } });
+    return Boolean(row?.profilePreview);
+  } catch (error: unknown) {
+    logger.error("Maintenance profile preview could not be read", error);
+    return false;
+  }
+}
+
+/** Everyone else may see their own profile and the settings during maintenance. */
+export async function setProfilePreview(enabled: boolean, actorUserId: number): Promise<void> {
+  const prisma = getPrismaClient();
+  const data = { profilePreview: enabled, updatedByUserId: actorUserId };
+  await prisma.maintenanceMode.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  await writeSystemAudit(prisma, { actorId: actorUserId, action: enabled ? "MAINTENANCE_PROFILE_PREVIEW_ENABLED" : "MAINTENANCE_PROFILE_PREVIEW_DISABLED", entityType: "MaintenanceMode", entityId: 1 });
+}
 
 /** Inhaber, Co-Inhaber and Race-Control Staff keep using the app during maintenance. */
 export function bypassesMaintenance(roles: readonly Role[]): boolean {
