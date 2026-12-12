@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { Construction, ImagePlus, Power, Save, Trash2 } from "lucide-react";
-import { saveMaintenanceContentAction, toggleMaintenanceAction, type MaintenanceActionState } from "@/lib/maintenance/actions";
+import { Construction, ImagePlus, Power, Save, Trash2, UserRoundCheck } from "lucide-react";
+import { saveMaintenanceContentAction, toggleMaintenanceAction, toggleProfilePreviewAction, type MaintenanceActionState } from "@/lib/maintenance/actions";
 import { MAINTENANCE_DEFAULTS, MAINTENANCE_LIMITS, type MaintenanceSettings } from "@/lib/maintenance/content";
 import MaintenanceView from "./MaintenanceView";
 
@@ -16,6 +16,7 @@ function Message({ state }: { state: MaintenanceActionState }) {
 export default function MaintenanceSettingsForm({ settings }: { settings: MaintenanceSettings }) {
   const [toggleState, toggle, toggling] = useActionState(toggleMaintenanceAction, initialState);
   const [saveState, save, saving] = useActionState(saveMaintenanceContentAction, initialState);
+  const [previewState, togglePreview, togglingPreview] = useActionState(toggleProfilePreviewAction, initialState);
   const [title, setTitle] = useState(settings.title);
   const [message, setMessage] = useState(settings.message);
   const [backgroundUrl, setBackgroundUrl] = useState(settings.backgroundUrl ?? "");
@@ -62,6 +63,26 @@ export default function MaintenanceSettingsForm({ settings }: { settings: Mainte
               <Power size={18} />{toggling ? "Einen Moment …" : settings.enabled ? "Wartungsmodus beenden" : "Wartungsmodus starten"}
             </button>
             <Message state={toggleState} />
+          </form>
+        </section>
+
+        <section className={`master-card min-w-0 border ${settings.profilePreview ? "border-blue-500/50" : "border-transparent"}`}>
+          <div className="flex items-start gap-3">
+            <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${settings.profilePreview ? "bg-blue-500/20 text-blue-200" : "bg-slate-800 text-slate-300"}`}><UserRoundCheck size={22} /></span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-black text-white">{settings.profilePreview ? "Profil-Vorschau ist AN" : "Profil-Vorschau ist aus"}</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Ist sie an, sehen alle anderen während der Wartung statt der Update-Seite nur ihr <strong className="text-slate-200">eigenes Profil</strong> (Rennen, Siege, Podien …) und die <strong className="text-slate-200">Einstellungen</strong>, z. B. um Twitch zu verbinden. Alles andere bleibt gesperrt.
+              </p>
+              {!settings.enabled && settings.profilePreview ? <p className="mt-2 text-xs font-semibold text-amber-200">Wirkt erst, wenn der Wartungsmodus an ist.</p> : null}
+            </div>
+          </div>
+          <form action={togglePreview} className="mt-4 space-y-2">
+            <input type="hidden" name="profilePreview" value={settings.profilePreview ? "false" : "true"} />
+            <button disabled={togglingPreview} className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 font-black text-white disabled:opacity-60 ${settings.profilePreview ? "bg-slate-700 hover:bg-slate-600" : "bg-blue-600 hover:bg-blue-500"}`}>
+              <UserRoundCheck size={18} />{togglingPreview ? "Einen Moment …" : settings.profilePreview ? "Profil-Vorschau ausschalten" : "Profil-Vorschau einschalten"}
+            </button>
+            <Message state={previewState} />
           </form>
         </section>
 

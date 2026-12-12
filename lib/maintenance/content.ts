@@ -6,7 +6,20 @@ export type MaintenanceSettings = {
   message: string;
   backgroundUrl: string | null;
   startedAt: string | null;
+  /** During maintenance everyone else may open their own profile and the settings (instead of the update page). */
+  profilePreview: boolean;
 };
+
+/** Request header set by proxy.ts with the requested path (read by the protected layout). */
+export const PATHNAME_HEADER = "x-frl-pathname";
+
+/** Pages a driver may open while maintenance runs with the profile preview switched on. */
+export const PROFILE_PREVIEW_PATHS = ["/profile", "/settings"] as const;
+
+export function isProfilePreviewPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return PROFILE_PREVIEW_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
 
 export const MAINTENANCE_DEFAULTS = {
   title: "Race Control wird aktualisiert",

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { cleanMaintenanceText, MAINTENANCE_LIMITS, safeBackgroundUrl } from "./content";
-import { saveMaintenanceContent, setMaintenanceEnabled } from "./maintenance";
+import { saveMaintenanceContent, setMaintenanceEnabled, setProfilePreview } from "./maintenance";
 
 export type MaintenanceActionState = { status: "idle" | "success" | "error"; message: string };
 
@@ -18,6 +18,19 @@ export async function toggleMaintenanceAction(_previous: MaintenanceActionState,
     return { status: "success", message: enabled ? "Wartungsmodus ist an – alle anderen sehen jetzt die Update-Seite." : "Wartungsmodus ist aus – alle sehen die App wieder." };
   } catch {
     return { status: "error", message: "Wartungsmodus konnte nicht geändert werden." };
+  }
+}
+
+/** Inhaber, Co-Inhaber and Race-Control Staff: let everyone else check their own profile during maintenance. */
+export async function toggleProfilePreviewAction(_previous: MaintenanceActionState, formData: FormData): Promise<MaintenanceActionState> {
+  const actor = await requirePermission(Permission.ManageMaintenance);
+  const enabled = formData.get("profilePreview") === "true";
+  try {
+    await setProfilePreview(enabled, actor.id);
+    revalidatePath("/", "layout");
+    return { status: "success", message: enabled ? "Profil-Vorschau ist an – während der Wartung sehen alle ihr eigenes Profil und die Einstellungen." : "Profil-Vorschau ist aus – während der Wartung sehen alle wieder die Update-Seite." };
+  } catch {
+    return { status: "error", message: "Profil-Vorschau konnte nicht geändert werden. Ist das Datenbank-Update (Spalte profilePreview) schon eingespielt?" };
   }
 }
 

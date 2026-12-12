@@ -26,3 +26,9 @@ test("maintenance background only accepts https images, text is trimmed and limi
   assert.equal(cleanMaintenanceText("   ", 120), null);
   assert.equal(cleanMaintenanceText("x".repeat(200), 120)?.length, 120);
 });
+
+test("profile preview only opens the own profile and the settings", async () => {
+  const { isProfilePreviewPath } = await import("./content");
+  for (const path of ["/profile", "/settings", "/settings/notifications"]) assert.equal(isProfilePreviewPath(path), true, path);
+  for (const path of ["/dashboard", "/drivers/12", "/admin", "/profiles", "/settingsx", "/", "", null, undefined]) assert.equal(isProfilePreviewPath(path), false, String(path));
+});

@@ -1,0 +1,55 @@
+import Image from "next/image";
+import Link from "next/link";
+import { LogOut, Settings, UserRound } from "lucide-react";
+import { signOutCurrentUser } from "@/lib/auth/actions";
+import ProfilePreviewGuard from "./ProfilePreviewGuard";
+
+/**
+ * Wartungsmodus mit Profil-Vorschau: drivers only see their own profile and the settings,
+ * without the app navigation. Same pages on every screen size; touch targets ≥ 44 px.
+ */
+export default function ProfilePreviewShell({ children, pathname, displayName }: { children: React.ReactNode; pathname: string | null; displayName: string }) {
+  const tabs = [
+    { href: "/profile", label: "Mein Profil", icon: UserRound },
+    { href: "/settings", label: "Einstellungen", icon: Settings },
+  ];
+
+  return (
+    <div className="min-h-dvh overflow-x-hidden">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-6">
+          <Image src="/images/frl-logo.png" alt="FRL" width={36} height={36} className="size-9 shrink-0 rounded-lg" priority />
+          <nav aria-label="Vorschau" className="flex min-w-0 flex-1 gap-1">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = pathname === tab.href || pathname?.startsWith(`${tab.href}/`);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${active ? "bg-[var(--color-primary)] text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
+                >
+                  <Icon size={18} className="shrink-0" />
+                  <span className="truncate">{tab.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+          <form action={signOutCurrentUser}>
+            <button aria-label="Abmelden" title="Abmelden" className="inline-flex size-11 items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/5 hover:text-white">
+              <LogOut size={18} />
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <p role="status" className="border-b border-blue-500/30 bg-blue-500/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100 sm:text-sm">
+        Hey {displayName}! Die App wird gerade fertig gemacht. Prüfe schon mal dein Profil – stimmen Rennen, Siege und Podien? –
+        und verbinde in den Einstellungen deinen Twitch-Account.
+      </p>
+
+      <main className="mx-auto w-full max-w-6xl min-w-0 px-3 py-5 sm:px-6 sm:py-8"><ProfilePreviewGuard>{children}</ProfilePreviewGuard></main>
+    </div>
+  );
+}
