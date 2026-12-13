@@ -5,6 +5,8 @@ import { after } from "next/server";
 import ThemeSurface from "@/components/design/ThemeSurface";
 import MaintenanceScreen from "@/components/maintenance/MaintenanceScreen";
 import ProfilePreviewShell from "@/components/maintenance/ProfilePreviewShell";
+import { getActiveSpecial, getAppDesign, getColorMode } from "@/lib/design/app-design-server";
+import { colorModeToThemeMode } from "@/lib/design/app-design";
 import { isProfilePreviewPath, PATHNAME_HEADER, PREVIEW_TEST_COOKIE } from "@/lib/maintenance/content";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getResolvedThemeForPreference } from "@/lib/design/queries";
@@ -64,9 +66,15 @@ export default async function ProtectedLayout({
   }
 
   if (profilePreview) {
-    const theme = await getResolvedThemeForPreference(user.themePreference);
+    // Same look as the normal app (AppShell), so the profile and settings pages render exactly as usual.
+    const [theme, design, special, colorMode] = await Promise.all([
+      getResolvedThemeForPreference(user.themePreference),
+      getAppDesign(),
+      getActiveSpecial(),
+      getColorMode(),
+    ]);
     return (
-      <ThemeSurface config={theme.config} mode={theme.mode}>
+      <ThemeSurface config={theme.config} mode={design === "remake" ? colorModeToThemeMode(colorMode) : theme.mode} design={design} special={special}>
         {cookieAccepted ? null : <PrivacyCookieSync name={PRIVACY_COOKIE} value={consentCookie} />}
         <ProfilePreviewShell pathname={pathname} displayName={user.displayName} testMode={previewTest}>
           {pathname ? children : (

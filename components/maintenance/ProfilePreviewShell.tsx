@@ -16,8 +16,8 @@ export default function ProfilePreviewShell({ children, pathname, displayName, t
   ];
 
   return (
-    <div className="min-h-dvh overflow-x-hidden">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/90 backdrop-blur">
+    <div className="app-shell min-h-dvh overflow-x-hidden">
+      <header className="app-topbar sticky top-0 z-30 border-b">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:gap-3 sm:px-6">
           <Image src="/images/frl-logo.png" alt="FRL" width={36} height={36} className="size-9 shrink-0 rounded-lg" priority />
           <nav aria-label="Vorschau" className="flex min-w-0 flex-1 gap-1">
@@ -29,7 +29,7 @@ export default function ProfilePreviewShell({ children, pathname, displayName, t
                   key={tab.href}
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${active ? "bg-[var(--color-primary)] text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold transition ${active ? "bg-[var(--color-primary)] text-white" : "text-[var(--color-text-muted)] hover:bg-white/5 hover:text-[var(--color-text)]"}`}
                 >
                   <Icon size={18} className="shrink-0" />
                   <span className="truncate">{tab.label}</span>
@@ -56,7 +56,7 @@ export default function ProfilePreviewShell({ children, pathname, displayName, t
         und verbinde in den Einstellungen deinen Twitch-Account.
       </p>
 
-      <main className="mx-auto w-full max-w-6xl min-w-0 px-3 py-5 sm:px-6 sm:py-8"><ProfilePreviewGuard>{children}</ProfilePreviewGuard></main>
+      <main className="app-content px-4 pb-8 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-9 lg:pt-9"><div className="page-container"><ProfilePreviewGuard>{children}</ProfilePreviewGuard></div></main>
     </div>
   );
 }
