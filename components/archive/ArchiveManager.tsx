@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Archive, Link2, Trash2, UserRound, Wand2 } from "lucide-react";
+import { useActionState, useMemo, useState } from "react";
+import { Archive, Link2, Search, Trash2, UserRound, Wand2 } from "lucide-react";
 import { autoLinkArchiveAction, deleteArchiveSeasonAction, linkArchiveDriverAction, type ArchiveActionState } from "@/lib/archive/actions";
 import type { ArchiveOverview } from "@/lib/archive/archive";
 import CountrySelect from "@/components/ui/CountrySelect";
+import DriverPicker, { searchKey } from "./DriverPicker";
 
 const initialState: ArchiveActionState = { status: "idle", message: "" };
 
@@ -57,15 +58,12 @@ function NameRow({ person, drivers }: { person: ArchiveOverview["names"][number]
           <p className="truncate font-bold text-white">{person.name}</p>
           <p className="text-xs text-slate-400">{person.results} Ergebnisse · {person.linkedName ? `verknüpft mit ${person.linkedName}` : "ehemaliger Fahrer (nur Name)"}</p>
         </div>
-        <select name="driverId" value={driverId} onChange={(event) => setDriverId(event.target.value)} aria-label={`App-Fahrer für ${person.name}`} className="form-control min-h-10 w-full normal-case tracking-normal">
-          <option value="">– kein App-Fahrer –</option>
-          {drivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}{driver.active ? "" : " (inaktiv)"}</option>)}
-        </select>
+        <DriverPicker drivers={drivers} value={driverId} onChange={(value) => { setDriverId(value); setTouched(true); }} label={`App-Fahrer für ${person.name} suchen`} />
         {/* Nation for the nation statistics (app drivers use their profile country). */}
         <div onClick={() => setTouched(true)} className={driverId ? "opacity-50" : undefined} title={driverId ? "Bei App-Fahrern zählt das Land aus dem Profil" : "Nation des ehemaligen Fahrers"}>
-          <CountrySelect name="countryCode" defaultValue={person.countryCode} required={false} className="form-control min-h-10 w-full" />
+          <CountrySelect name="countryCode" defaultValue={person.countryCode} required={false} className="form-control min-h-11 w-full" />
         </div>
-        <button disabled={!changed || pending} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-500/40 px-3 text-sm font-bold text-blue-200 hover:bg-blue-500/10 disabled:opacity-40"><Link2 size={15} />{pending ? "…" : "Speichern"}</button>
+        <button disabled={!changed || pending} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-blue-500/40 px-3 text-sm font-bold text-blue-200 hover:bg-blue-500/10 disabled:opacity-40"><Link2 size={15} />{pending ? "…" : "Speichern"}</button>
       </form>
       <Status state={state} />
     </li>
@@ -87,8 +85,14 @@ function AutoLink() {
 
 export default function ArchiveManager({ overview }: { overview: ArchiveOverview }) {
   const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useState("");
   const unlinked = overview.names.filter((person) => person.driverId === null).length;
-  const names = showAll ? overview.names : overview.names.slice(0, 30);
+  const found = useMemo(() => {
+    const key = searchKey(search);
+    if (!key) return overview.names;
+    return overview.names.filter((person) => searchKey(person.name).includes(key) || (person.linkedName ? searchKey(person.linkedName).includes(key) : false));
+  }, [overview.names, search]);
+  const names = showAll || search.trim() ? found : found.slice(0, 30);
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-2">
       <section className="master-card min-w-0 space-y-3">
@@ -106,12 +110,26 @@ export default function ArchiveManager({ overview }: { overview: ArchiveOverview
           {unlinked ? ` ${unlinked} Namen sind nicht verknüpft.` : ""}
         </p>
         {unlinked ? <AutoLink /> : null}
+        {overview.names.length ? (
+          <label className="relative block">
+            <span className="sr-only">Fahrer im Archiv suchen</span>
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Fahrer suchen (Name im Archiv oder App-Fahrer) …"
+              className="form-control min-h-11 w-full pl-9 normal-case tracking-normal"
+            />
+          </label>
+        ) : null}
+        {search.trim() ? <p className="text-xs text-slate-400">{found.length} Treffer für „{search.trim()}“</p> : null}
         {names.length ? (
           <ul className="space-y-2">{names.map((person) => <NameRow key={person.driverKey} person={person} drivers={overview.drivers} />)}</ul>
         ) : (
-          <p className="text-sm text-slate-400">Noch keine Namen im Archiv.</p>
+          <p className="text-sm text-slate-400">{search.trim() ? "Kein Name gefunden." : "Noch keine Namen im Archiv."}</p>
         )}
-        {overview.names.length > 30 && !showAll ? (
+        {overview.names.length > 30 && !showAll && !search.trim() ? (
           <button type="button" onClick={() => setShowAll(true)} className="wizard-secondary-button min-h-11 w-full">Alle {overview.names.length} Namen zeigen</button>
         ) : null}
       </section>
