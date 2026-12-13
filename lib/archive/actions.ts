@@ -5,7 +5,7 @@ import { normalizeCountryCode } from "@/lib/countries";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { reconcileDriverCareerStatsMany } from "@/lib/drivers/career-stats";
-import { claimArchiveResults, deleteArchiveSeason, importArchiveRaces, linkArchiveDriver } from "./archive";
+import { claimArchiveResults, deleteArchiveSeason, ensureArchiveDriverForUser, importArchiveRaces, linkArchiveDriver } from "./archive";
 import { ARCHIVE_LIMITS, archiveDriverKey, validateArchiveRows, type ArchiveRowDraft } from "./rows";
 
 export type ArchiveActionState = { status: "idle" | "success" | "error"; message: string };
@@ -102,11 +102,14 @@ export async function linkArchiveDriverAction(_previous: ArchiveActionState, for
   const rawKey = formData.get("driverKey");
   const rawDriver = formData.get("driverId");
   const driverKey = typeof rawKey === "string" ? archiveDriverKey(rawKey) : "";
-  const driverId = typeof rawDriver === "string" && /^\d+$/.test(rawDriver) ? Number(rawDriver) : null;
+  let driverId = typeof rawDriver === "string" && /^\d+$/.test(rawDriver) ? Number(rawDriver) : null;
+  // "u:12" = registered user without driver profile (no league) → gets a former-driver profile.
+  const userId = typeof rawDriver === "string" && /^u:\d+$/.test(rawDriver) ? Number(rawDriver.slice(2)) : null;
   const rawCountry = formData.get("countryCode");
   const countryCode = typeof rawCountry === "string" ? normalizeCountryCode(rawCountry) ?? null : null;
   if (!driverKey) return { status: "error", message: "Name fehlt." };
   try {
+    if (userId) driverId = await ensureArchiveDriverForUser(userId, countryCode);
     const result = await linkArchiveDriver(driverKey, driverId, countryCode);
     await reconcileDriverCareerStatsMany(result.affectedDriverIds);
     refresh();

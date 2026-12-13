@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 
 type Driver = { id: number; name: string; active: boolean };
+type Option = { value: string; name: string; note: string | null };
 
 /** Accents, case and extra spaces do not matter when searching. */
 export function searchKey(value: string): string {
@@ -14,22 +15,30 @@ export function searchKey(value: string): string {
  * Search field instead of a long dropdown: type a few letters, pick the app driver.
  * Sends the chosen id as hidden field "driverId" ("" = no app driver).
  */
-export default function DriverPicker({ drivers, value, onChange, label }: { drivers: Driver[]; value: string; onChange: (value: string) => void; label: string }) {
+export default function DriverPicker({ drivers, users = [], value, onChange, label }: { drivers: Driver[]; users?: { id: number; name: string }[]; value: string; onChange: (value: string) => void; label: string }) {
   const listId = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const selected = drivers.find((driver) => String(driver.id) === value) ?? null;
+  // App drivers, plus registered users without a driver profile (no league, e.g. former drivers).
+  const options = useMemo<Option[]>(
+    () => [
+      ...drivers.map((driver) => ({ value: String(driver.id), name: driver.name, note: driver.active ? null : "inaktiv" })),
+      ...users.map((user) => ({ value: `u:${user.id}`, name: user.name, note: "ohne Liga – Profil wird angelegt" })),
+    ],
+    [drivers, users],
+  );
+  const selected = options.find((option) => option.value === value) ?? null;
 
   const matches = useMemo(() => {
     const key = searchKey(query);
-    const list = key ? drivers.filter((driver) => searchKey(driver.name).includes(key)) : drivers;
+    const list = key ? options.filter((option) => searchKey(option.name).includes(key)) : options;
     return list.slice(0, 8);
-  }, [drivers, query]);
+  }, [options, query]);
 
-  function choose(driver: Driver | null) {
-    onChange(driver ? String(driver.id) : "");
+  function choose(option: Option | null) {
+    onChange(option ? option.value : "");
     setQuery("");
     setOpen(false);
   }
@@ -46,7 +55,7 @@ export default function DriverPicker({ drivers, value, onChange, label }: { driv
           aria-controls={listId}
           aria-autocomplete="list"
           aria-label={label}
-          value={open ? query : selected ? `${selected.name}${selected.active ? "" : " (inaktiv)"}` : ""}
+          value={open ? query : selected ? `${selected.name}${selected.note ? ` (${selected.note})` : ""}` : ""}
           placeholder={selected ? selected.name : "App-Fahrer suchen …"}
           onFocus={() => {
             setOpen(true);
@@ -92,15 +101,15 @@ export default function DriverPicker({ drivers, value, onChange, label }: { driv
       {open ? (
         <ul id={listId} role="listbox" className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 p-1 shadow-xl">
           {matches.length ? (
-            matches.map((driver, index) => (
-              <li key={driver.id} role="option" aria-selected={index === active}>
+            matches.map((option, index) => (
+              <li key={option.value} role="option" aria-selected={index === active}>
                 <button
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => choose(driver)}
+                  onClick={() => choose(option)}
                   className={`flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm ${index === active ? "bg-blue-500/20 text-white" : "text-slate-200 hover:bg-white/5"}`}
                 >
-                  <span className="min-w-0 truncate">{driver.name}{driver.active ? "" : <span className="text-slate-500"> (inaktiv)</span>}</span>
+                  <span className="min-w-0 truncate">{option.name}{option.note ? <span className="text-slate-500"> ({option.note})</span> : null}</span>
                 </button>
               </li>
             ))

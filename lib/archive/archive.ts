@@ -204,7 +204,7 @@ export type ArchiveOverview = Awaited<ReturnType<typeof getArchiveOverview>>;
 
 export async function getArchiveOverview() {
   const prisma = getPrismaClient();
-  const [seasons, names, drivers] = await Promise.all([
+  const [seasons, names, drivers, users] = await Promise.all([
     prisma.archiveSeason.findMany({
       orderBy: [{ sortOrder: "desc" }, { leagueCode: "asc" }],
       select: {
@@ -222,6 +222,8 @@ export async function getArchiveOverview() {
       _max: { driverName: true, countryCode: true },
     }),
     prisma.driver.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
+    // Registered without a driver profile (no league): may still have raced in the past.
+    prisma.user.findMany({ where: { driver: { is: null } }, orderBy: { displayName: "asc" }, select: { id: true, displayName: true } }),
   ]);
 
   const driverNames = new Map(drivers.map((driver) => [driver.id, driver.name]));
@@ -251,7 +253,32 @@ export async function getArchiveOverview() {
       .map((person) => ({ ...person, linkedName: person.driverId ? driverNames.get(person.driverId) ?? null : null }))
       .sort((a, b) => Number(a.driverId !== null) - Number(b.driverId !== null) || b.results - a.results || a.name.localeCompare(b.name, "de")),
     drivers: drivers.map((driver) => ({ id: driver.id, name: driver.name, active: driver.active })),
+    users: users.map((user) => ({ id: user.id, name: user.displayName })),
   };
+}
+
+/**
+ * Archive link for a registered user without a driver profile (no league): creates a former-driver
+ * profile (no league, not active) so the old results show up in their profile. Existing profile is reused.
+ */
+export async function ensureArchiveDriverForUser(userId: number, countryCode: string | null): Promise<number> {
+  const prisma = getPrismaClient();
+  const existing = await prisma.driver.findUnique({ where: { userId }, select: { id: true } });
+  if (existing) return existing.id;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { displayName: true } });
+  if (!user) throw new Error("USER_NOT_FOUND");
+  const country = countryCode ?? "DE";
+  try {
+    const driver = await prisma.driver.create({
+      data: { userId, name: user.displayName.slice(0, 160), number: 0, countryCode: country, flag: country, leagueId: null, active: false },
+      select: { id: true },
+    });
+    return driver.id;
+  } catch (error: unknown) {
+    const again = await prisma.driver.findUnique({ where: { userId }, select: { id: true } });
+    if (again) return again.id;
+    throw error;
+  }
 }
 
 /** Names the image recognition should prefer (app drivers + everyone already in the archive). */
