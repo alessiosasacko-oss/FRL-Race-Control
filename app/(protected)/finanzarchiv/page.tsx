@@ -5,7 +5,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
-import { getFinanceArchiveEntries, listFinanceArchiveSeasons } from "@/lib/archive/finance";
+import { getFinanceArchiveCarryOver, getFinanceArchiveEntries, listFinanceArchiveSeasons } from "@/lib/archive/finance";
 import { buildFinanceSeasonView, formatEuroFull, formatEuroShort, type FinanceEvent } from "@/lib/archive/finance-view";
 import { getPrismaClient } from "@/lib/db/prisma";
 
@@ -92,8 +92,13 @@ export default async function FinanceArchivePage({ searchParams }: Props) {
 
   const requested = Number(first(params.saison));
   const season = seasons.find((entry) => entry.season === requested)?.season ?? seasons.at(-1)!.season;
-  const [entries, colors] = await Promise.all([getFinanceArchiveEntries(season), teamColors()]);
+  const [entries, colors, carry] = await Promise.all([getFinanceArchiveEntries(season), teamColors(), getFinanceArchiveCarryOver(season).catch(() => null)]);
   const view = buildFinanceSeasonView(entries);
+  // Finances are carried over: the season starts with the last balance of the previous season.
+  if (carry) {
+    view.checkpoints.unshift({ title: `Übertrag aus Saison ${carry.season}`, date: carry.date, values: carry.values });
+    for (const team of Object.keys(carry.values)) if (!view.teams.includes(team)) view.teams.push(team);
+  }
   const finalCheckpoint = view.checkpoints.at(-1);
   const maxAbs = finalCheckpoint ? Math.max(1, ...Object.values(finalCheckpoint.values).map((value) => Math.abs(value))) : 1;
   const richest = finalCheckpoint ? view.teams.find((team) => team in finalCheckpoint.values) : undefined;
@@ -133,6 +138,9 @@ export default async function FinanceArchivePage({ searchParams }: Props) {
             {view.teams.length} Teams · {view.events.length} Abrechnungen{view.transfers.length ? ` · ${view.transfers.length} Transfers` : ""}
             {finalCheckpoint ? ` · letzter Stand: ${finalCheckpoint.title}${finalCheckpoint.date ? ` (${day(finalCheckpoint.date)})` : ""}` : ""}
           </p>
+          {carry ? (
+            <p className="mt-2 text-sm text-[var(--color-text-muted)]">Start mit dem Übertrag aus Saison {carry.season} ({carry.title}).</p>
+          ) : null}
           {richest && finalCheckpoint ? (
             <p className="mt-3 inline-flex flex-wrap items-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2 text-sm font-bold text-emerald-200">
               <Wallet size={16} aria-hidden="true" /> Höchster Kontostand: {richest} · {formatEuroShort(finalCheckpoint.values[richest])}
