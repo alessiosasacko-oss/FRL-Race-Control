@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { isProfilePreviewPath } from "@/lib/maintenance/content";
@@ -17,5 +18,10 @@ export default function ProfilePreviewGuard({ children }: { children: React.Reac
     if (!allowed) router.replace("/profile");
   }, [allowed, router]);
 
-  return allowed ? children : null;
+  if (allowed) return children;
+  return (
+    <p className="surface-panel p-5 text-sm">
+      Weiter zu deinem <Link href="/profile" className="font-bold text-[var(--color-primary)] underline">Profil</Link> …
+    </p>
+  );
 }
