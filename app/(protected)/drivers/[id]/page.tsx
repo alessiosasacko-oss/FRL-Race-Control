@@ -14,6 +14,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { getDriverById } from "@/lib/master-data/queries";
 import { entityIdSchema } from "@/lib/master-data/schemas";
 import { getAppDesign } from "@/lib/design/app-design-server";
+import { getDriverLatestArchiveStanding } from "@/lib/archive/seasons";
 
 type DriverDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -34,6 +35,13 @@ export default async function DriverDetailPage({
   ]);
 
   if (!driver) notFound();
+
+  // No standing in the current season yet → show the last finished season from the archive.
+  const lastSeason = driver.standing ? null : await getDriverLatestArchiveStanding(driver.id).catch(() => null);
+  const pointsText = (value: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(value);
+  const wmValue = driver.standing ? `P${driver.standing.position}` : lastSeason ? `P${lastSeason.position}` : "–";
+  const pointsValue = driver.standing ? driver.standing.points : lastSeason ? pointsText(lastSeason.points) : "–";
+  const seasonHint = !driver.standing && lastSeason ? `${lastSeason.seasonName.replace(/^Saison\s*/i, "S")} · ${lastSeason.leagueCode}` : null;
 
   const canManage = hasPermission(
     user.roles,
@@ -79,8 +87,8 @@ export default async function DriverDetailPage({
               </div>
             </div>
             <dl className="relative mt-6 grid grid-cols-3 divide-x divide-white/20 rounded-[1.25rem] bg-black/25 py-3 text-center">
-              <div><dt className="text-xs text-white/70">WM</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{driver.standing ? `P${driver.standing.position}` : "–"}</dd></div>
-              <div><dt className="text-xs text-white/70">Punkte</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{driver.standing?.points ?? "–"}</dd></div>
+              <div><dt className="text-xs text-white/70">WM{seasonHint ? <span className="block text-[10px] text-white/55">{seasonHint}</span> : null}</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{wmValue}</dd></div>
+              <div><dt className="text-xs text-white/70">Punkte{seasonHint ? <span className="block text-[10px] text-white/55">{seasonHint}</span> : null}</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{pointsValue}</dd></div>
               <div><dt className="text-xs text-white/70">Siege</dt><dd className="m-0 text-2xl font-extrabold sm:text-3xl">{driver.careerStats.wins}</dd></div>
             </dl>
             <div className="relative mt-4 flex flex-wrap gap-2">
@@ -172,8 +180,8 @@ export default async function DriverDetailPage({
               </div>
 
               <dl className="mt-8 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-xl bg-slate-950/60 p-4"><dt className="text-xs uppercase tracking-wider text-slate-500">WM-Position</dt><dd className="mt-2 text-2xl font-black text-white">{driver.standing ? `P${driver.standing.position}` : "–"}</dd></div>
-                <div className="rounded-xl bg-slate-950/60 p-4"><dt className="text-xs uppercase tracking-wider text-slate-500">Punkte</dt><dd className="mt-2 text-2xl font-black text-blue-200">{driver.standing?.points ?? "–"}</dd></div>
+                <div className="rounded-xl bg-slate-950/60 p-4"><dt className="text-xs uppercase tracking-wider text-slate-500">WM-Position</dt><dd className="mt-2 text-2xl font-black text-white">{wmValue}</dd>{seasonHint ? <p className="mt-1 text-xs text-slate-500">{seasonHint}</p> : null}</div>
+                <div className="rounded-xl bg-slate-950/60 p-4"><dt className="text-xs uppercase tracking-wider text-slate-500">Punkte</dt><dd className="mt-2 text-2xl font-black text-blue-200">{pointsValue}</dd>{seasonHint ? <p className="mt-1 text-xs text-slate-500">{seasonHint}</p> : null}</div>
                 <div className="rounded-xl bg-slate-950/60 p-4">
                   <dt className="text-xs uppercase tracking-wider text-slate-500">
                     Status

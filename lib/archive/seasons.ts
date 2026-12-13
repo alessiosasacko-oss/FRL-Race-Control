@@ -83,3 +83,30 @@ export async function getArchiveSeasonDetail(seasonId: number) {
   const table = [...standings.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || b.podiums - a.podiums || a.name.localeCompare(b.name, "de"));
   return { calendar, standings: table };
 }
+
+export type DriverArchiveStanding = { seasonName: string; leagueCode: string; position: number; points: number };
+
+/**
+ * Last finished season of an app driver from the archive (position and points in that league), used when
+ * the current season has no championship standing yet. Several leagues in that season → the best result.
+ */
+export async function getDriverLatestArchiveStanding(driverId: number): Promise<DriverArchiveStanding | null> {
+  const prisma = getPrismaClient();
+  const rows = await prisma.archiveResult.findMany({
+    where: { driverId },
+    select: { driverKey: true, race: { select: { season: { select: { id: true, name: true, leagueCode: true, sortOrder: true } } } } },
+  });
+  if (!rows.length) return null;
+  const latest = Math.max(...rows.map((row) => row.race.season.sortOrder));
+  const keys = new Set(rows.map((row) => row.driverKey));
+  const seasons = new Map(rows.filter((row) => row.race.season.sortOrder === latest).map((row) => [row.race.season.id, row.race.season]));
+  let best: DriverArchiveStanding | null = null;
+  for (const season of seasons.values()) {
+    const { standings } = await getArchiveSeasonDetail(season.id);
+    const index = standings.findIndex((row) => keys.has(row.key));
+    if (index < 0) continue;
+    const entry = { seasonName: season.name, leagueCode: season.leagueCode, position: index + 1, points: standings[index].points };
+    if (!best || entry.leagueCode.localeCompare(best.leagueCode, "de", { numeric: true }) < 0) best = entry;
+  }
+  return best;
+}
