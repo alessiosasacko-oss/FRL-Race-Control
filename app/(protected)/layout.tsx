@@ -1,5 +1,4 @@
 import { cookies, headers } from "next/headers";
-import Link from "next/link";
 import { after } from "next/server";
 import ThemeSurface from "@/components/design/ThemeSurface";
 import MaintenanceScreen from "@/components/maintenance/MaintenanceScreen";
@@ -78,10 +77,10 @@ export default async function ProtectedLayout({
     return (
       <ThemeSurface config={theme.config} mode={design === "remake" ? colorModeToThemeMode(colorMode) : theme.mode} design={design} special={special}>
         {cookieAccepted ? null : <PrivacyCookieSync name={PRIVACY_COOKIE} value={consentCookie} />}
-        <ProfilePreviewShell pathname={pathname} displayName={user.displayName} testMode={previewTest}>
+        <ProfilePreviewShell pathname={pathname} displayName={user.displayName} testMode={previewTest} blocked={previewBlocked}>
           {!previewBlocked ? children : (
             <p className="surface-panel p-5 text-sm text-slate-300">
-              Während der Vorschau kannst du nur dein <Link href="/profile" className="font-bold text-blue-300 underline">Profil</Link> und die <Link href="/settings" className="font-bold text-blue-300 underline">Einstellungen</Link> öffnen.
+              Während der Vorschau kannst du nur dein <a href="/profile" className="font-bold text-blue-300 underline">Profil</a> und die <a href="/settings" className="font-bold text-blue-300 underline">Einstellungen</a> öffnen.
             </p>
           )}
         </ProfilePreviewShell>

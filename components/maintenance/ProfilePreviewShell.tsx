@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { LogOut, Settings, UserRound } from "lucide-react";
 import { signOutCurrentUser } from "@/lib/auth/actions";
 import { endPreviewTestAction } from "@/lib/maintenance/actions";
@@ -9,7 +8,7 @@ import ProfilePreviewGuard from "./ProfilePreviewGuard";
  * Wartungsmodus mit Profil-Vorschau: drivers only see their own profile and the settings,
  * without the app navigation. Same pages on every screen size; touch targets ≥ 44 px.
  */
-export default function ProfilePreviewShell({ children, pathname, displayName, testMode = false }: { children: React.ReactNode; pathname: string | null; displayName: string; testMode?: boolean }) {
+export default function ProfilePreviewShell({ children, pathname, displayName, testMode = false, blocked = false }: { children: React.ReactNode; pathname: string | null; displayName: string; testMode?: boolean; blocked?: boolean }) {
   const tabs = [
     { href: "/profile", label: "Mein Profil", icon: UserRound },
     { href: "/settings", label: "Einstellungen", icon: Settings },
@@ -25,7 +24,8 @@ export default function ProfilePreviewShell({ children, pathname, displayName, t
               const Icon = tab.icon;
               const active = pathname === tab.href || pathname?.startsWith(`${tab.href}/`);
               return (
-                <Link
+                // eslint-disable-next-line @next/next/no-html-link-for-pages -- full page load, so the layout decides again for the new page
+                <a
                   key={tab.href}
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
@@ -33,7 +33,7 @@ export default function ProfilePreviewShell({ children, pathname, displayName, t
                 >
                   <Icon size={18} className="shrink-0" />
                   <span className="truncate">{tab.label}</span>
-                </Link>
+                </a>
               );
             })}
           </nav>
@@ -56,7 +56,7 @@ export default function ProfilePreviewShell({ children, pathname, displayName, t
         und verbinde in den Einstellungen deinen Twitch-Account.
       </p>
 
-      <main className="app-content px-4 pb-8 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-9 lg:pt-9"><div className="page-container"><ProfilePreviewGuard>{children}</ProfilePreviewGuard></div></main>
+      <main className="app-content px-4 pb-8 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-9 lg:pt-9"><div className="page-container"><ProfilePreviewGuard serverBlocked={blocked}>{children}</ProfilePreviewGuard></div></main>
     </div>
   );
 }
