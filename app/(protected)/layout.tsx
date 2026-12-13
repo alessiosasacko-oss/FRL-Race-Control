@@ -1,5 +1,4 @@
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { after } from "next/server";
 import ThemeSurface from "@/components/design/ThemeSurface";
@@ -41,7 +40,10 @@ export default async function ProtectedLayout({
   const previewTest = staff && (await cookies()).get(PREVIEW_TEST_COOKIE)?.value === "1";
   const profilePreview = (!staff && maintenance.profilePreview) || previewTest;
   const pathname = profilePreview ? (await headers()).get(PATHNAME_HEADER) : null;
-  if (profilePreview && pathname && !isProfilePreviewPath(pathname)) redirect("/profile");
+  // No redirect() here: a redirect thrown from the layout during a client-side navigation (the installed
+  // app opens /start → /dashboard that way) left a black screen. The page is swapped for a short notice
+  // instead and ProfilePreviewGuard moves on to /profile in the browser.
+  const previewBlocked = profilePreview && (!pathname || !isProfilePreviewPath(pathname));
 
   // Wartungsmodus: everyone except Inhaber, Co-Inhaber and Race-Control Staff only sees the update page.
   if (inMaintenance && !profilePreview) {
@@ -77,7 +79,7 @@ export default async function ProtectedLayout({
       <ThemeSurface config={theme.config} mode={design === "remake" ? colorModeToThemeMode(colorMode) : theme.mode} design={design} special={special}>
         {cookieAccepted ? null : <PrivacyCookieSync name={PRIVACY_COOKIE} value={consentCookie} />}
         <ProfilePreviewShell pathname={pathname} displayName={user.displayName} testMode={previewTest}>
-          {pathname ? children : (
+          {!previewBlocked ? children : (
             <p className="surface-panel p-5 text-sm text-slate-300">
               Während der Vorschau kannst du nur dein <Link href="/profile" className="font-bold text-blue-300 underline">Profil</Link> und die <Link href="/settings" className="font-bold text-blue-300 underline">Einstellungen</Link> öffnen.
             </p>
