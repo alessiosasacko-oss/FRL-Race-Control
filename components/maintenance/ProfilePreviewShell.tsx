@@ -25,7 +25,6 @@ export default function ProfilePreviewShell({ children, pathname, displayName, t
               const active = pathname === tab.href || pathname?.startsWith(`${tab.href}/`);
               return (
                 // eslint-disable-next-line @next/next/no-html-link-for-pages -- full page load, so the layout decides again for the new page
-
                 <a
                   key={tab.href}
                   href={tab.href}
