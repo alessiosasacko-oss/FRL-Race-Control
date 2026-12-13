@@ -110,3 +110,19 @@ export async function getDriverLatestArchiveStanding(driverId: number): Promise<
   }
   return best;
 }
+
+/** Championships won in former seasons (P1 of a season/league in the archive) by an app driver. */
+export async function countDriverArchiveTitles(driverId: number): Promise<number> {
+  const rows = await getPrismaClient().archiveResult.findMany({
+    where: { driverId },
+    select: { driverKey: true, race: { select: { seasonId: true } } },
+  });
+  if (!rows.length) return 0;
+  const keys = new Set(rows.map((row) => row.driverKey));
+  let titles = 0;
+  for (const seasonId of new Set(rows.map((row) => row.race.seasonId))) {
+    const { standings } = await getArchiveSeasonDetail(seasonId);
+    if (standings[0] && keys.has(standings[0].key)) titles += 1;
+  }
+  return titles;
+}

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Role } from "@/domain";
 import { getPrismaClient } from "@/lib/db/prisma";
+import { countDriverArchiveTitles } from "@/lib/archive/seasons";
 import type { ProfileData } from "./types";
 
 export async function getProfileData(
@@ -39,7 +40,7 @@ export async function getProfileData(
     };
   }
 
-  const [results, championships] =
+  const [results, currentTitles, archiveTitles] =
     await Promise.all([
       prisma.raceResult.findMany({
         where: {
@@ -56,7 +57,10 @@ export async function getProfileData(
       prisma.driverStanding.count({
         where: { driverId: user.driver.id, position: 1 },
       }),
+      // Titles from former seasons (archive) count too.
+      countDriverArchiveTitles(user.driver.id).catch(() => 0),
     ]);
+  const championships = currentTitles + archiveTitles;
   const classifiedResults = results.filter(
     (result) => result.status !== "DNS",
   );
