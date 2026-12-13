@@ -2436,6 +2436,9 @@ model ArchiveSeason {
   leagueCode String        @db.VarChar(12)
   /// Season number for ordering (taken from the name)
   sortOrder  Int           @default(0)
+  /// First and last race day (filled from the race dates on import)
+  startsOn   DateTime?     @db.Date
+  endsOn     DateTime?     @db.Date
   races      ArchiveRace[]
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
@@ -2449,6 +2452,8 @@ model ArchiveRace {
   seasonId  Int
   round     Int
   name      String          @db.VarChar(160)
+  /// Race day (from the "Offizielle Endergebnisse" post in Discord when nothing better is known)
+  raceDate  DateTime?       @db.Date
   season    ArchiveSeason   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
   results   ArchiveResult[]
   createdAt DateTime        @default(now())

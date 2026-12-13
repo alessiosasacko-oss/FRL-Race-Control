@@ -22,7 +22,7 @@ function SeasonRow({ season }: { season: ArchiveOverview["seasons"][number] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="font-black text-white">{season.name} · {season.leagueCode}</p>
-          <p className="text-xs text-slate-400">{season.races.length} Rennen · {results} Ergebnisse</p>
+          <p className="text-xs text-slate-400">{season.races.length} Rennen · {results} Ergebnisse{season.startsOn ? ` · ${germanDate(season.startsOn)} – ${germanDate(season.endsOn ?? season.startsOn)}` : ""}</p>
         </div>
         <form action={action} className="flex items-center gap-2">
           <input type="hidden" name="seasonId" value={season.id} />
@@ -37,7 +37,7 @@ function SeasonRow({ season }: { season: ArchiveOverview["seasons"][number] }) {
         </form>
       </div>
       {season.races.length ? (
-        <p className="mt-2 text-xs leading-5 text-slate-500">{season.races.map((race) => `R${race.round} ${race.name}`).join(" · ")}</p>
+        <p className="mt-2 text-xs leading-5 text-slate-500">{season.races.map((race) => `R${race.round} ${race.name}${race.date ? ` (${germanDate(race.date)})` : ""}`).join(" · ")}</p>
       ) : null}
       <Status state={state} />
     </li>
@@ -117,4 +117,9 @@ export default function ArchiveManager({ overview }: { overview: ArchiveOverview
       </section>
     </div>
   );
+}
+
+function germanDate(iso: string): string {
+  const [year, month, day] = iso.split("-");
+  return `${day}.${month}.${year}`;
 }

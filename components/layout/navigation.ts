@@ -42,6 +42,7 @@ export const leagueNavigationItems = [
   { name: "Fahrer", href: "/drivers", icon: Users, permission: Permission.ViewMasterData },
   { name: "Teams", href: "/teams", icon: Flag, permission: Permission.ViewMasterData },
   { name: "Statistiken", href: "/statistiken", icon: BarChart3, permission: Permission.ViewChampionship },
+  { name: "Saisonarchiv", href: "/saisonarchiv", icon: Archive, permission: Permission.ViewChampionship },
   { name: "Finanzen", href: "/finance", icon: Landmark, permission: Permission.ViewFinance },
 ] as const;
 

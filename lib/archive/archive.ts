@@ -112,10 +112,12 @@ export async function importArchiveRaces(races: readonly ArchiveRace[], countryO
     }[] = [];
     for (const race of races) {
       const seasonId = seasonIds.get(`${race.season}\u0000${race.league}`)!;
+      const raceDate = race.date ? new Date(`${race.date}T00:00:00.000Z`) : null;
       const saved = await tx.archiveRace.upsert({
         where: { seasonId_round: { seasonId, round: race.round } },
-        create: { seasonId, round: race.round, name: race.race },
-        update: { name: race.race },
+        create: { seasonId, round: race.round, name: race.race, raceDate },
+        // Keep a known date when a later import has none.
+        update: raceDate ? { name: race.race, raceDate } : { name: race.race },
         select: { id: true },
       });
       raceIds.push(saved.id);
@@ -134,6 +136,12 @@ export async function importArchiveRaces(races: readonly ArchiveRace[], countryO
           points: result.points,
         });
       }
+    }
+
+    // Season period = first and last race day.
+    for (const seasonId of new Set(seasonIds.values())) {
+      const span = await tx.archiveRace.aggregate({ where: { seasonId }, _min: { raceDate: true }, _max: { raceDate: true } });
+      await tx.archiveSeason.update({ where: { id: seasonId }, data: { startsOn: span._min.raceDate, endsOn: span._max.raceDate } });
     }
 
     const previous = await tx.archiveResult.findMany({
@@ -203,7 +211,9 @@ export async function getArchiveOverview() {
         id: true,
         name: true,
         leagueCode: true,
-        races: { orderBy: { round: "asc" }, select: { id: true, round: true, name: true, _count: { select: { results: true } } } },
+        startsOn: true,
+        endsOn: true,
+        races: { orderBy: { round: "asc" }, select: { id: true, round: true, name: true, raceDate: true, _count: { select: { results: true } } } },
       },
     }),
     prisma.archiveResult.groupBy({
@@ -233,7 +243,9 @@ export async function getArchiveOverview() {
       id: season.id,
       name: season.name,
       leagueCode: season.leagueCode,
-      races: season.races.map((race) => ({ id: race.id, round: race.round, name: race.name, results: race._count.results })),
+      startsOn: season.startsOn?.toISOString().slice(0, 10) ?? null,
+      endsOn: season.endsOn?.toISOString().slice(0, 10) ?? null,
+      races: season.races.map((race) => ({ id: race.id, round: race.round, name: race.name, date: race.raceDate?.toISOString().slice(0, 10) ?? null, results: race._count.results })),
     })),
     names: [...people.values()]
       .map((person) => ({ ...person, linkedName: person.driverId ? driverNames.get(person.driverId) ?? null : null }))
