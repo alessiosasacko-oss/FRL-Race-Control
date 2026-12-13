@@ -32,6 +32,8 @@ export type ArchiveRowDraft = {
   fastestLap: boolean;
   /** Empty = standard points from the position */
   points: string;
+  /** Race day, optional: 2026-10-07 or 07.10.2026 */
+  date?: string;
 };
 
 export type ArchiveResultRow = {
@@ -57,8 +59,25 @@ export type ArchiveRace = {
   league: string;
   round: number;
   race: string;
+  /** Race day as YYYY-MM-DD, or null when unknown */
+  date: string | null;
   results: ArchiveResultRow[];
 };
+
+/** "2026-10-07", "07.10.2026" or "7.10.26" → "2026-10-07"; anything else → null. */
+export function parseArchiveDate(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim();
+  if (!text) return null;
+  let year: number, month: number, day: number;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  const german = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(text);
+  if (iso) [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else if (german) [day, month, year] = [Number(german[1]), Number(german[2]), Number(german[3].length === 2 ? `20${german[3]}` : german[3])];
+  else return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || year < 2020 || year > 2100) return null;
+  return date.toISOString().slice(0, 10);
+}
 
 export type ArchiveRowError = { row: number; message: string };
 
@@ -191,6 +210,8 @@ export function validateArchiveRows(drafts: readonly ArchiveRowDraft[]): { races
     if (!driverName) problems.push("Fahrer fehlt");
     if (!position) problems.push("Platz muss eine Zahl oder DNF/DNS/DSQ sein");
     if (Number.isNaN(points)) problems.push("Punkte müssen eine Zahl sein");
+    const date = parseArchiveDate(draft.date);
+    if (draft.date?.trim() && !date) problems.push("Datum bitte als TT.MM.JJJJ oder JJJJ-MM-TT");
     if (problems.length) {
       errors.push({ row, message: problems.join(" · ") });
       return;
@@ -199,10 +220,11 @@ export function validateArchiveRows(drafts: readonly ArchiveRowDraft[]): { races
     const raceName = collapse(draft.race).slice(0, ARCHIVE_LIMITS.name);
     let race = races.get(key);
     if (!race) {
-      race = { season, seasonOrder: archiveSeasonOrder(season), league, round, race: raceName || `Runde ${round}`, results: [] };
+      race = { season, seasonOrder: archiveSeasonOrder(season), league, round, race: raceName || `Runde ${round}`, date, results: [] };
       races.set(key, race);
-    } else if (raceName && race.race === `Runde ${round}`) {
-      race.race = raceName;
+    } else {
+      if (raceName && race.race === `Runde ${round}`) race.race = raceName;
+      if (date && !race.date) race.date = date;
     }
     const driverKey = archiveDriverKey(driverName);
     if (race.results.some((result) => result.driverKey === driverKey)) {
@@ -252,6 +274,7 @@ const headerAliases: Record<keyof ArchiveRowDraft, readonly string[]> = {
   pole: ["pole", "pole position"],
   fastestLap: ["sr", "schnellste runde", "fl", "fastest lap", "fastestlap", "schnellste"],
   points: ["punkte", "pkt", "pts", "points"],
+  date: ["datum", "date", "renntag", "tag"],
 };
 
 function splitLine(line: string, delimiter: string): string[] {
@@ -305,6 +328,7 @@ export function parseArchiveTable(text: string, defaults: Partial<ArchiveRowDraf
       pole: parseArchiveFlag(get("pole")),
       fastestLap: parseArchiveFlag(get("fastestLap")),
       points: get("points"),
+      ...(columns.has("date") ? { date: get("date") } : {}),
     });
   });
   return { rows, error: null };

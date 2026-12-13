@@ -106,3 +106,18 @@ test("app driver names match the archive without league and role tags", async ()
   assert.equal(archiveDriverKeyWithoutTags("Finn Finnbo"), null);
   assert.equal(archiveDriverKeyWithoutTags("Fabio Costa"), null);
 });
+
+test("archive dates: ISO and German formats, optional column", async () => {
+  const { parseArchiveDate, parseArchiveTable, validateArchiveRows } = await import("./rows");
+  assert.equal(parseArchiveDate("2026-10-07"), "2026-10-07");
+  assert.equal(parseArchiveDate("07.10.2026"), "2026-10-07");
+  assert.equal(parseArchiveDate("7.3.25"), "2025-03-07");
+  assert.equal(parseArchiveDate("31.02.2025"), null);
+  assert.equal(parseArchiveDate(""), null);
+  const { rows } = parseArchiveTable("Saison;Liga;Runde;Rennen;Datum;Platz;Fahrer;Punkte\nSaison 7;F1;1;Australien;07.10.2026;1;A;30\nSaison 7;F1;1;Australien;07.10.2026;2;B;24");
+  const { races, errors } = validateArchiveRows(rows);
+  assert.equal(errors.length, 0);
+  assert.equal(races[0].date, "2026-10-07");
+  const bad = validateArchiveRows(parseArchiveTable("Saison;Liga;Runde;Datum;Platz;Fahrer\nSaison 7;F1;1;gestern;1;A").rows);
+  assert.equal(bad.errors.length, 1);
+});
