@@ -45,7 +45,7 @@ function SeasonRow({ season }: { season: ArchiveOverview["seasons"][number] }) {
   );
 }
 
-function NameRow({ person, drivers }: { person: ArchiveOverview["names"][number]; drivers: ArchiveOverview["drivers"] }) {
+function NameRow({ person, drivers, users }: { person: ArchiveOverview["names"][number]; drivers: ArchiveOverview["drivers"]; users: ArchiveOverview["users"] }) {
   const [state, action, pending] = useActionState(linkArchiveDriverAction, initialState);
   const [driverId, setDriverId] = useState(person.driverId ? String(person.driverId) : "");
   const [touched, setTouched] = useState(false);
@@ -58,7 +58,7 @@ function NameRow({ person, drivers }: { person: ArchiveOverview["names"][number]
           <p className="truncate font-bold text-white">{person.name}</p>
           <p className="text-xs text-slate-400">{person.results} Ergebnisse · {person.linkedName ? `verknüpft mit ${person.linkedName}` : "ehemaliger Fahrer (nur Name)"}</p>
         </div>
-        <DriverPicker drivers={drivers} value={driverId} onChange={(value) => { setDriverId(value); setTouched(true); }} label={`App-Fahrer für ${person.name} suchen`} />
+        <DriverPicker drivers={drivers} users={users} value={driverId} onChange={(value) => { setDriverId(value); setTouched(true); }} label={`App-Fahrer für ${person.name} suchen`} />
         {/* Nation for the nation statistics (app drivers use their profile country). */}
         <div onClick={() => setTouched(true)} className={driverId ? "opacity-50" : undefined} title={driverId ? "Bei App-Fahrern zählt das Land aus dem Profil" : "Nation des ehemaligen Fahrers"}>
           <CountrySelect name="countryCode" defaultValue={person.countryCode} required={false} className="form-control min-h-11 w-full" />
@@ -125,7 +125,7 @@ export default function ArchiveManager({ overview }: { overview: ArchiveOverview
         ) : null}
         {search.trim() ? <p className="text-xs text-slate-400">{found.length} Treffer für „{search.trim()}“</p> : null}
         {names.length ? (
-          <ul className="space-y-2">{names.map((person) => <NameRow key={person.driverKey} person={person} drivers={overview.drivers} />)}</ul>
+          <ul className="space-y-2">{names.map((person) => <NameRow key={person.driverKey} person={person} drivers={overview.drivers} users={overview.users} />)}</ul>
         ) : (
           <p className="text-sm text-slate-400">{search.trim() ? "Kein Name gefunden." : "Noch keine Namen im Archiv."}</p>
         )}
