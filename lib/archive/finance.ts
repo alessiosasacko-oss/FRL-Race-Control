@@ -83,3 +83,22 @@ export async function getFinanceArchiveEntries(season: number): Promise<FinanceA
     detail: row.detail,
   }));
 }
+
+/** Last balance of the previous season = what the teams carried into this season. */
+export async function getFinanceArchiveCarryOver(season: number): Promise<{ season: number; title: string; date: string | null; values: Record<string, number> } | null> {
+  if (season <= 1) return null;
+  const rows = await getPrismaClient().archiveFinanceRecord.findMany({
+    where: { seasonNumber: season - 1, kind: "KONTOSTAND", amountEuro: { not: null }, teamName: { not: null } },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+  });
+  if (!rows.length) return null;
+  const lastTitle = rows.at(-1)!.title;
+  const values: Record<string, number> = {};
+  let date: string | null = null;
+  for (const row of rows) {
+    if (row.title !== lastTitle || !row.teamName || row.amountEuro === null) continue;
+    values[row.teamName] = Number(row.amountEuro);
+    date ??= isoDay(row.recordDate);
+  }
+  return { season: season - 1, title: lastTitle, date, values };
+}
