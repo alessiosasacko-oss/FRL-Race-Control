@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { Construction, ImagePlus, Power, Save, Trash2, UserRoundCheck } from "lucide-react";
-import { saveMaintenanceContentAction, toggleMaintenanceAction, toggleProfilePreviewAction, type MaintenanceActionState } from "@/lib/maintenance/actions";
+import { saveMaintenanceContentAction, startPreviewTestAction, toggleMaintenanceAction, toggleProfilePreviewAction, type MaintenanceActionState } from "@/lib/maintenance/actions";
 import { MAINTENANCE_DEFAULTS, MAINTENANCE_LIMITS, type MaintenanceSettings } from "@/lib/maintenance/content";
 import MaintenanceView from "./MaintenanceView";
 
@@ -82,6 +82,11 @@ export default function MaintenanceSettingsForm({ settings }: { settings: Mainte
               <UserRoundCheck size={18} />{togglingPreview ? "Einen Moment …" : settings.profilePreview ? "Profil-Vorschau ausschalten" : "Profil-Vorschau einschalten"}
             </button>
             <Message state={previewState} />
+          </form>
+          <form action={startPreviewTestAction} className="mt-2">
+            <button className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-4 font-bold text-slate-200 hover:bg-white/5">
+              Als Fahrer ansehen (Test)
+            </button>
           </form>
         </section>
 

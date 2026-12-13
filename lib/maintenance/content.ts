@@ -10,6 +10,9 @@ export type MaintenanceSettings = {
   profilePreview: boolean;
 };
 
+/** Cookie: staff look at the app exactly like a driver does in the profile preview. */
+export const PREVIEW_TEST_COOKIE = "frl-vorschau-test";
+
 /** Request header set by proxy.ts with the requested path (read by the protected layout). */
 export const PATHNAME_HEADER = "x-frl-pathname";
 

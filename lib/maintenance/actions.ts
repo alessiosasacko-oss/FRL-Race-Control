@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
-import { cleanMaintenanceText, MAINTENANCE_LIMITS, safeBackgroundUrl } from "./content";
+import { cleanMaintenanceText, MAINTENANCE_LIMITS, PREVIEW_TEST_COOKIE, safeBackgroundUrl } from "./content";
 import { saveMaintenanceContent, setMaintenanceEnabled, setProfilePreview } from "./maintenance";
 
 export type MaintenanceActionState = { status: "idle" | "success" | "error"; message: string };
@@ -54,4 +56,16 @@ export async function saveMaintenanceContentAction(_previous: MaintenanceActionS
   } catch {
     return { status: "error", message: "Die Update-Seite konnte nicht gespeichert werden." };
   }
+}
+
+/** Staff: see the profile preview exactly as a driver sees it (only for this browser, until ended). */
+export async function startPreviewTestAction(): Promise<void> {
+  await requirePermission(Permission.ManageMaintenance);
+  (await cookies()).set(PREVIEW_TEST_COOKIE, "1", { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 });
+  redirect("/profile");
+}
+
+export async function endPreviewTestAction(): Promise<void> {
+  (await cookies()).delete(PREVIEW_TEST_COOKIE);
+  redirect("/admin/wartung");
 }
