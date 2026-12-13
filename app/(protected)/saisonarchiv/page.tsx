@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Archive, CalendarDays, Flag, Gauge, Timer, Trophy } from "lucide-react";
+import { Archive, CalendarDays, Flag, Gauge, Landmark, Timer, Trophy } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
-import { Permission } from "@/lib/auth/permissions";
+import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getArchiveSeasonDetail, listArchiveSeasons } from "@/lib/archive/seasons";
 
@@ -22,7 +22,8 @@ function first(value: string | string[] | undefined): string | undefined {
 }
 
 export default async function SeasonArchivePage({ searchParams }: Props) {
-  await requirePermission(Permission.ViewChampionship);
+  const user = await requirePermission(Permission.ViewChampionship);
+  const canViewFinance = hasPermission(user.roles, Permission.ViewFinance);
   const params = await searchParams;
   const seasons = await listArchiveSeasons();
   const leagues = [...new Set(seasons.map((season) => season.leagueCode))].sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
@@ -48,7 +49,9 @@ export default async function SeasonArchivePage({ searchParams }: Props) {
   return (
     <AppLayout>
       <div className="page-stack min-w-0">
-        <PageHeader title="Saisonarchiv" eyebrow="Frühere Saisons" subtitle="Alle vergangenen Saisons mit Rennkalender, Siegern und Endstand." icon={Archive} />
+        <PageHeader title="Saisonarchiv" eyebrow="Frühere Saisons" subtitle="Alle vergangenen Saisons mit Rennkalender, Siegern und Endstand." icon={Archive}>
+          {canViewFinance ? <Link href="/finanzarchiv" className="wizard-secondary-button min-h-11"><Landmark size={17} />Finanzarchiv</Link> : null}
+        </PageHeader>
 
         <Tabs label="Liga wählen" items={leagues.map((code) => ({ label: code, href: `/saisonarchiv?liga=${encodeURIComponent(code)}`, active: code === league }))} />
 

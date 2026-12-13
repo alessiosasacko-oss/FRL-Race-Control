@@ -2462,6 +2462,26 @@ model ArchiveRace {
   @@unique([seasonId, round])
 }
 
+/// Finanzarchiv: frühere Finanzen aus Discord (Kontostände, Gewinn/Verlust, Sponsoren,
+/// Transfers, Marktwerte, Verträge). Reine Anzeige – löst keine Buchungen aus.
+model ArchiveFinanceRecord {
+  id           Int       @id @default(autoincrement())
+  seasonNumber Int
+  /// KONTOSTAND, BILANZ, HAUPTSPONSOR, NEBENSPONSOR, TRANSFER, MARKTWERT, VERTRAG, INFO
+  kind         String    @db.VarChar(20)
+  recordDate   DateTime? @db.Date
+  teamName     String?   @db.VarChar(80)
+  leagueCode   String?   @db.VarChar(12)
+  driverName   String?   @db.VarChar(160)
+  title        String    @default("") @db.VarChar(200)
+  amountEuro   BigInt?
+  detail       String?   @db.VarChar(500)
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+
+  @@index([seasonNumber, kind, sortOrder])
+}
+
 model ArchiveResult {
   id         Int         @id @default(autoincrement())
   raceId     Int
