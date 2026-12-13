@@ -5,7 +5,7 @@ import { after } from "next/server";
 import ThemeSurface from "@/components/design/ThemeSurface";
 import MaintenanceScreen from "@/components/maintenance/MaintenanceScreen";
 import ProfilePreviewShell from "@/components/maintenance/ProfilePreviewShell";
-import { isProfilePreviewPath, PATHNAME_HEADER } from "@/lib/maintenance/content";
+import { isProfilePreviewPath, PATHNAME_HEADER, PREVIEW_TEST_COOKIE } from "@/lib/maintenance/content";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getResolvedThemeForPreference } from "@/lib/design/queries";
 import { maybeRunAutomationJobs } from "@/lib/automation/runner";
@@ -36,7 +36,8 @@ export default async function ProtectedLayout({
   const inMaintenance = maintenance.enabled && !staff;
   // Profil-Vorschau (works on its own, with or without Wartungsmodus): everyone except staff may only
   // check their own profile and the settings – no early access to the rest of the app.
-  const profilePreview = !staff && maintenance.profilePreview;
+  const previewTest = staff && (await cookies()).get(PREVIEW_TEST_COOKIE)?.value === "1";
+  const profilePreview = (!staff && maintenance.profilePreview) || previewTest;
   const pathname = profilePreview ? (await headers()).get(PATHNAME_HEADER) : null;
   if (profilePreview && pathname && !isProfilePreviewPath(pathname)) redirect("/profile");
 
@@ -67,7 +68,7 @@ export default async function ProtectedLayout({
     return (
       <ThemeSurface config={theme.config} mode={theme.mode}>
         {cookieAccepted ? null : <PrivacyCookieSync name={PRIVACY_COOKIE} value={consentCookie} />}
-        <ProfilePreviewShell pathname={pathname} displayName={user.displayName}>
+        <ProfilePreviewShell pathname={pathname} displayName={user.displayName} testMode={previewTest}>
           {pathname ? children : (
             <p className="surface-panel p-5 text-sm text-slate-300">
               Während der Vorschau kannst du nur dein <Link href="/profile" className="font-bold text-blue-300 underline">Profil</Link> und die <Link href="/settings" className="font-bold text-blue-300 underline">Einstellungen</Link> öffnen.

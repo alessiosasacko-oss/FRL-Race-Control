@@ -2,13 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { LogOut, Settings, UserRound } from "lucide-react";
 import { signOutCurrentUser } from "@/lib/auth/actions";
+import { endPreviewTestAction } from "@/lib/maintenance/actions";
 import ProfilePreviewGuard from "./ProfilePreviewGuard";
 
 /**
  * Wartungsmodus mit Profil-Vorschau: drivers only see their own profile and the settings,
  * without the app navigation. Same pages on every screen size; touch targets ≥ 44 px.
  */
-export default function ProfilePreviewShell({ children, pathname, displayName }: { children: React.ReactNode; pathname: string | null; displayName: string }) {
+export default function ProfilePreviewShell({ children, pathname, displayName, testMode = false }: { children: React.ReactNode; pathname: string | null; displayName: string; testMode?: boolean }) {
   const tabs = [
     { href: "/profile", label: "Mein Profil", icon: UserRound },
     { href: "/settings", label: "Einstellungen", icon: Settings },
@@ -44,6 +45,12 @@ export default function ProfilePreviewShell({ children, pathname, displayName }:
         </div>
       </header>
 
+      {testMode ? (
+        <form action={endPreviewTestAction} className="flex flex-wrap items-center justify-center gap-2 border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-100 sm:text-sm">
+          <span>Test: So sehen Fahrer die Profil-Vorschau.</span>
+          <button className="inline-flex min-h-11 items-center rounded-xl bg-amber-500/25 px-3 font-black text-amber-50 hover:bg-amber-500/40">Test beenden</button>
+        </form>
+      ) : null}
       <p role="status" className="border-b border-blue-500/30 bg-blue-500/10 px-4 py-2.5 text-center text-xs font-semibold text-blue-100 sm:text-sm">
         Hey {displayName}! Die App wird gerade fertig gemacht. Prüfe schon mal dein Profil – stimmen Rennen, Siege und Podien? –
         und verbinde in den Einstellungen deinen Twitch-Account.
