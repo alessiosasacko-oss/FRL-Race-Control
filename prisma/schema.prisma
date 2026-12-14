@@ -629,6 +629,7 @@ model Driver {
   careerStats              DriverCareerStats?
   careerStatsAudits        DriverCareerStatsAudit[]
   archiveResults           ArchiveResult[]
+  wrappedReleases          WrappedRelease[]
   createdAt                DateTime                 @default(now())
   updatedAt                DateTime                 @updatedAt
 
@@ -2521,4 +2522,18 @@ model AppLook {
   specialUntil    DateTime?
   updatedByUserId Int?
   updatedAt       DateTime  @updatedAt
+}
+
+/// FRL Wrapped released for a single driver before (or instead of) the whole season.
+model WrappedRelease {
+  id            Int      @id @default(autoincrement())
+  /// "12" (app season) or "a7" (archived season), like the /wrapped/<key> URL.
+  seasonKey     String   @db.VarChar(16)
+  driverId      Int
+  driver        Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  publishedById Int?
+  publishedAt   DateTime @default(now())
+
+  @@unique([seasonKey, driverId])
+  @@index([driverId])
 }

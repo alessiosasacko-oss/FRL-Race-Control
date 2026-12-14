@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Eye, Milestone, Sparkles, Trophy } from "lucide-react";
+import DriverReleaseButton from "@/components/wrapped/DriverReleaseButton";
 import WrappedPublishPanel from "@/components/wrapped/WrappedPublishPanel";
 import PageHeader from "@/components/ui/PageHeader";
 import { requirePermission } from "@/lib/auth/session";
 import { WRAPPED_MANAGE_PERMISSION } from "@/lib/wrapped/access";
-import { listSeasonWrappedDrivers, listWrappedSeasons } from "@/lib/wrapped/queries";
+import { listSeasonWrappedDrivers, listWrappedReleases, listWrappedSeasons } from "@/lib/wrapped/queries";
 
 export const metadata = { title: "FRL Wrapped" };
 
@@ -16,7 +17,9 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
   const { season: seasonParam } = await searchParams;
   const seasons = await listWrappedSeasons();
   const selected = seasons.find((season) => season.id === seasonParam) ?? seasons[0] ?? null;
-  const drivers = selected ? await listSeasonWrappedDrivers(selected.id) : [];
+  const [drivers, releases] = selected
+    ? await Promise.all([listSeasonWrappedDrivers(selected.id), listWrappedReleases(selected.id)])
+    : [[], new Set<number>()];
 
   return (
     <div className="space-y-6">
@@ -60,6 +63,7 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
             published={Boolean(selected.publishedAt)}
             finished={selected.finished}
             driverCount={drivers.length}
+            releasedCount={drivers.filter((driver) => releases.has(driver.driverId)).length}
           />
 
           <Link href={`/wrapped/${selected.id}/saison`} className="flex min-h-14 items-center gap-3 rounded-xl border border-[var(--color-primary)]/50 bg-[var(--color-card)] px-4 py-3 font-bold text-white transition hover:border-[var(--color-primary)]">
@@ -72,13 +76,21 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
           </Link>
 
           <section>
-            <h2 className="mb-3 text-lg font-black text-white">Vorschau pro Fahrer</h2>
+            <h2 className="text-lg font-black text-white">Vorschau pro Fahrer</h2>
+            {!selected.publishedAt ? (
+              <p className="mb-3 mt-1 text-sm text-slate-400">
+                Mit dem Pfeil gibst du einen einzelnen Fahrer frei, bevor die ganze Saison rausgeht. Er sieht dann sein Wrapped und seine Karriere und
+                bekommt eine Benachrichtigung.
+              </p>
+            ) : (
+              <div className="mb-3" />
+            )}
             {drivers.length === 0 ? (
               <p className="master-card text-slate-400">Noch keine gewerteten Rennen in dieser Saison.</p>
             ) : (
               <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {drivers.map((driver) => (
-                  <li key={driver.driverId} className="flex gap-2">
+                  <li key={driver.driverId} className="flex flex-wrap gap-2 sm:flex-nowrap">
                     <Link
                       href={`/wrapped/${selected.id}?driver=${driver.driverId}`}
                       className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-800 bg-[var(--color-card)] px-4 py-3 transition hover:border-slate-600"
@@ -91,10 +103,19 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
                         <span className="block truncate text-xs text-slate-400">
                           {driver.league} · {driver.team}
                           {driver.userId ? "" : driver.driverId < 0 ? " · nicht verknüpft" : " · ohne Konto"}
+                          {!selected.publishedAt && releases.has(driver.driverId) ? " · freigegeben" : ""}
                         </span>
                       </span>
                       <Eye size={18} className="shrink-0 text-slate-400" />
                     </Link>
+                    {driver.driverId > 0 && !selected.publishedAt ? (
+                      <DriverReleaseButton
+                        seasonId={selected.id}
+                        driverId={driver.driverId}
+                        driverName={driver.name}
+                        released={releases.has(driver.driverId)}
+                      />
+                    ) : null}
                     {driver.driverId > 0 ? (
                       <Link
                         href={`/wrapped/karriere?driver=${driver.driverId}`}

@@ -4,7 +4,7 @@ import { Sparkles } from "lucide-react";
 import WrappedStory from "@/components/wrapped/WrappedStory";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { canManageWrapped } from "@/lib/wrapped/access";
-import { driverIdForUser, getDriverWrapped, getWrappedSeason } from "@/lib/wrapped/queries";
+import { driverIdForUser, getDriverWrapped, getWrappedSeason, isWrappedReleasedFor } from "@/lib/wrapped/queries";
 
 export const metadata = { title: "FRL Wrapped" };
 
@@ -33,13 +33,15 @@ export default async function WrappedPage({ params, searchParams }: WrappedPageP
   if (!/^a?\d{1,9}$/.test(seasonId)) return notFound();
 
   const staff = canManageWrapped(user.roles);
-  const season = await getWrappedSeason(seasonId);
-  // Before publishing, only the team can see anything – everyone else gets a plain 404.
-  if (!season || (!season.publishedAt && !staff)) return notFound();
-
+  const [season, ownDriverId] = await Promise.all([getWrappedSeason(seasonId), driverIdForUser(user.id)]);
+  if (!season) return notFound();
   // Staff preview: any driver of the season (archived names without app account have negative ids).
   const previewDriverId = staff && driver && /^-?\d+$/.test(driver) ? Number(driver) : null;
-  const driverId = previewDriverId ?? (await driverIdForUser(user.id));
+  const driverId = previewDriverId ?? ownDriverId;
+  // Visible once the whole season is out, or released for this driver alone.
+  const released = Boolean(season.publishedAt) || (driverId !== null && driverId > 0 && (await isWrappedReleasedFor(seasonId, driverId)));
+  // Before that, only the team can see anything – everyone else gets a plain 404.
+  if (!released && !staff) return notFound();
   const closeHref = previewDriverId ? `/admin/wrapped?season=${seasonId}` : "/profile";
 
   if (!driverId) {
@@ -65,5 +67,5 @@ export default async function WrappedPage({ params, searchParams }: WrappedPageP
     );
   }
 
-  return <WrappedStory data={data} seasonName={season.name} preview={!season.publishedAt} closeHref={closeHref} />;
+  return <WrappedStory data={data} seasonName={season.name} preview={!released} closeHref={closeHref} />;
 }

@@ -5,7 +5,7 @@ import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { canManageWrapped } from "@/lib/wrapped/access";
 import { getCareerWrapped } from "@/lib/wrapped/career-queries";
-import { driverIdForUser, listWrappedSeasons } from "@/lib/wrapped/queries";
+import { driverIdForUser, listDriverWrappedReleases, listWrappedSeasons } from "@/lib/wrapped/queries";
 
 export const metadata = { title: "FRL Wrapped – Karriere" };
 
@@ -28,12 +28,13 @@ export default async function CareerWrappedPage({ searchParams }: CareerPageProp
   const staff = canManageWrapped(user.roles);
   const { driver } = await searchParams;
   // Drivers get their career recap once a Wrapped has been released; the team can always preview.
-  const released = (await listWrappedSeasons()).some((season) => season.publishedAt);
   const previewId = staff && driver && /^\d+$/.test(driver) ? Number(driver) : null;
   const closeHref = previewId ? "/admin/wrapped" : "/wrapped";
+  const driverId = previewId ?? (await driverIdForUser(user.id));
+  const released =
+    (await listWrappedSeasons()).some((season) => season.publishedAt) || (driverId !== null && (await listDriverWrappedReleases(driverId)).length > 0);
   if (!released && !staff) return <Message title="Noch nicht freigegeben" text="Dein Karriere-Rückblick kommt mit dem nächsten FRL Wrapped." href="/profile" />;
 
-  const driverId = previewId ?? (await driverIdForUser(user.id));
   if (!driverId) return <Message title="Kein Fahrerprofil" text="Mit deinem Konto ist noch kein Fahrer verbunden." href={closeHref} />;
 
   const [data, team] = await Promise.all([
