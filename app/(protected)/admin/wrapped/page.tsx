@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Eye, Sparkles, Trophy } from "lucide-react";
+import { Eye, Milestone, Sparkles, Trophy } from "lucide-react";
 import WrappedPublishPanel from "@/components/wrapped/WrappedPublishPanel";
 import PageHeader from "@/components/ui/PageHeader";
 import { requirePermission } from "@/lib/auth/session";
@@ -78,10 +78,10 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
             ) : (
               <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {drivers.map((driver) => (
-                  <li key={driver.driverId}>
+                  <li key={driver.driverId} className="flex gap-2">
                     <Link
                       href={`/wrapped/${selected.id}?driver=${driver.driverId}`}
-                      className="flex min-h-16 items-center gap-3 rounded-xl border border-slate-800 bg-[var(--color-card)] px-4 py-3 transition hover:border-slate-600"
+                      className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-800 bg-[var(--color-card)] px-4 py-3 transition hover:border-slate-600"
                     >
                       <span className="w-12 shrink-0 text-lg font-black italic text-white">
                         {driver.standing ? `P${driver.standing}` : "–"}
@@ -95,6 +95,16 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
                       </span>
                       <Eye size={18} className="shrink-0 text-slate-400" />
                     </Link>
+                    {driver.driverId > 0 ? (
+                      <Link
+                        href={`/wrapped/karriere?driver=${driver.driverId}`}
+                        aria-label={`Karriere von ${driver.name} ansehen`}
+                        title="Karriere-Rückblick"
+                        className="grid min-h-16 w-12 shrink-0 place-items-center rounded-xl border border-slate-800 bg-[var(--color-card)] text-slate-400 transition hover:border-slate-600 hover:text-white"
+                      >
+                        <Milestone size={18} />
+                      </Link>
+                    ) : null}
                   </li>
                 ))}
               </ul>
