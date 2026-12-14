@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Eye, Sparkles } from "lucide-react";
+import { Eye, Sparkles, Trophy } from "lucide-react";
 import WrappedPublishPanel from "@/components/wrapped/WrappedPublishPanel";
 import PageHeader from "@/components/ui/PageHeader";
 import { requirePermission } from "@/lib/auth/session";
@@ -15,7 +15,7 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
   await requirePermission(WRAPPED_MANAGE_PERMISSION);
   const { season: seasonParam } = await searchParams;
   const seasons = await listWrappedSeasons();
-  const selected = seasons.find((season) => String(season.id) === seasonParam) ?? seasons[0] ?? null;
+  const selected = seasons.find((season) => season.id === seasonParam) ?? seasons[0] ?? null;
   const drivers = selected ? await listSeasonWrappedDrivers(selected.id) : [];
 
   return (
@@ -62,6 +62,15 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
             driverCount={drivers.length}
           />
 
+          <Link href={`/wrapped/${selected.id}/saison`} className="flex min-h-14 items-center gap-3 rounded-xl border border-[var(--color-primary)]/50 bg-[var(--color-card)] px-4 py-3 font-bold text-white transition hover:border-[var(--color-primary)]">
+            <Trophy size={20} className="shrink-0 text-[var(--color-primary)]" />
+            <span className="min-w-0 flex-1">
+              Die ganze Saison ansehen
+              <span className="block text-xs font-normal text-slate-400">Champions aller Ligen, Rekorde, Team der Saison{selected.source === "archive" ? ", Finanzen" : ""}</span>
+            </span>
+            <Eye size={18} className="shrink-0 text-slate-400" />
+          </Link>
+
           <section>
             <h2 className="mb-3 text-lg font-black text-white">Vorschau pro Fahrer</h2>
             {drivers.length === 0 ? (
@@ -81,7 +90,7 @@ export default async function AdminWrappedPage({ searchParams }: AdminWrappedPag
                         <span className="block truncate font-bold text-white">{driver.name}</span>
                         <span className="block truncate text-xs text-slate-400">
                           {driver.league} · {driver.team}
-                          {driver.userId ? "" : " · ohne Konto"}
+                          {driver.userId ? "" : driver.driverId < 0 ? " · nicht verknüpft" : " · ohne Konto"}
                         </span>
                       </span>
                       <Eye size={18} className="shrink-0 text-slate-400" />

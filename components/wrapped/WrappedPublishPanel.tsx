@@ -7,7 +7,7 @@ import { publishWrappedAction, unpublishWrappedAction, type WrappedActionState }
 const initial: WrappedActionState = { status: "idle", message: "" };
 
 type WrappedPublishPanelProps = {
-  seasonId: number;
+  seasonId: string;
   seasonName: string;
   published: boolean;
   finished: boolean;
@@ -25,7 +25,7 @@ export default function WrappedPublishPanel({ seasonId, seasonName, published, f
         <>
           <h2 className="text-lg font-black text-white">Veröffentlicht</h2>
           <p className="mt-1 text-sm text-slate-400">
-            Alle Fahrer von {seasonName} sehen ihr FRL Wrapped im Profil und wurden benachrichtigt.
+            Alle Fahrer von {seasonName} sehen ihr FRL Wrapped im Profil und wurden benachrichtigt. Den Rückblick auf die ganze Saison sehen alle unter „FRL Wrapped“.
           </p>
           <form action={unpublish} className="mt-4">
             <input type="hidden" name="seasonId" value={seasonId} />
@@ -39,8 +39,8 @@ export default function WrappedPublishPanel({ seasonId, seasonName, published, f
         <>
           <h2 className="text-lg font-black text-white">Noch nicht veröffentlicht</h2>
           <p className="mt-1 text-sm text-slate-400">
-            Gerade sieht nur das Team die Vorschau. Mit „Veröffentlichen“ bekommen alle {driverCount} Fahrer ihr Wrapped und eine
-            Benachrichtigung.
+            Gerade sieht nur das Team die Vorschau. Mit „Veröffentlichen“ bekommen alle {driverCount} Fahrer ihr Wrapped (Fahrer mit App-Konto auch eine
+            Benachrichtigung), und der Rückblick auf die ganze Saison wird für alle sichtbar.
           </p>
           {!finished ? (
             <p className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
