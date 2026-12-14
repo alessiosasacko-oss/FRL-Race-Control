@@ -5,6 +5,7 @@ import { useMemo, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import StoryShell, { type StoryCard } from "./StoryShell";
 import CountryFlag from "@/components/ui/CountryFlag";
+import { CountUp, countable } from "./effects";
 import type { DriverWrapped, WrappedRace } from "@/lib/wrapped/compute";
 
 type WrappedStoryProps = {
@@ -23,9 +24,13 @@ export function Kicker({ children }: { children: ReactNode }) {
   return <p className="text-sm font-bold text-white/70">{children}</p>;
 }
 
+/** The hero value of a card. Plain numbers ("12", "P1", "+74", "3×") count up. */
 export function Big({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const count = countable(children);
   return (
-    <p className={`wrapped-big font-black italic leading-[0.88] tracking-[-0.04em] text-white [overflow-wrap:break-word] ${className}`}>{children}</p>
+    <p className={`wrapped-big wrapped-slam font-black italic leading-[0.88] tracking-[-0.04em] text-white [overflow-wrap:break-word] ${className}`}>
+      {count ? <CountUp {...count} /> : children}
+    </p>
   );
 }
 
@@ -55,10 +60,15 @@ function SeasonCurve({ races }: { races: WrappedRace[] }) {
           </text>
         </g>
       ))}
-      <polyline points={points} fill="none" stroke="white" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline pathLength={1} className="wrapped-draw" points={points} fill="none" stroke="white" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       {races.map((race, index) =>
         race.position !== null && race.status === "FIN" ? (
-          <circle key={index} cx={x(index)} cy={y(race.position)} r={race.position <= 3 ? 6 : 4} fill={race.position === 1 ? "#facc15" : "white"} />
+          <circle
+            key={index}
+            className="wrapped-dot"
+            style={{ animationDelay: `${0.3 + (index / Math.max(1, races.length - 1)) * 1.1}s` }}
+            cx={x(index)}
+            cy={y(race.position)} r={race.position <= 3 ? 6 : 4} fill={race.position === 1 ? "#facc15" : "white"} />
         ) : (
           <text key={index} x={x(index)} y={height - 2} textAnchor="middle" fontSize="10" fontWeight="800" fill="rgba(255,255,255,0.7)">
             {race.status}
@@ -108,6 +118,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
     cards.push({
       key: "standing",
       tone: "team",
+      celebrate: data.standing.position === 1,
       body: (
         <>
           <Kicker>Am Ende der Saison</Kicker>
@@ -116,7 +127,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
           {data.betterThanPercent !== null ? (
             <div className="mt-6 max-w-[22rem]">
               <div className="h-3 overflow-hidden rounded-full bg-black/30">
-                <div className="h-full rounded-full bg-white" style={{ width: `${Math.max(4, data.betterThanPercent)}%` }} />
+                <div className="wrapped-fill h-full rounded-full bg-white" style={{ width: `${Math.max(4, data.betterThanPercent)}%` }} />
               </div>
               <p className="mt-2 text-lg font-semibold text-white/85">
                 Vor {data.betterThanPercent} % des Feldes.
@@ -134,7 +145,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
     body: (
       <>
         <Kicker>Deine Highlights</Kicker>
-        <dl className="mt-6 grid max-w-[22rem] grid-cols-2 gap-x-6 gap-y-7">
+        <dl className="wrapped-stagger mt-6 grid max-w-[22rem] grid-cols-2 gap-x-6 gap-y-7">
           {[
             ["Siege", data.wins],
             ["Podien", data.podiums],
@@ -142,7 +153,9 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
             ["Schnellste Runden", data.fastestLaps],
           ].map(([label, value]) => (
             <div key={label as string}>
-              <dd className="wrapped-big text-[clamp(3.5rem,17vw,5rem)] font-black italic leading-none text-white">{value}</dd>
+              <dd className="wrapped-big text-[clamp(3.5rem,17vw,5rem)] font-black italic leading-none text-white">
+                <CountUp value={value as number} />
+              </dd>
               <dt className="mt-1 text-sm font-bold text-white/70">{label}</dt>
             </div>
           ))}
@@ -159,6 +172,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
     cards.push({
       key: "best",
       tone: "team",
+      celebrate: data.bestResult.position === 1,
       body: (
         <>
           <Kicker>Dein bestes Rennen</Kicker>
@@ -220,16 +234,16 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
       body: (
         <>
           <Kicker>Teamduell gegen {name}</Kicker>
-          <div className="mt-5 grid max-w-[22rem] grid-cols-2 gap-6">
+          <div className="wrapped-stagger mt-5 grid max-w-[22rem] grid-cols-2 gap-6">
             <div>
               <p className="wrapped-big text-[clamp(3.5rem,18vw,5.5rem)] font-black italic leading-none text-white">
-                {raceAhead}:{raceBehind}
+                <CountUp value={raceAhead} />:<CountUp value={raceBehind} />
               </p>
               <p className="mt-1 text-sm font-bold text-white/70">Rennen</p>
             </div>
             {qualiAhead + qualiBehind > 0 ? <div>
               <p className="wrapped-big text-[clamp(3.5rem,18vw,5.5rem)] font-black italic leading-none text-white">
-                {qualiAhead}:{qualiBehind}
+                <CountUp value={qualiAhead} />:<CountUp value={qualiBehind} />
               </p>
               <p className="mt-1 text-sm font-bold text-white/70">Qualifying</p>
             </div> : null}
@@ -303,7 +317,7 @@ function SummaryCard({ data, seasonName, onRestart, closeHref }: { data: DriverW
   ];
   return (
     <div className="flex h-full flex-col">
-      <div className="wrapped-poster relative overflow-hidden rounded-3xl border border-white/15 p-6">
+      <div className="wrapped-poster wrapped-poster-in relative overflow-hidden rounded-3xl border border-white/15 p-6">
         <p className="text-xs font-bold text-white/70">FRL Wrapped · {seasonName}</p>
         <p className="mt-3 text-[clamp(2rem,10vw,2.75rem)] font-black italic leading-[0.95] tracking-[-0.03em] text-white">{data.driverName}</p>
         <p className="mt-1 text-sm font-semibold text-white/75">
