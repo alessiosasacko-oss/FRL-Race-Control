@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { Sparkles, Trophy, UserRound } from "lucide-react";
+import { Milestone, Sparkles, Trophy, UserRound } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { canManageWrapped } from "@/lib/wrapped/access";
-import { listMyPublishedWrapped, listWrappedSeasons } from "@/lib/wrapped/queries";
+import { driverIdForUser, listMyPublishedWrapped, listWrappedSeasons } from "@/lib/wrapped/queries";
 
 export const metadata = { title: "FRL Wrapped" };
 
 export default async function WrappedOverviewPage() {
   const user = await requireAuthenticatedUser();
-  const [mine, seasons] = await Promise.all([listMyPublishedWrapped(user.id), listWrappedSeasons()]);
+  const [mine, seasons, myDriverId] = await Promise.all([listMyPublishedWrapped(user.id), listWrappedSeasons(), driverIdForUser(user.id)]);
   const published = seasons.filter((season) => season.publishedAt);
   const myKeys = new Set(mine.map((item) => item.seasonId));
 
@@ -22,6 +22,20 @@ export default async function WrappedOverviewPage() {
           </Link>
         ) : null}
       </PageHeader>
+      {published.length > 0 && myDriverId ? (
+        <Link
+          href="/wrapped/karriere"
+          className="flex min-h-16 items-center gap-4 rounded-2xl border border-[color-mix(in_srgb,var(--color-primary)_45%,transparent)] bg-[color-mix(in_srgb,var(--color-primary)_14%,var(--color-card))] p-4 transition hover:border-[var(--color-primary)]"
+        >
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white">
+            <Milestone size={22} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-black italic text-white">Meine Karriere</span>
+            <span className="block text-sm text-slate-300">Alle Saisons, Siege, Titel und Teams in einem Rückblick.</span>
+          </span>
+        </Link>
+      ) : null}
       {published.length === 0 ? (
         <p className="master-card text-slate-400">Noch kein FRL Wrapped veröffentlicht. Es kommt, sobald die Saison abgeschlossen ist.</p>
       ) : (
