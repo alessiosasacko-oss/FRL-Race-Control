@@ -64,10 +64,11 @@ function buildCards(data: SeasonWrapped, finance: SeasonFinanceHighlights | null
     cards.push({
       key: "champions",
       tone: "ink",
+      celebrate: true,
       body: (
         <>
           <Kicker>Die Champions</Kicker>
-          <div className="mt-4">
+          <div className="wrapped-stagger mt-4">
             {data.champions.map((champion) => (
               <Row key={champion.league} label={`${champion.league}${champion.team ? ` · ${champion.team}` : ""}`} name={champion.name} value={`${number(champion.points)}`} />
             ))}
@@ -115,6 +116,7 @@ function buildCards(data: SeasonWrapped, finance: SeasonFinanceHighlights | null
     cards.push({
       key: "wins",
       tone: "ink",
+      celebrate: true,
       body: (
         <>
           <Kicker>Siegkönig der Saison</Kicker>
@@ -141,7 +143,7 @@ function buildCards(data: SeasonWrapped, finance: SeasonFinanceHighlights | null
       body: (
         <>
           <Kicker>Die Rekordhalter</Kicker>
-          <div className="mt-4">{records.map((entry) => <Row key={entry.label} {...entry} />)}</div>
+          <div className="wrapped-stagger mt-4">{records.map((entry) => <Row key={entry.label} {...entry} />)}</div>
         </>
       ),
     });
@@ -159,7 +161,7 @@ function buildCards(data: SeasonWrapped, finance: SeasonFinanceHighlights | null
             {number(data.teams[0].points)} Punkte über alle Ligen{data.teams[0].wins ? `, ${data.teams[0].wins} Siege` : ""}.
           </Line>
           {data.teams.length > 1 ? (
-            <div className="mt-5">
+            <div className="wrapped-stagger mt-5">
               {data.teams.slice(1).map((team, index) => (
                 <Row key={team.name} label={`Platz ${index + 2}`} name={team.name} value={number(team.points)} />
               ))}
@@ -199,7 +201,7 @@ function buildCards(data: SeasonWrapped, finance: SeasonFinanceHighlights | null
           <Line>
             Höchster Kontostand ({finance.checkpoint}): {millions(finance.richest.amount)}.
           </Line>
-          <div className="mt-5">
+          <div className="wrapped-stagger mt-5">
             {finance.transferSpender ? <Row label="Größter Einkäufer (Transfers)" name={finance.transferSpender.team} value={millions(finance.transferSpender.amount)} /> : null}
             {finance.transferEarner ? <Row label="Bester Verkäufer (Transfers)" name={finance.transferEarner.team} value={millions(finance.transferEarner.amount)} /> : null}
             <Row label="Tiefster Kontostand" name={finance.poorest.team} value={millions(finance.poorest.amount)} />
@@ -214,7 +216,7 @@ function buildCards(data: SeasonWrapped, finance: SeasonFinanceHighlights | null
 function SeasonSummary({ data, seasonName, onRestart, closeHref, driverHref }: { data: SeasonWrapped; seasonName: string; onRestart: () => void; closeHref: string; driverHref: string | null }) {
   return (
     <div className="flex h-full flex-col">
-      <div className="wrapped-poster relative overflow-hidden rounded-3xl border border-white/15 p-6">
+      <div className="wrapped-poster wrapped-poster-in relative overflow-hidden rounded-3xl border border-white/15 p-6">
         <p className="text-xs font-bold text-white/70">FRL Wrapped · {seasonName}</p>
         <p className="mt-3 text-[clamp(2rem,10vw,2.75rem)] font-black italic leading-[0.95] tracking-[-0.03em] text-white">Die Saison</p>
         <p className="mt-1 text-sm font-semibold text-white/75">

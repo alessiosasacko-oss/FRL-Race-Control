@@ -6,6 +6,7 @@ import { RotateCcw } from "lucide-react";
 import CountryFlag from "@/components/ui/CountryFlag";
 import StoryShell, { type StoryCard } from "./StoryShell";
 import { Big, Kicker, Line, number } from "./WrappedStory";
+import { CountUp } from "./effects";
 import type { CareerSeason, CareerWrapped } from "@/lib/wrapped/career";
 
 type CareerWrappedStoryProps = { data: CareerWrapped; color: string | null; preview: boolean; closeHref: string };
@@ -23,9 +24,9 @@ function CareerCurve({ seasons }: { seasons: CareerSeason[] }) {
   const y = (position: number) => 16 + ((position - 1) * (height - 40)) / Math.max(1, worst - 1);
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="mt-6 w-full max-w-[22rem]" role="img" aria-label="WM-Platz Saison für Saison">
-      <polyline points={ranked.map((season, index) => `${x(index)},${y(season.position as number)}`).join(" ")} fill="none" stroke="white" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      <polyline pathLength={1} className="wrapped-draw" points={ranked.map((season, index) => `${x(index)},${y(season.position as number)}`).join(" ")} fill="none" stroke="white" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       {ranked.map((season, index) => (
-        <g key={`${season.season}-${season.league}`}>
+        <g key={`${season.season}-${season.league}`} className="wrapped-dot" style={{ animationDelay: `${0.3 + (index / Math.max(1, ranked.length - 1)) * 1.1}s` }}>
           <circle cx={x(index)} cy={y(season.position as number)} r={season.position === 1 ? 7 : 5} fill={season.position === 1 ? "#facc15" : "white"} />
           <text x={x(index)} y={y(season.position as number) - 10} textAnchor="middle" fontSize="11" fontWeight="800" fill="white">P{season.position}</text>
           <text x={x(index)} y={height - 4} textAnchor="middle" fontSize="10" fontWeight="700" fill="rgba(255,255,255,0.6)">{short(season.season)} {season.league}</text>
@@ -75,7 +76,7 @@ function buildCards(data: CareerWrapped): StoryCard[] {
     body: (
       <>
         <Kicker>Deine Bilanz</Kicker>
-        <div className="mt-5 grid max-w-[22rem] grid-cols-2 gap-x-6 gap-y-5">
+        <div className="wrapped-stagger mt-5 grid max-w-[22rem] grid-cols-2 gap-x-6 gap-y-5">
           {[
             ["Siege", data.wins],
             ["Podien", data.podiums],
@@ -83,7 +84,9 @@ function buildCards(data: CareerWrapped): StoryCard[] {
             ["Schnellste Runden", data.fastestLaps],
           ].map(([label, value]) => (
             <div key={label as string}>
-              <p className="wrapped-big text-[clamp(3.5rem,18vw,5.5rem)] font-black italic leading-none text-white">{value}</p>
+              <p className="wrapped-big text-[clamp(3.5rem,18vw,5.5rem)] font-black italic leading-none text-white">
+                <CountUp value={value as number} />
+              </p>
               <p className="mt-1 text-sm font-bold text-white/70">{label}</p>
             </div>
           ))}
@@ -97,6 +100,7 @@ function buildCards(data: CareerWrapped): StoryCard[] {
     cards.push({
       key: "titles",
       tone: "team",
+      celebrate: true,
       body: (
         <>
           <Kicker>{data.titles.length === 1 ? "Dein Titel" : "Deine Titel"}</Kicker>
@@ -112,6 +116,7 @@ function buildCards(data: CareerWrapped): StoryCard[] {
     cards.push({
       key: "first-win",
       tone: "dark",
+      celebrate: true,
       body: (
         <>
           <Kicker>Dein erster Sieg</Kicker>
@@ -214,7 +219,7 @@ function CareerSummary({ data, onRestart, closeHref }: { data: CareerWrapped; on
   ];
   return (
     <div className="flex h-full flex-col">
-      <div className="wrapped-poster relative overflow-hidden rounded-3xl border border-white/15 p-6">
+      <div className="wrapped-poster wrapped-poster-in relative overflow-hidden rounded-3xl border border-white/15 p-6">
         <p className="text-xs font-bold text-white/70">FRL Wrapped · Karriere</p>
         <p className="mt-3 text-[clamp(2rem,10vw,2.75rem)] font-black italic leading-[0.95] tracking-[-0.03em] text-white">{data.driverName}</p>
         <p className="mt-1 text-sm font-semibold text-white/75">
