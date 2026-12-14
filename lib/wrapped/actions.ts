@@ -7,13 +7,25 @@ import { requirePermission } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { createNotifications } from "@/lib/notifications/service";
 import { WRAPPED_MANAGE_PERMISSION } from "./access";
+import { parseArchiveWrappedKey } from "./archive";
 import { getWrappedSeason, listSeasonWrappedDrivers } from "./queries";
 
 export type WrappedActionState = { status: "idle" | "success" | "error"; message: string };
 
-function seasonIdFrom(formData: FormData): number | null {
-  const value = Number(formData.get("seasonId"));
-  return Number.isInteger(value) && value > 0 ? value : null;
+/** "12" (app season) or "a7" (former season from the archive). */
+function seasonIdFrom(formData: FormData): string | null {
+  const value = String(formData.get("seasonId") ?? "");
+  return /^(a?\d{1,9})$/.test(value) ? value : null;
+}
+
+async function setPublished(key: string, publishedAt: Date | null) {
+  const prisma = getPrismaClient();
+  const archiveNumber = parseArchiveWrappedKey(key);
+  if (archiveNumber !== null) {
+    await prisma.archiveSeason.updateMany({ where: { sortOrder: archiveNumber }, data: { wrappedPublishedAt: publishedAt } });
+  } else {
+    await prisma.season.update({ where: { id: Number(key) }, data: { wrappedPublishedAt: publishedAt } });
+  }
 }
 
 /** Makes the season's Wrapped visible to every driver and notifies them. */
@@ -32,22 +44,22 @@ export async function publishWrappedAction(_previous: WrappedActionState, formDa
   try {
     const drivers = await listSeasonWrappedDrivers(seasonId);
     const prisma = getPrismaClient();
-    await prisma.season.update({ where: { id: seasonId }, data: { wrappedPublishedAt: new Date() } });
+    await setPublished(seasonId, new Date());
     await writeSystemAudit(prisma, {
       actorId: actor.id,
       action: "WRAPPED_PUBLISHED",
-      entityType: "Season",
-      entityId: seasonId,
-      metadata: { drivers: drivers.length },
+      entityType: season.source === "archive" ? "ArchiveSeason" : "Season",
+      entityId: season.source === "archive" ? Number(seasonId.slice(1)) : Number(seasonId),
+      metadata: { drivers: drivers.length, season: seasonId },
     });
-    const recipients = drivers.map((driver) => driver.userId).filter((id): id is number => id !== null);
+    const recipients = [...new Set(drivers.map((driver) => driver.userId).filter((id): id is number => id !== null))];
     await createNotifications(prisma, recipients, {
       type: NotificationType.System,
       priority: NotificationPriority.High,
       title: `Dein FRL Wrapped ${season.name} ist da`,
-      message: "Deine Saison in Zahlen: bestes Rennen, Teamduell, Rivale und dein Fahrertyp.",
+      message: "Deine Saison in Zahlen – und der Rückblick auf die ganze Saison mit allen Champions.",
       href: `/wrapped/${seasonId}`,
-      relatedEntity: { type: "Season", id: seasonId },
+      relatedEntity: { type: season.source === "archive" ? "ArchiveSeason" : "Season", id: season.source === "archive" ? Number(seasonId.slice(1)) : Number(seasonId) },
       dedupeKey: `wrapped:${seasonId}`,
     });
     revalidatePath("/", "layout");
@@ -67,8 +79,8 @@ export async function unpublishWrappedAction(_previous: WrappedActionState, form
   if (!seasonId) return { status: "error", message: "Saison nicht gefunden." };
   try {
     const prisma = getPrismaClient();
-    await prisma.season.update({ where: { id: seasonId }, data: { wrappedPublishedAt: null } });
-    await writeSystemAudit(prisma, { actorId: actor.id, action: "WRAPPED_UNPUBLISHED", entityType: "Season", entityId: seasonId });
+    await setPublished(seasonId, null);
+    await writeSystemAudit(prisma, { actorId: actor.id, action: "WRAPPED_UNPUBLISHED", entityType: "Season", entityId: Number(seasonId.replace(/^a/, "")), metadata: { season: seasonId } });
     revalidatePath("/", "layout");
     return { status: "success", message: "FRL Wrapped ist wieder nur für das Team sichtbar." };
   } catch {

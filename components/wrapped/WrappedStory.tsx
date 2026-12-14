@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
+import StoryShell, { type StoryCard } from "./StoryShell";
 import CountryFlag from "@/components/ui/CountryFlag";
 import type { DriverWrapped, WrappedRace } from "@/lib/wrapped/compute";
 
@@ -14,21 +15,21 @@ type WrappedStoryProps = {
   closeHref: string;
 };
 
-type Card = { key: string; tone: "team" | "dark" | "ink"; body: ReactNode };
+type Card = StoryCard;
 
-const number = (value: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(value);
+export const number = (value: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(value);
 
-function Kicker({ children }: { children: ReactNode }) {
+export function Kicker({ children }: { children: ReactNode }) {
   return <p className="text-sm font-bold text-white/70">{children}</p>;
 }
 
-function Big({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Big({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <p className={`wrapped-big font-black italic leading-[0.88] tracking-[-0.04em] text-white [overflow-wrap:break-word] ${className}`}>{children}</p>
   );
 }
 
-function Line({ children }: { children: ReactNode }) {
+export function Line({ children }: { children: ReactNode }) {
   return <p className="mt-4 max-w-[22rem] text-lg font-semibold leading-snug text-white/85">{children}</p>;
 }
 
@@ -226,12 +227,12 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
               </p>
               <p className="mt-1 text-sm font-bold text-white/70">Rennen</p>
             </div>
-            <div>
+            {qualiAhead + qualiBehind > 0 ? <div>
               <p className="wrapped-big text-[clamp(3.5rem,18vw,5.5rem)] font-black italic leading-none text-white">
                 {qualiAhead}:{qualiBehind}
               </p>
               <p className="mt-1 text-sm font-bold text-white/70">Qualifying</p>
-            </div>
+            </div> : null}
           </div>
           <Line>{verdict}</Line>
         </>
@@ -253,7 +254,7 @@ function buildCards(data: DriverWrapped, seasonName: string): Card[] {
     });
   }
 
-  cards.push({
+  if (data.penalties) cards.push({
     key: "penalties",
     tone: "ink",
     body:
@@ -336,100 +337,18 @@ function SummaryCard({ data, seasonName, onRestart, closeHref }: { data: DriverW
   );
 }
 
-/** Story-style season recap: tap right/left (or swipe, or arrow keys) to move between cards. */
+/** The driver's season recap as a story. */
 export default function WrappedStory({ data, seasonName, preview, closeHref }: WrappedStoryProps) {
   const cards = useMemo(() => buildCards(data, seasonName), [data, seasonName]);
-  const total = cards.length + 1; // + summary
-  const [index, setIndex] = useState(0);
-  const touchX = useRef<number | null>(null);
-  const isSummary = index === cards.length;
-
-  const next = useCallback(() => setIndex((value) => Math.min(value + 1, total - 1)), [total]);
-  const back = useCallback(() => setIndex((value) => Math.max(value - 1, 0)), []);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "ArrowRight" || event.key === " ") next();
-      else if (event.key === "ArrowLeft") back();
-    };
-    window.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [next, back]);
-
-  const card = cards[index];
-  const tone = isSummary ? "dark" : card.tone;
-  const teamColor = data.team.color && /^#[0-9a-f]{6}$/i.test(data.team.color) ? data.team.color : "#2563eb";
-  // Light team colours (yellow, white …) get darkened more so white text stays readable.
-  const luminance = (() => {
-    const [r, g, b] = [1, 3, 5].map((offset) => parseInt(teamColor.slice(offset, offset + 2), 16) / 255);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  })();
-  const strength = luminance > 0.6 ? "45%" : luminance > 0.4 ? "65%" : "85%";
-
   return (
-    <div
-      lang="de"
-      className="fixed inset-0 z-[90] flex items-stretch justify-center bg-black [overflow-wrap:normal] sm:items-center sm:p-6"
-      style={{ "--wrapped-color": teamColor, "--wrapped-strength": strength } as React.CSSProperties}
-    >
-      <section
-        aria-roledescription="Story"
-        aria-label={`FRL Wrapped ${seasonName}`}
-        className={`wrapped-card wrapped-tone-${tone} relative flex h-[100svh] w-full max-w-[28rem] flex-col overflow-hidden text-white sm:h-[min(100svh-3rem,52rem)] sm:rounded-[2rem]`}
-        onTouchStart={(event) => {
-          touchX.current = event.touches[0]?.clientX ?? null;
-        }}
-        onTouchEnd={(event) => {
-          const start = touchX.current;
-          const end = event.changedTouches[0]?.clientX;
-          touchX.current = null;
-          if (start === null || end === undefined || Math.abs(end - start) < 40) return;
-          if (end < start) next();
-          else back();
-        }}
-      >
-        <div className="relative z-20 px-4 pt-[max(0.9rem,env(safe-area-inset-top))]">
-          <div className="flex gap-1" aria-hidden="true">
-            {Array.from({ length: total }, (_, position) => (
-              <span key={position} className={`h-1 flex-1 rounded-full ${position <= index ? "bg-white" : "bg-white/25"}`} />
-            ))}
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <p className="text-xs font-bold text-white/75">
-              {preview ? "Vorschau – nur für das Team sichtbar" : `FRL Wrapped · ${seasonName}`}
-            </p>
-            <Link href={closeHref} aria-label="Schließen" className="-mr-2 flex size-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10">
-              <X size={20} />
-            </Link>
-          </div>
-        </div>
-
-        <div
-          key={index}
-          className={`wrapped-step relative z-10 flex flex-1 flex-col px-7 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 ${
-            isSummary ? "" : "pointer-events-none"
-          }`}
-        >
-          {isSummary ? (
-            <SummaryCard data={data} seasonName={seasonName} onRestart={() => setIndex(0)} closeHref={closeHref} />
-          ) : (
-            <div className="my-auto">{card.body}</div>
-          )}
-        </div>
-
-        {/* Tap zones: left third back, the rest forward (not on the summary, it has its own buttons). */}
-        {!isSummary ? (
-          <>
-            <button type="button" aria-label="Zurück" onClick={back} className="absolute bottom-0 left-0 top-24 z-0 w-1/3" />
-            <button type="button" aria-label="Weiter" onClick={next} className="absolute bottom-0 right-0 top-24 z-0 w-2/3" />
-          </>
-        ) : null}
-      </section>
-    </div>
+    <StoryShell
+      cards={cards}
+      summary={(restart) => <SummaryCard data={data} seasonName={seasonName} onRestart={restart} closeHref={closeHref} />}
+      color={data.team.color}
+      seasonName={seasonName}
+      label={`FRL Wrapped ${seasonName}`}
+      preview={preview}
+      closeHref={closeHref}
+    />
   );
 }

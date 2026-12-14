@@ -2439,6 +2439,8 @@ model ArchiveSeason {
   /// First and last race day (filled from the race dates on import)
   startsOn   DateTime?     @db.Date
   endsOn     DateTime?     @db.Date
+  /// FRL Wrapped of this (former) season released to the drivers; null = only staff preview.
+  wrappedPublishedAt DateTime?
   races      ArchiveRace[]
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt

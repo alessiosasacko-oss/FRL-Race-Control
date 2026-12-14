@@ -28,17 +28,18 @@ function Message({ title, text, href, label }: { title: string; text: string; hr
 
 export default async function WrappedPage({ params, searchParams }: WrappedPageProps) {
   const user = await requireAuthenticatedUser();
-  const seasonId = Number((await params).seasonId);
+  const seasonId = decodeURIComponent((await params).seasonId);
   const { driver } = await searchParams;
-  if (!Number.isInteger(seasonId)) return notFound();
+  if (!/^a?\d{1,9}$/.test(seasonId)) return notFound();
 
   const staff = canManageWrapped(user.roles);
   const season = await getWrappedSeason(seasonId);
   // Before publishing, only the team can see anything – everyone else gets a plain 404.
   if (!season || (!season.publishedAt && !staff)) return notFound();
 
-  const previewDriverId = staff && driver ? Number(driver) : null;
-  const driverId = previewDriverId && Number.isInteger(previewDriverId) ? previewDriverId : await driverIdForUser(user.id);
+  // Staff preview: any driver of the season (archived names without app account have negative ids).
+  const previewDriverId = staff && driver && /^-?\d+$/.test(driver) ? Number(driver) : null;
+  const driverId = previewDriverId ?? (await driverIdForUser(user.id));
   const closeHref = previewDriverId ? `/admin/wrapped?season=${seasonId}` : "/profile";
 
   if (!driverId) {

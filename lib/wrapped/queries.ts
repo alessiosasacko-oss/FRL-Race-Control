@@ -13,13 +13,17 @@ import {
   type WrappedStanding,
   type WrappedStatus,
 } from "./compute";
+import { archiveWrappedKey, getArchiveWrappedSeason, listArchiveWrappedSeasons, loadArchiveWrappedData, parseArchiveWrappedKey } from "./archive";
+import { computeSeasonWrapped, type SeasonWrapped } from "./season";
 
 export type WrappedSeason = {
-  id: number;
+  /** App season id as text, or "a<number>" for a former season from the archive. */
+  id: string;
   name: string;
   leagues: string[];
   publishedAt: Date | null;
   finished: boolean;
+  source: "app" | "archive";
 };
 
 function wrappedStatus(status: ResultStatus): WrappedStatus {
@@ -34,8 +38,16 @@ const publishedRace = {
   session: ResultSession.RACE,
 } as const;
 
-/** App seasons with at least one published race – the seasons a Wrapped can exist for. */
+/** App seasons with published races and former seasons from the archive – newest first. */
 export async function listWrappedSeasons(): Promise<WrappedSeason[]> {
+  const [app, archive] = await Promise.all([listAppWrappedSeasons(), listArchiveWrappedSeasons().catch(() => [])]);
+  return [
+    ...app,
+    ...archive.map((season) => ({ id: season.key, name: season.name, leagues: season.leagues, publishedAt: season.publishedAt, finished: season.finished, source: "archive" as const })),
+  ];
+}
+
+async function listAppWrappedSeasons(): Promise<WrappedSeason[]> {
   const seasons = await getPrismaClient().season.findMany({
     where: { races: { some: { resultSessions: { some: publishedRace } } } },
     orderBy: [{ startsOn: "desc" }, { id: "desc" }],
@@ -51,7 +63,8 @@ export async function listWrappedSeasons(): Promise<WrappedSeason[]> {
   });
   const today = new Date();
   return seasons.map((season) => ({
-    id: season.id,
+    id: String(season.id),
+    source: "app" as const,
     name: season.name,
     leagues: (season.participatingLeagues.length > 0 ? season.participatingLeagues : [season.league]).map((league) =>
       leagueShortLabel(league.code),
@@ -61,8 +74,29 @@ export async function listWrappedSeasons(): Promise<WrappedSeason[]> {
   }));
 }
 
-export async function getWrappedSeason(seasonId: number): Promise<WrappedSeason | null> {
-  return (await listWrappedSeasons()).find((season) => season.id === seasonId) ?? null;
+export async function getWrappedSeason(key: string): Promise<WrappedSeason | null> {
+  return (await listWrappedSeasons()).find((season) => season.id === key) ?? null;
+}
+
+type SeasonData = { rows: WrappedRow[]; standings: WrappedStanding[]; userIds: Map<number, number | null> | null; penaltiesKnown: boolean };
+
+/** Rows + standings of an app season or an archived season. */
+async function loadSeasonData(key: string): Promise<SeasonData | null> {
+  const archiveNumber = parseArchiveWrappedKey(key);
+  if (archiveNumber !== null) {
+    const season = await getArchiveWrappedSeason(archiveNumber);
+    return season ? { ...(await loadArchiveWrappedData(season)), penaltiesKnown: false } : null;
+  }
+  const seasonId = Number(key);
+  if (!Number.isInteger(seasonId) || seasonId <= 0) return null;
+  const [rows, standings] = await Promise.all([loadSeasonRows(seasonId), loadSeasonStandings(seasonId)]);
+  return { rows, standings, userIds: null, penaltiesKnown: true };
+}
+
+/** The whole season (all leagues) in numbers. */
+export async function getSeasonWrapped(key: string): Promise<SeasonWrapped | null> {
+  const data = await loadSeasonData(key);
+  return data ? computeSeasonWrapped(data.rows, data.standings) : null;
 }
 
 async function loadSeasonRows(seasonId: number): Promise<WrappedRow[]> {
@@ -138,9 +172,9 @@ async function loadSeasonStandings(seasonId: number): Promise<WrappedStanding[]>
   );
 }
 
-export async function getDriverWrapped(seasonId: number, driverId: number): Promise<DriverWrapped | null> {
-  const [rows, standings] = await Promise.all([loadSeasonRows(seasonId), loadSeasonStandings(seasonId)]);
-  return computeDriverWrapped(rows, driverId, standings);
+export async function getDriverWrapped(key: string, driverId: number): Promise<DriverWrapped | null> {
+  const data = await loadSeasonData(key);
+  return data ? computeDriverWrapped(data.rows, driverId, data.standings, { penaltiesKnown: data.penaltiesKnown }) : null;
 }
 
 export type WrappedDriverSummary = {
@@ -153,16 +187,18 @@ export type WrappedDriverSummary = {
 };
 
 /** Everyone who drove in the season – for the staff preview list and the notifications. */
-export async function listSeasonWrappedDrivers(seasonId: number): Promise<WrappedDriverSummary[]> {
-  const [rows, standings] = await Promise.all([loadSeasonRows(seasonId), loadSeasonStandings(seasonId)]);
+export async function listSeasonWrappedDrivers(key: string): Promise<WrappedDriverSummary[]> {
+  const data = await loadSeasonData(key);
+  if (!data) return [];
+  const { rows, standings } = data;
   const ids = wrappedDriverIds(rows);
-  const users = await getPrismaClient().driver.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, userId: true },
-  });
-  const userByDriver = new Map(users.map((driver) => [driver.id, driver.userId]));
+  const userByDriver =
+    data.userIds ??
+    new Map(
+      (await getPrismaClient().driver.findMany({ where: { id: { in: ids.filter((id) => id > 0) } }, select: { id: true, userId: true } })).map((driver) => [driver.id, driver.userId]),
+    );
   return ids
-    .map((driverId) => computeDriverWrapped(rows, driverId, standings))
+    .map((driverId) => computeDriverWrapped(rows, driverId, standings, { penaltiesKnown: data.penaltiesKnown }))
     .filter((wrapped): wrapped is DriverWrapped => wrapped !== null)
     .map((wrapped) => ({
       driverId: wrapped.driverId,
@@ -175,11 +211,23 @@ export async function listSeasonWrappedDrivers(seasonId: number): Promise<Wrappe
     .sort((a, b) => a.league.localeCompare(b.league, "de", { numeric: true }) || (a.standing ?? 999) - (b.standing ?? 999) || a.name.localeCompare(b.name, "de"));
 }
 
-/** Published Wrapped seasons this user drove in (newest first). */
-export async function listMyPublishedWrapped(userId: number): Promise<Array<{ seasonId: number; seasonName: string; driverId: number }>> {
+/** Published Wrapped seasons this user drove in (newest first) – app seasons and archived seasons. */
+export async function listMyPublishedWrapped(userId: number): Promise<Array<{ seasonId: string; seasonName: string; driverId: number }>> {
   const prisma = getPrismaClient();
   const driver = await prisma.driver.findUnique({ where: { userId }, select: { id: true } });
   if (!driver) return [];
+  const archived: Array<{ name: string; sortOrder: number }> = await prisma.archiveSeason
+    .findMany({
+      where: { wrappedPublishedAt: { not: null }, races: { some: { results: { some: { driverId: driver.id } } } } },
+      orderBy: { sortOrder: "desc" },
+      select: { name: true, sortOrder: true },
+    })
+    .catch(() => []);
+  const archiveEntries = [...new Map(archived.map((season) => [season.sortOrder, season])).values()].map((season) => ({
+    seasonId: archiveWrappedKey(season.sortOrder),
+    seasonName: season.name,
+    driverId: driver.id,
+  }));
   const seasons = await prisma.season.findMany({
     where: {
       wrappedPublishedAt: { not: null },
@@ -188,7 +236,7 @@ export async function listMyPublishedWrapped(userId: number): Promise<Array<{ se
     orderBy: [{ startsOn: "desc" }, { id: "desc" }],
     select: { id: true, name: true },
   });
-  return seasons.map((season) => ({ seasonId: season.id, seasonName: season.name, driverId: driver.id }));
+  return [...seasons.map((season) => ({ seasonId: String(season.id), seasonName: season.name, driverId: driver.id })), ...archiveEntries];
 }
 
 export async function driverIdForUser(userId: number): Promise<number | null> {

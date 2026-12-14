@@ -67,7 +67,8 @@ export type DriverWrapped = {
   positionsGained: number;
   teammate: { name: string; raceAhead: number; raceBehind: number; qualiAhead: number; qualiBehind: number } | null;
   rival: { name: string; battles: number } | null;
-  penalties: { count: number; seconds: number; licensePoints: number };
+  /** null when the source has no penalty data (former seasons from the archive). */
+  penalties: { count: number; seconds: number; licensePoints: number } | null;
   persona: { title: string; text: string };
   timeline: WrappedRace[];
 };
@@ -119,7 +120,7 @@ function persona(wrapped: Omit<DriverWrapped, "persona">): { title: string; text
   if (wrapped.races >= 3 && wrapped.dnfs === 0) {
     return { title: "Der Zuverlässige", text: "Jedes Rennen ins Ziel gebracht. Konstanz gewinnt Meisterschaften." };
   }
-  if (wrapped.races >= 3 && wrapped.penalties.count === 0) {
+  if (wrapped.races >= 3 && wrapped.penalties && wrapped.penalties.count === 0) {
     return { title: "Der Saubermann", text: "Keine einzige Strafe. Hart, aber fair." };
   }
   return { title: "Der Kämpfer", text: "Du hast nie aufgegeben – und das hat man gesehen." };
@@ -129,6 +130,7 @@ export function computeDriverWrapped(
   rows: readonly WrappedRow[],
   driverId: number,
   standings: readonly WrappedStanding[] = [],
+  options: { penaltiesKnown?: boolean } = {},
 ): DriverWrapped | null {
   const mine = rows.filter((row) => row.driverId === driverId);
   const raceRows = mine.filter((row) => row.session === "RACE");
@@ -236,7 +238,7 @@ export function computeDriverWrapped(
     positionsGained,
     teammate,
     rival,
-    penalties: {
+    penalties: options.penaltiesKnown === false ? null : {
       count: penalized.length,
       seconds: Math.round(penalized.reduce((sum, row) => sum + row.penaltySeconds, 0)),
       licensePoints: penalized.reduce((sum, row) => sum + row.licensePoints, 0),
