@@ -8,7 +8,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { createNotifications } from "@/lib/notifications/service";
 import { WRAPPED_MANAGE_PERMISSION } from "./access";
 import { parseArchiveWrappedKey } from "./archive";
-import { getWrappedSeason, listSeasonWrappedDrivers } from "./queries";
+import { getWrappedSeason, listSeasonWrappedDrivers, listWrappedReleases } from "./queries";
 
 export type WrappedActionState = { status: "idle" | "success" | "error"; message: string };
 
@@ -52,7 +52,11 @@ export async function publishWrappedAction(_previous: WrappedActionState, formDa
       entityId: season.source === "archive" ? Number(seasonId.slice(1)) : Number(seasonId),
       metadata: { drivers: drivers.length, season: seasonId },
     });
-    const recipients = [...new Set(drivers.map((driver) => driver.userId).filter((id): id is number => id !== null))];
+    // Drivers released one by one already got their notification.
+    const releasedAlready = await listWrappedReleases(seasonId);
+    const recipients = [
+      ...new Set(drivers.filter((driver) => !releasedAlready.has(driver.driverId)).map((driver) => driver.userId).filter((id): id is number => id !== null)),
+    ];
     await createNotifications(prisma, recipients, {
       type: NotificationType.System,
       priority: NotificationPriority.High,
@@ -83,6 +87,76 @@ export async function unpublishWrappedAction(_previous: WrappedActionState, form
     await writeSystemAudit(prisma, { actorId: actor.id, action: "WRAPPED_UNPUBLISHED", entityType: "Season", entityId: Number(seasonId.replace(/^a/, "")), metadata: { season: seasonId } });
     revalidatePath("/", "layout");
     return { status: "success", message: "FRL Wrapped ist wieder nur für das Team sichtbar." };
+  } catch {
+    return { status: "error", message: "Konnte nicht zurückgezogen werden." };
+  }
+}
+
+function driverIdFrom(formData: FormData): number | null {
+  const value = Number(formData.get("driverId"));
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/** Releases the Wrapped of one driver before the whole season goes out. */
+export async function releaseDriverWrappedAction(_previous: WrappedActionState, formData: FormData): Promise<WrappedActionState> {
+  const actor = await requirePermission(WRAPPED_MANAGE_PERMISSION);
+  const seasonId = seasonIdFrom(formData);
+  const driverId = driverIdFrom(formData);
+  if (!seasonId || !driverId) return { status: "error", message: "Fahrer nicht gefunden." };
+
+  const season = await getWrappedSeason(seasonId);
+  if (!season) return { status: "error", message: "Saison nicht gefunden." };
+  if (season.publishedAt) return { status: "success", message: "Die ganze Saison ist schon veröffentlicht." };
+  const driver = (await listSeasonWrappedDrivers(seasonId)).find((entry) => entry.driverId === driverId);
+  if (!driver) return { status: "error", message: "Dieser Fahrer ist in der Saison nicht gefahren." };
+
+  try {
+    const prisma = getPrismaClient();
+    await prisma.wrappedRelease.upsert({
+      where: { seasonKey_driverId: { seasonKey: seasonId, driverId } },
+      create: { seasonKey: seasonId, driverId, publishedById: actor.id },
+      update: {},
+    });
+    await writeSystemAudit(prisma, {
+      actorId: actor.id,
+      action: "WRAPPED_DRIVER_RELEASED",
+      entityType: "Driver",
+      entityId: driverId,
+      metadata: { season: seasonId, driver: driver.name },
+    });
+    if (driver.userId) {
+      await createNotifications(prisma, [driver.userId], {
+        type: NotificationType.System,
+        priority: NotificationPriority.High,
+        title: `Dein FRL Wrapped ${season.name} ist da`,
+        message: "Deine Saison in Zahlen – und dein Karriere-Rückblick.",
+        href: `/wrapped/${seasonId}`,
+        relatedEntity: { type: "Driver", id: driverId },
+        dedupeKey: `wrapped:${seasonId}:${driverId}`,
+      });
+    }
+    revalidatePath("/", "layout");
+    return {
+      status: "success",
+      message: driver.userId ? `${driver.name} wurde freigegeben und benachrichtigt.` : `${driver.name} wurde freigegeben (ohne App-Konto, keine Benachrichtigung).`,
+    };
+  } catch {
+    return { status: "error", message: "Freigabe fehlgeschlagen. Ist die Tabelle WrappedRelease schon angelegt?" };
+  }
+}
+
+/** Takes a single driver's release back. */
+export async function withdrawDriverWrappedAction(_previous: WrappedActionState, formData: FormData): Promise<WrappedActionState> {
+  const actor = await requirePermission(WRAPPED_MANAGE_PERMISSION);
+  const seasonId = seasonIdFrom(formData);
+  const driverId = driverIdFrom(formData);
+  if (!seasonId || !driverId) return { status: "error", message: "Fahrer nicht gefunden." };
+  try {
+    const prisma = getPrismaClient();
+    await prisma.wrappedRelease.deleteMany({ where: { seasonKey: seasonId, driverId } });
+    await writeSystemAudit(prisma, { actorId: actor.id, action: "WRAPPED_DRIVER_WITHDRAWN", entityType: "Driver", entityId: driverId, metadata: { season: seasonId } });
+    revalidatePath("/", "layout");
+    return { status: "success", message: "Freigabe zurückgezogen." };
   } catch {
     return { status: "error", message: "Konnte nicht zurückgezogen werden." };
   }

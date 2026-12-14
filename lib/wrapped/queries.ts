@@ -236,7 +236,36 @@ export async function listMyPublishedWrapped(userId: number): Promise<Array<{ se
     orderBy: [{ startsOn: "desc" }, { id: "desc" }],
     select: { id: true, name: true },
   });
-  return [...seasons.map((season) => ({ seasonId: String(season.id), seasonName: season.name, driverId: driver.id })), ...archiveEntries];
+  const entries = [...seasons.map((season) => ({ seasonId: String(season.id), seasonName: season.name, driverId: driver.id })), ...archiveEntries];
+  // Plus seasons released for this driver alone.
+  const released = (await listDriverWrappedReleases(driver.id)).filter((key) => !entries.some((entry) => entry.seasonId === key));
+  if (released.length) {
+    const all = await listWrappedSeasons();
+    for (const season of all) {
+      if (released.includes(season.id)) entries.push({ seasonId: season.id, seasonName: season.name, driverId: driver.id });
+    }
+  }
+  return entries;
+}
+
+/** Driver ids released one by one for a season (empty until the table exists). */
+export async function listWrappedReleases(key: string): Promise<Set<number>> {
+  const rows: Array<{ driverId: number }> = await getPrismaClient()
+    .wrappedRelease.findMany({ where: { seasonKey: key }, select: { driverId: true } })
+    .catch(() => []);
+  return new Set(rows.map((row) => row.driverId));
+}
+
+/** Season keys released individually for this driver. */
+export async function listDriverWrappedReleases(driverId: number): Promise<string[]> {
+  const rows: Array<{ seasonKey: string }> = await getPrismaClient()
+    .wrappedRelease.findMany({ where: { driverId }, select: { seasonKey: true } })
+    .catch(() => []);
+  return rows.map((row) => row.seasonKey);
+}
+
+export async function isWrappedReleasedFor(key: string, driverId: number): Promise<boolean> {
+  return (await listDriverWrappedReleases(driverId)).includes(key);
 }
 
 export async function driverIdForUser(userId: number): Promise<number | null> {

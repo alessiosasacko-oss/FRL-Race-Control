@@ -10,8 +10,9 @@ export const metadata = { title: "FRL Wrapped" };
 export default async function WrappedOverviewPage() {
   const user = await requireAuthenticatedUser();
   const [mine, seasons, myDriverId] = await Promise.all([listMyPublishedWrapped(user.id), listWrappedSeasons(), driverIdForUser(user.id)]);
-  const published = seasons.filter((season) => season.publishedAt);
   const myKeys = new Set(mine.map((item) => item.seasonId));
+  // Whole seasons that are out, plus seasons released for this driver alone.
+  const published = seasons.filter((season) => season.publishedAt || myKeys.has(season.id));
 
   return (
     <div className="space-y-6">
@@ -48,10 +49,12 @@ export default async function WrappedOverviewPage() {
               </p>
               <p className="mt-1 text-xs text-slate-400">{season.leagues.join(" · ")}</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <Link href={`/wrapped/${season.id}/saison`} className="wizard-secondary-button min-h-11 justify-center">
-                  <Trophy size={17} />
-                  Die Saison
-                </Link>
+                {season.publishedAt ? (
+                  <Link href={`/wrapped/${season.id}/saison`} className="wizard-secondary-button min-h-11 justify-center">
+                    <Trophy size={17} />
+                    Die Saison
+                  </Link>
+                ) : null}
                 {myKeys.has(season.id) ? (
                   <Link href={`/wrapped/${season.id}`} className="wizard-primary-button min-h-11 justify-center">
                     <UserRound size={17} />
