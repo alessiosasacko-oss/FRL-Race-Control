@@ -19,7 +19,6 @@ import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getProfileData } from "@/lib/profile/queries";
 import { getDriverById } from "@/lib/master-data/queries";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
-import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 import ReplayTourButton from "@/components/onboarding/ReplayTourButton";
 import TwitchChannelForm from "@/components/twitch/TwitchChannelForm";
 import { getPrismaClient } from "@/lib/db/prisma";
@@ -173,21 +172,18 @@ export default async function ProfilePage() {
         {driverDetail ? (
           <section aria-labelledby="profile-edit-title" className="surface-panel p-4 sm:p-6">
             <p className="eyebrow">Mein Fahrerprofil</p>
-            <h2 id="profile-edit-title" className="mt-1 text-xl font-black uppercase text-white">Profilbild, Twitch &amp; Statistik</h2>
+            <h2 id="profile-edit-title" className="mt-1 text-xl font-black uppercase text-white">Profilbild &amp; Twitch</h2>
             <p className="mt-2 max-w-3xl text-sm text-slate-400">
-              Dein Profilbild erscheint überall in der App. Die Statistik kannst du ergänzen, z. B. mit Rennen aus früheren Saisons.
+              Dein Profilbild erscheint überall in der App. Deine Statistik wird automatisch aus den Ergebnissen und dem Saisonarchiv berechnet – stimmt etwas nicht, melde dich bei der Rennleitung.
             </p>
-            <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-              <div className="min-w-0 space-y-4">
-                <DriverImageUploader driverId={driverDetail.id} driverName={driverDetail.name} initialImageUrl={driverDetail.imageUrl} />
-                <TwitchChannelForm driverId={driverDetail.id} initialLogin={twitchLogin} verified={Boolean(twitch?.twitchVerifiedAt)} />
-              </div>
-              <DriverCareerStatsEditor driverId={driverDetail.id} stats={driverDetail.careerStats} admin={false} />
+            <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2">
+              <DriverImageUploader driverId={driverDetail.id} driverName={driverDetail.name} initialImageUrl={driverDetail.imageUrl} />
+              <TwitchChannelForm driverId={driverDetail.id} initialLogin={twitchLogin} verified={Boolean(twitch?.twitchVerifiedAt)} />
             </div>
           </section>
         ) : (
           <section className="surface-panel p-4 text-sm text-slate-400 sm:p-6">
-            Sobald du auf Discord eine Liga-Rolle (z. B. F2) hast, wird dein Fahrerprofil automatisch angelegt – dann kannst du hier dein Profilbild und deine Statistik bearbeiten.
+            Sobald du auf Discord eine Liga-Rolle (z. B. F2) hast, wird dein Fahrerprofil automatisch angelegt – dann kannst du hier dein Profilbild ändern und Twitch verbinden.
           </section>
         )}
       </div>
