@@ -23,6 +23,6 @@ export const getPrincipalTeams = cache(async (userId: number): Promise<Principal
       orderBy: { name: "asc" },
       select: { id: true, name: true, color: true },
     })
-    .catch(() => []);
+    .catch((): PrincipalTeam[] => []);
   return rows;
 });

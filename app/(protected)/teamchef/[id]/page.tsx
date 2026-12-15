@@ -11,7 +11,7 @@ import { requireAuthenticatedUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { getTeamFinanceDetail } from "@/lib/finance/overview-server";
 import { goalStatusLabels, type GoalStatus } from "@/lib/finance/sponsor-goals";
-import { getTeamSponsorGoals } from "@/lib/finance/sponsor-server";
+import { getTeamSponsorGoals, type TeamSponsorGoals } from "@/lib/finance/sponsor-server";
 import { buildTeamFinanceView } from "@/lib/finance/team-view";
 import { getPrincipalTeams } from "@/lib/teams/principal-teams";
 
@@ -52,7 +52,7 @@ export default async function TeamPrincipalChannelPage({ params }: Props) {
   const prisma = getPrismaClient();
   const [detail, goals, lineup] = await Promise.all([
     getTeamFinanceDetail(organizationId, user.id),
-    getTeamSponsorGoals(organizationId).catch(() => []),
+    getTeamSponsorGoals(organizationId).catch((): TeamSponsorGoals[] => []),
     prisma.driverSeasonAssignment.findMany({
       where: { organizationId, active: true, season: { isCurrent: true } },
       orderBy: [{ league: { displayOrder: "asc" } }, { lineupStatus: "asc" }, { driver: { name: "asc" } }],
