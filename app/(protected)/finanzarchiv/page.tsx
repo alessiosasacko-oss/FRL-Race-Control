@@ -41,7 +41,6 @@ function TeamDot({ color }: { color?: string }) {
 }
 
 function EventTeamList({ event, teams, colors }: { event: FinanceEvent; teams: string[]; colors: Record<string, string> }) {
-  const leagues = Object.keys(event.leagues).sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
   return (
     <div className="mt-2 grid gap-1">
       {teams.filter((team) => team in event.totals).map((team) => (
@@ -51,24 +50,6 @@ function EventTeamList({ event, teams, colors }: { event: FinanceEvent; teams: s
           <span className={`shrink-0 font-bold tabular-nums ${tone(event.totals[team])}`}>{formatEuroShort(event.totals[team], true)}</span>
         </div>
       ))}
-      {leagues.length ? (
-        <details className="mt-1 rounded-lg border border-[var(--color-border)] px-3 py-1">
-          <summary className="min-h-11 cursor-pointer content-center text-sm font-bold">Je Liga ({leagues.join(", ")})</summary>
-          <div className="grid gap-3 pb-2">
-            {leagues.map((league) => (
-              <div key={league}>
-                <p className="text-xs font-black text-[var(--color-text-muted)]">{league}</p>
-                {teams.filter((team) => team in event.leagues[league]).map((team) => (
-                  <div key={team} className="flex items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate">{team}</span>
-                    <span className={`shrink-0 tabular-nums ${tone(event.leagues[league][team])}`}>{formatEuroShort(event.leagues[league][team], true)}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </details>
-      ) : null}
       {event.notes.length ? <p className="text-xs text-[var(--color-text-muted)]">{event.notes.join(" · ")}</p> : null}
     </div>
   );
@@ -264,18 +245,9 @@ export default async function FinanceArchivePage({ searchParams }: Props) {
                   </tr>
                 </tbody>
               </table>
-              {view.events.some((event) => Object.keys(event.leagues).length) ? <p className="px-4 pb-3 text-xs text-[var(--color-text-muted)]">Aufteilung je Liga: in der Handy-Ansicht oder unten bei der jeweiligen Abrechnung.</p> : null}
+
             </div>
-            {view.events.some((event) => Object.keys(event.leagues).length) ? (
-              <div className="mt-3 hidden gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3">
-                {view.events.filter((event) => Object.keys(event.leagues).length).map((event) => (
-                  <details key={event.title} className="surface-panel px-3">
-                    <summary className="min-h-11 cursor-pointer content-center text-sm font-bold">{event.title} je Liga</summary>
-                    <div className="pb-3"><EventTeamList event={event} teams={view.teams} colors={colors} /></div>
-                  </details>
-                ))}
-              </div>
-            ) : null}
+
           </section>
         ) : null}
 

@@ -291,3 +291,21 @@ export async function getResultFinancePanelData(raceId: number, leagueId: number
 }
 
 export { formatEuro };
+
+/** Rules of the current season – one set for the whole FRL finance. */
+export async function getCurrentFinanceRules() {
+  const prisma = getPrismaClient();
+  const league = await prisma.league.findFirst({
+    where: { currentSeasonId: { not: null } },
+    orderBy: [{ displayOrder: "asc" }, { code: "asc" }],
+    select: { id: true, currentSeasonId: true, currentSeason: { select: { name: true } } },
+  });
+  const ruleSet = league?.currentSeasonId
+    ? await prisma.financeRuleSet.findFirst({ where: { leagueId: league.id, seasonId: league.currentSeasonId, active: true }, orderBy: { version: "desc" } })
+    : null;
+  return {
+    seasonName: league?.currentSeason?.name ?? null,
+    version: ruleSet?.version ?? 0,
+    rules: ruleSet ? persistedRules(ruleSet) : DEFAULT_FINANCE_RULES,
+  };
+}

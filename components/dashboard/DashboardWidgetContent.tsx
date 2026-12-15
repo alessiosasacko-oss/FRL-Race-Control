@@ -48,7 +48,7 @@ export default function DashboardWidgetContent({
           <div className="flex items-center gap-2 text-emerald-300"><WalletCards size={18} /><h2 className="text-xs font-bold uppercase tracking-[0.14em]">Globales Teamkonto</h2></div>
           <p className="mt-3 truncate font-semibold text-white">{data.teamFinance?.teamName ?? "Kein Teamkonto"}</p>
           <p className="mt-2 break-all text-2xl font-black tabular-nums text-white">{data.teamFinance ? `${new Intl.NumberFormat("de-DE").format(BigInt(data.teamFinance.balanceEuro))} €` : "–"}</p>
-          <Link href={data.teamFinance ? `/finance?organizationId=${data.teamFinance.organizationId}` : "/finance"} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-300">Zum Buchungsjournal</Link>
+          <Link href={data.teamFinance ? `/finance/${data.teamFinance.organizationId}` : "/finance"} className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-300">Zu den Teamfinanzen</Link>
         </section>
       );
     case "unread-notifications":

@@ -8,6 +8,8 @@ type Props = {
   seasonName: string | null;
   version: number;
   open?: boolean;
+  /** One finance for the whole FRL: hide the league in the title. */
+  showLeague?: boolean;
 };
 
 const euro = (value: bigint) => `${new Intl.NumberFormat("de-DE").format(value)} €`;
@@ -31,7 +33,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Lesbare Übersicht des aktiven Finanz-Regelwerks („So verdient / verliert ihr Geld“). */
-export default function FinanceRulesOverview({ rules, leagueCode, seasonName, version, open = false }: Props) {
+export default function FinanceRulesOverview({ rules, leagueCode, seasonName, version, open = false, showLeague = true }: Props) {
   const positions = [...rules.positionRewards].sort((left, right) => left.position - right.position);
   const teamRewards = [...rules.teamChampionshipRewards].sort((left, right) => left.position - right.position);
   const feePercent = (rules.participationFeeBps / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 });
@@ -39,7 +41,7 @@ export default function FinanceRulesOverview({ rules, leagueCode, seasonName, ve
     <details className="master-card min-w-0" open={open}>
       <summary className="flex min-h-11 cursor-pointer items-center gap-3 font-bold text-white">
         <BookOpen className="text-violet-400" />
-        <span>Finanzregeln <span className="font-normal text-slate-400">· {leagueCode ? `FRL ${leagueCode}` : "Standard"}{seasonName ? ` · ${seasonName}` : ""}{version ? ` · Version ${version}` : ""}</span></span>
+        <span>Finanzregeln <span className="font-normal text-slate-400">· {showLeague ? (leagueCode ? `FRL ${leagueCode}` : "Standard") : (seasonName ?? "Standard")}{showLeague && seasonName ? ` · ${seasonName}` : ""}{version ? ` · Version ${version}` : ""}</span></span>
       </summary>
       <div className="mt-5 grid gap-6 border-t border-slate-800 pt-5 lg:grid-cols-2">
         <section className="min-w-0 space-y-3">
