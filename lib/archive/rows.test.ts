@@ -121,3 +121,14 @@ test("archive dates: ISO and German formats, optional column", async () => {
   const bad = validateArchiveRows(parseArchiveTable("Saison;Liga;Runde;Datum;Platz;Fahrer\nSaison 7;F1;1;gestern;1;A").rows);
   assert.equal(bad.errors.length, 1);
 });
+
+test("display names drop league and role tags but keep the spelling", async () => {
+  const { displayDriverName } = await import("./rows");
+  assert.equal(displayDriverName("Lennart von Hof F1"), "Lennart von Hof");
+  assert.equal(displayDriverName("Jonas Black F1 TC"), "Jonas Black");
+  assert.equal(displayDriverName("[F2] Alessio Losacco"), "Alessio Losacco");
+  assert.equal(displayDriverName("Amil Savić F6 CoTC"), "Amil Savić");
+  assert.equal(displayDriverName("Steffen Tigges | F2 Reserve"), "Steffen Tigges");
+  assert.equal(displayDriverName("Max Verstappen"), "Max Verstappen");
+  assert.equal(displayDriverName("F1"), "F1");
+});

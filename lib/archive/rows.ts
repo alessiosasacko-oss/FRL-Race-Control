@@ -118,6 +118,20 @@ export function archiveDriverKeyWithoutTags(name: string): string | null {
   return stripped !== full ? stripped : null;
 }
 
+/**
+ * Display name without league / role tags, keeping the spelling:
+ * "Lennart von Hof F1" → "Lennart von Hof", "[F2] Alessio Losacco" → "Alessio Losacco",
+ * "Jonas Black F1 TC" → "Jonas Black". Names that are only tags stay as they are.
+ */
+export function displayDriverName(name: string): string {
+  const words = collapse(name)
+    .split(/[\s|/()[\]{},;:•·]+/)
+    .map((word) => word.replace(/^[-–—_.]+|[-–—_.]+$/g, ""))
+    .filter(Boolean);
+  const kept = words.filter((word) => !NAME_TAG.test(archiveDriverKey(word)));
+  return kept.some((word) => /\p{L}/u.test(word)) && kept.length < words.length ? kept.join(" ") : collapse(name);
+}
+
 /** "FRL-F1", "f1", "F 1" → "F1". Other codes are kept (upper case). */
 export function archiveLeagueCode(value: string): string {
   const series = /F\s*(\d+)/i.exec(value);

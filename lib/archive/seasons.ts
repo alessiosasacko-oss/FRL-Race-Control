@@ -1,5 +1,6 @@
 import { getPrismaClient } from "@/lib/db/prisma";
 import { financeArchiveTeam } from "./finance-rows";
+import { displayDriverName } from "./rows";
 import { teamStandings, type SeasonArchiveStanding, type TeamBranding } from "./season-view";
 
 export type { SeasonArchiveStanding, SeasonArchiveTeamStanding, TeamBranding } from "./season-view";
@@ -62,7 +63,7 @@ export async function getArchiveSeasonDetail(seasonId: number) {
 
   const standings = new Map<string, SeasonArchiveStanding>();
   const calendar: SeasonArchiveRace[] = races.map((race) => {
-    const nameOf = (result: (typeof race.results)[number]) => result.driver?.name ?? result.driverName;
+    const nameOf = (result: (typeof race.results)[number]) => displayDriverName(result.driver?.name ?? result.driverName);
     const winner = race.results.find((result) => result.position === 1) ?? null;
     for (const result of race.results) {
       const key = result.driverKey;
