@@ -254,7 +254,8 @@ export default async function SeasonArchivePage({ searchParams }: Props) {
           </div>
         </div>
 
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+        {/* Side by side only from xl: with the sidebar, lg leaves too little room for the name column. */}
+        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:items-start">
           {/* Drivers */}
           <section className="min-w-0" aria-labelledby="endstand">
             <h2 id="endstand" className="mb-3 flex items-center gap-2 text-lg font-black"><Users size={18} aria-hidden="true" />Fahrerwertung</h2>
