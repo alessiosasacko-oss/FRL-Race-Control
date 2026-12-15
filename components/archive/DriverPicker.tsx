@@ -22,10 +22,10 @@ export default function DriverPicker({ drivers, users = [], value, onChange, lab
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   // App drivers, plus registered users without a driver profile (no league, e.g. former drivers).
-  const options = useMemo<Option[]>(
+  const options = useMemo<Array<Option & { key: string }>>(
     () => [
-      ...drivers.map((driver) => ({ value: String(driver.id), name: driver.name, note: driver.active ? null : "inaktiv" })),
-      ...users.map((user) => ({ value: `u:${user.id}`, name: user.name, note: "ohne Liga – Profil wird angelegt" })),
+      ...drivers.map((driver) => ({ value: String(driver.id), name: driver.name, note: driver.active ? null : "inaktiv", key: searchKey(driver.name) })),
+      ...users.map((user) => ({ value: `u:${user.id}`, name: user.name, note: "ohne Liga – Profil wird angelegt", key: searchKey(user.name) })),
     ],
     [drivers, users],
   );
@@ -33,8 +33,13 @@ export default function DriverPicker({ drivers, users = [], value, onChange, lab
 
   const matches = useMemo(() => {
     const key = searchKey(query);
-    const list = key ? options.filter((option) => searchKey(option.name).includes(key)) : options;
-    return list.slice(0, 8);
+    if (!key) return options.slice(0, 8);
+    const list: typeof options = [];
+    for (const option of options) {
+      if (option.key.includes(key)) list.push(option);
+      if (list.length === 8) break;
+    }
+    return list;
   }, [options, query]);
 
   function choose(option: Option | null) {
