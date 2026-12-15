@@ -1,8 +1,14 @@
 import { getPrismaClient } from "@/lib/db/prisma";
+import { financeArchiveTeam } from "./finance-rows";
+import { teamStandings, type SeasonArchiveStanding, type TeamBranding } from "./season-view";
+
+export type { SeasonArchiveStanding, SeasonArchiveTeamStanding, TeamBranding } from "./season-view";
+export { teamStandings } from "./season-view";
+
 
 /** Former seasons from the archive: calendar with dates, final standings. Read-only, for everyone in the league. */
 
-export type SeasonArchiveSeason = { id: number; name: string; leagueCode: string; sortOrder: number; startsOn: string | null; endsOn: string | null; races: number };
+export type SeasonArchiveSeason = { id: number; name: string; leagueCode: string; sortOrder: number; startsOn: string | null; endsOn: string | null; races: number; wrappedPublished: boolean };
 
 export type SeasonArchiveRace = {
   id: number;
@@ -11,12 +17,12 @@ export type SeasonArchiveRace = {
   date: string | null;
   winner: string | null;
   winnerTeam: string | null;
+  winnerDriverId: number | null;
+  winnerImageUrl: string | null;
   pole: string | null;
   fastestLap: string | null;
   starters: number;
 };
-
-export type SeasonArchiveStanding = { key: string; name: string; team: string | null; points: number; wins: number; podiums: number; races: number };
 
 function isoDay(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
@@ -25,7 +31,7 @@ function isoDay(value: Date | null): string | null {
 export async function listArchiveSeasons(): Promise<SeasonArchiveSeason[]> {
   const seasons = await getPrismaClient().archiveSeason.findMany({
     orderBy: [{ leagueCode: "asc" }, { sortOrder: "desc" }],
-    select: { id: true, name: true, leagueCode: true, sortOrder: true, startsOn: true, endsOn: true, _count: { select: { races: true } } },
+    select: { id: true, name: true, leagueCode: true, sortOrder: true, startsOn: true, endsOn: true, wrappedPublishedAt: true, _count: { select: { races: true } } },
   });
   return seasons.map((season) => ({
     id: season.id,
@@ -35,6 +41,7 @@ export async function listArchiveSeasons(): Promise<SeasonArchiveSeason[]> {
     startsOn: isoDay(season.startsOn),
     endsOn: isoDay(season.endsOn),
     races: season._count.races,
+    wrappedPublished: Boolean(season.wrappedPublishedAt),
   }));
 }
 
@@ -48,7 +55,7 @@ export async function getArchiveSeasonDetail(seasonId: number) {
       name: true,
       raceDate: true,
       results: {
-        select: { driverKey: true, driverName: true, teamName: true, position: true, status: true, pole: true, fastestLap: true, points: true, driver: { select: { name: true } } },
+        select: { driverKey: true, driverName: true, teamName: true, position: true, status: true, pole: true, fastestLap: true, points: true, driver: { select: { id: true, name: true, imageUrl: true } } },
       },
     },
   });
@@ -59,12 +66,26 @@ export async function getArchiveSeasonDetail(seasonId: number) {
     const winner = race.results.find((result) => result.position === 1) ?? null;
     for (const result of race.results) {
       const key = result.driverKey;
-      const row = standings.get(key) ?? { key, name: nameOf(result), team: null, points: 0, wins: 0, podiums: 0, races: 0 };
+      const row = standings.get(key) ?? {
+        key,
+        name: nameOf(result),
+        team: null,
+        points: 0,
+        wins: 0,
+        podiums: 0,
+        races: 0,
+        poles: 0,
+        fastestLaps: 0,
+        driverId: result.driver?.id ?? null,
+        imageUrl: result.driver?.imageUrl ?? null,
+      };
       row.points += result.points;
       if (result.status !== "DNS") row.races += 1;
       if (result.position === 1) row.wins += 1;
       if (result.position !== null && result.position <= 3) row.podiums += 1;
-      if (result.teamName) row.team = result.teamName;
+      if (result.pole) row.poles += 1;
+      if (result.fastestLap) row.fastestLaps += 1;
+      if (result.teamName) row.team = financeArchiveTeam(result.teamName) ?? result.teamName;
       standings.set(key, row);
     }
     return {
@@ -73,7 +94,9 @@ export async function getArchiveSeasonDetail(seasonId: number) {
       name: race.name,
       date: isoDay(race.raceDate),
       winner: winner ? nameOf(winner) : null,
-      winnerTeam: winner?.teamName ?? null,
+      winnerTeam: winner?.teamName ? financeArchiveTeam(winner.teamName) ?? winner.teamName : null,
+      winnerDriverId: winner?.driver?.id ?? null,
+      winnerImageUrl: winner?.driver?.imageUrl ?? null,
       pole: (() => { const hit = race.results.find((result) => result.pole); return hit ? nameOf(hit) : null; })(),
       fastestLap: (() => { const hit = race.results.find((result) => result.fastestLap); return hit ? nameOf(hit) : null; })(),
       starters: race.results.filter((result) => result.status !== "DNS").length,
@@ -81,7 +104,7 @@ export async function getArchiveSeasonDetail(seasonId: number) {
   });
 
   const table = [...standings.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || b.podiums - a.podiums || a.name.localeCompare(b.name, "de"));
-  return { calendar, standings: table };
+  return { calendar, standings: table, teams: teamStandings(table) };
 }
 
 export type DriverArchiveStanding = { seasonName: string; leagueCode: string; position: number; points: number };
@@ -125,4 +148,20 @@ export async function countDriverArchiveTitles(driverId: number): Promise<number
     if (standings[0] && keys.has(standings[0].key)) titles += 1;
   }
   return titles;
+}
+
+/** Logos and colours of the app teams, keyed by the canonical archive team name ("Ferrari", "Racing Bulls" …). */
+export async function getTeamBranding(): Promise<Map<string, TeamBranding>> {
+  const organizations = await getPrismaClient().teamOrganization.findMany({
+    orderBy: [{ active: "desc" }, { id: "desc" }],
+    select: { name: true, color: true, logoUrl: true, active: true },
+  });
+  const branding = new Map<string, TeamBranding>();
+  for (const organization of organizations) {
+    const key = financeArchiveTeam(organization.name) ?? organization.name;
+    const current = branding.get(key);
+    // Prefer the active organisation, and one with a logo.
+    if (!current || (!current.logoUrl && organization.logoUrl)) branding.set(key, { name: key, color: organization.color, logoUrl: organization.logoUrl });
+  }
+  return branding;
 }
