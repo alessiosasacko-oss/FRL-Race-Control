@@ -30,7 +30,7 @@ export default async function ArchivePage() {
           backLabel="Zurück zur Administration"
         >
           <Link href="/statistiken" className="wizard-secondary-button"><BarChart3 size={17} />Statistiken ansehen</Link>
-          {canManageFinance ? <Link href="/finanzarchiv" className="wizard-secondary-button"><Landmark size={17} />Finanzarchiv ansehen</Link> : null}
+          {canManageFinance ? <Link href="/finance/archiv" className="wizard-secondary-button"><Landmark size={17} />Finanzarchiv ansehen</Link> : null}
         </PageHeader>
         <RltArchiveImport />
         <div data-tour="archive-import">

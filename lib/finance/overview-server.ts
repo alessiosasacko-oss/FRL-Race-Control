@@ -3,6 +3,7 @@ import "server-only";
 import { getFinanceArchiveEntries, listFinanceArchiveSeasons } from "@/lib/archive/finance";
 import { buildFinanceSeasonView, type SponsorView } from "@/lib/archive/finance-view";
 import { getPrismaClient } from "@/lib/db/prisma";
+import { getPrincipalTeams } from "@/lib/teams/principal-teams";
 import { publicRaceTrack } from "@/lib/races/visibility";
 import { getTeamSponsorContracts } from "./sponsor-server";
 import type { TeamBooking } from "./team-view";
@@ -25,19 +26,9 @@ export type TeamStanding = {
   mine: boolean;
 };
 
-/** Teams the user leads (principal / co-principal). */
+/** Teams the user leads in the current season (principal / co-principal). */
 async function myOrganizationIds(userId: number): Promise<Set<number>> {
-  const rows = await getPrismaClient().teamOrganization.findMany({
-    where: {
-      OR: [
-        { seasons: { some: { principalUserId: userId } } },
-        { seasons: { some: { coPrincipalUserId: userId } } },
-        { teams: { some: { principalUserId: userId } } },
-      ],
-    },
-    select: { id: true },
-  });
-  return new Set(rows.map((row) => row.id));
+  return new Set((await getPrincipalTeams(userId)).map((team) => team.id));
 }
 
 /** Last finance season in the archive and its final balance title (the carry-over). */

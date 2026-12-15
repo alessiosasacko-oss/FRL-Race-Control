@@ -8,6 +8,7 @@ import { getMaintenanceSettings } from "@/lib/maintenance/maintenance";
 import { Construction } from "lucide-react";
 import WelcomeTour from "@/components/onboarding/WelcomeTour";
 import { buildGuide } from "@/lib/onboarding/guide";
+import { getPrincipalTeams } from "@/lib/teams/principal-teams";
 import MobileNavigation from "./MobileNavigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -18,12 +19,13 @@ type AppShellProps = {
 };
 
 export default async function AppShell({ children, user }: AppShellProps) {
-  const [theme, maintenance, design, special, colorMode] = await Promise.all([
+  const [theme, maintenance, design, special, colorMode, teamChannels] = await Promise.all([
     getResolvedThemeForPreference(user.themePreference),
     getMaintenanceSettings(),
     getAppDesign(),
     getActiveSpecial(),
     getColorMode(),
+    getPrincipalTeams(user.id),
   ]);
   const canManageAdministration = hasPermission(
     user.roles,
@@ -33,7 +35,7 @@ export default async function AppShell({ children, user }: AppShellProps) {
   return (
     <ThemeSurface config={theme.config} mode={design === "remake" ? colorModeToThemeMode(colorMode) : theme.mode} design={design} special={special}>
       <div className="app-shell flex min-h-screen">
-        <Sidebar user={user} settings={theme.config.navigationSettings} />
+        <Sidebar user={user} settings={theme.config.navigationSettings} teamChannels={teamChannels} />
         <div className="min-w-0 flex-1">
           <Topbar user={user} unreadNotifications={user.unreadNotificationCount} maintenanceEnabled={maintenance.enabled} />
           {maintenance.enabled ? (
@@ -51,6 +53,7 @@ export default async function AppShell({ children, user }: AppShellProps) {
           user={user}
           canManageAdministration={canManageAdministration}
           settings={theme.config.navigationSettings}
+          teamChannels={teamChannels}
         />
         <WelcomeTour
           firstName={user.displayName.trim().split(/\s+/)[0] ?? ""}

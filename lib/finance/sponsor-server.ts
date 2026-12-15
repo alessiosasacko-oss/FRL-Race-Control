@@ -17,7 +17,9 @@ import {
   toFinanceTeamIdentity,
   type FinanceDatabase,
 } from "./ledger";
+import { sponsorGoalProgress } from "./sponsor-goals";
 import {
+  describeSponsorCondition,
   parseSponsorConditions,
   planSponsorPayouts,
   serializeSponsorConditions,
@@ -257,6 +259,78 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
     due: due.filter((payout) => !payout.seasonEnd).map(toView),
     dueSeasonEnd: due.filter((payout) => payout.seasonEnd).map(toView),
   };
+}
+
+/** Current best table position for a season-end goal (number form of currentStanding). */
+function currentPosition(condition: SponsorCondition, organizationId: number, loaded: Awaited<ReturnType<typeof loadSponsorSeason>>): number | null {
+  if (condition.kind === "GLOBAL_TEAM_CHAMPIONSHIP") {
+    return loaded.globalStandings.find((entry) => entry.organizationId === organizationId)?.position ?? null;
+  }
+  if (condition.kind === "TEAM_CHAMPIONSHIP" || condition.kind === "DRIVER_CHAMPIONSHIP") {
+    const source: Array<{ leagueId: number; organizationId: number | null; position: number }> = condition.kind === "TEAM_CHAMPIONSHIP" ? loaded.teamStandings : loaded.driverStandings;
+    const positions = source
+      .filter((entry) => entry.organizationId === organizationId && (condition.leagueId === null || entry.leagueId === condition.leagueId))
+      .map((entry) => entry.position);
+    return positions.length ? Math.min(...positions) : null;
+  }
+  return null;
+}
+
+export type TeamSponsorGoals = {
+  id: number;
+  sponsorName: string;
+  seasonName: string;
+  tier: "MAIN" | "SECONDARY";
+  paidEuro: bigint;
+  goals: Array<{ condition: SponsorCondition; label: string; progress: ReturnType<typeof sponsorGoalProgress> }>;
+};
+
+/** A team's sponsors with how far each goal is (Teamchef channel). */
+export async function getTeamSponsorGoals(organizationId: number): Promise<TeamSponsorGoals[]> {
+  const prisma = getPrismaClient();
+  const contracts = await prisma.sponsorContract.findMany({
+    where: { organizationId, active: true, sponsor: { active: true }, season: { isCurrent: true } },
+    orderBy: [{ sponsor: { tier: "asc" } }, { sponsor: { name: "asc" } }],
+    select: { id: true, conditions: true, seasonId: true, season: { select: { name: true } }, sponsor: { select: { name: true, tier: true, conditions: true } } },
+  });
+  if (contracts.length === 0) return [];
+  const seasons = new Map<number, Awaited<ReturnType<typeof loadSponsorSeason>>>();
+  for (const seasonId of new Set<number>(contracts.map((contract) => contract.seasonId))) seasons.set(seasonId, await loadSponsorSeason(prisma, seasonId));
+
+  return contracts.map((contract) => {
+    const loaded = seasons.get(contract.seasonId)!;
+    const due = dueFrom(loaded, true).filter((payout) => payout.contractId === contract.id);
+    return {
+      id: contract.id,
+      sponsorName: contract.sponsor.name,
+      seasonName: contract.season.name,
+      tier: contract.sponsor.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
+      paidEuro: loaded.booked.totals.get(contract.id) ?? BigInt(0),
+      goals: sponsorGoals(contract.sponsor.conditions, contract.conditions).map((condition) => {
+        const prefix = `${contractKeyPrefix(contract.id)}k${condition.id}:`;
+        let paidCount = 0;
+        let paidEuro = BigInt(0);
+        for (const [key, amount] of loaded.booked.amounts) {
+          if (!key.startsWith(prefix)) continue;
+          paidCount += 1;
+          paidEuro += amount;
+        }
+        const pending = due.filter((payout) => payout.conditionId === condition.id);
+        return {
+          condition,
+          label: describeSponsorCondition(condition, loaded.leagueCodes),
+          progress: sponsorGoalProgress({
+            condition,
+            paidCount,
+            paidEuro,
+            dueCount: pending.length,
+            dueEuro: pending.reduce((sum, payout) => sum + payout.amountEuro, BigInt(0)),
+            currentPosition: currentPosition(condition, organizationId, loaded),
+          }),
+        };
+      }),
+    };
+  });
 }
 
 /** Sponsors of one team for the team finance page. */

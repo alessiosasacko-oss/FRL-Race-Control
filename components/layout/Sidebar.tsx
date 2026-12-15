@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Crown, LogOut, PanelLeftClose, PanelLeftOpen, Settings, User } from "lucide-react";
+import { Crown, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Shield, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { roleLabels } from "@/domain";
 import { signOutCurrentUser } from "@/lib/auth/actions";
@@ -21,6 +21,8 @@ import {
 type SidebarProps = {
   user: AuthenticatedUser;
   settings: NavigationSettings;
+  /** Teams the user leads – each one is its own channel, named after the team. */
+  teamChannels?: ReadonlyArray<{ id: number; name: string }>;
 };
 
 type NavigationItem = {
@@ -30,7 +32,7 @@ type NavigationItem = {
   permission: Permission;
 };
 
-export default function Sidebar({ user, settings }: SidebarProps) {
+export default function Sidebar({ user, settings, teamChannels = [] }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
   const canManageAdministration = hasPermission(
@@ -63,6 +65,13 @@ export default function Sidebar({ user, settings }: SidebarProps) {
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-5 pt-2">
         <SidebarGroup pathname={pathname} label="Rennbetrieb" items={driverNavigationItems.filter((item) => hasPermission(user.roles, item.permission))} />
+        {teamChannels.length ? (
+          <SidebarGroup
+            pathname={pathname}
+            label="Teamchef"
+            items={teamChannels.map((team) => ({ name: team.name, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl }))}
+          />
+        ) : null}
         <SidebarGroup pathname={pathname} label="Paddock" items={leagueNavigationItems.filter((item) => hasPermission(user.roles, item.permission))} />
         {canManageAdministration ? (
           <SidebarGroup

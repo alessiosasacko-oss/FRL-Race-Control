@@ -11,7 +11,6 @@ import {
   Layers3,
   Megaphone,
   Landmark,
-  PiggyBank,
   ArrowRightLeft,
   Construction,
   Handshake,
@@ -45,7 +44,6 @@ export const leagueNavigationItems = [
   { name: "Statistiken", href: "/statistiken", icon: BarChart3, permission: Permission.ViewChampionship },
   { name: "Saisonarchiv", href: "/saisonarchiv", icon: Archive, permission: Permission.ViewChampionship },
   { name: "Finanzen", href: "/finance", icon: Landmark, permission: Permission.ViewFinance },
-  { name: "Finanzarchiv", href: "/finanzarchiv", icon: PiggyBank, permission: Permission.ViewFinance },
 ] as const;
 
 export const administrationNavigationItems = [
