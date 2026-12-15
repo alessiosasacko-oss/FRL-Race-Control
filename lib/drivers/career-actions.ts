@@ -43,8 +43,9 @@ async function refresh(driverId: number) {
 }
 
 export async function updateDriverCareerStatsAction(driverId: number, _previous: CareerStatsActionState, formData: FormData): Promise<CareerStatsActionState> {
-  const auth = await authorized(driverId);
-  if (!auth) return { status: "error", message: "Du darfst diese Fahrerstatistik nicht bearbeiten." };
+  // Statistics come from results and the archive; only admins may correct them.
+  const auth = await authorized(driverId, true);
+  if (!auth) return { status: "error", message: "Nur die Rennleitung darf Statistiken bearbeiten." };
   const parsed = totalsSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: "error", message: "Bitte prüfe die Statistikwerte." };
   await reconcileDriverCareerStats(driverId);

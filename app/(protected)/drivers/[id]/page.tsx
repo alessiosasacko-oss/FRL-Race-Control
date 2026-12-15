@@ -124,7 +124,7 @@ export default async function DriverDetailPage({
             <LicensePointsCard total={license.total} seasonName={license.season?.name ?? null} entries={license.entries} />
           </div>
 
-          {canEditProfile ? <div className="space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} /><DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin={canManage} /></div> : null}
+          {canEditProfile ? <div className="space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} />{canManage ? <DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin /> : null}</div> : null}
           <p className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]"><ShieldCheck size={14} aria-hidden="true" /> Zuletzt aktualisiert {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date(driver.updatedAt))}</p>
         </div>
       </AppLayout>
@@ -243,7 +243,7 @@ export default async function DriverDetailPage({
                   <div className="rounded-xl border border-white/5 bg-slate-950/40 p-4"><dt className="text-xs uppercase tracking-wider text-slate-500">Vergangene Teams</dt><dd className="mt-2 flex flex-wrap gap-2">{driver.careerStats.pastTeams.length ? driver.careerStats.pastTeams.map((team) => <span key={team} className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-200">{team}</span>) : <span className="text-sm text-slate-400">Keine früheren Teams erfasst</span>}</dd></div>
                 </dl>
               </section>
-              {canEditProfile ? <div className="mt-5 space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} /><DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin={canManage} /></div> : null}
+              {canEditProfile ? <div className="mt-5 space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} />{canManage ? <DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin /> : null}</div> : null}
             </div>
 
             <aside className="space-y-4">
