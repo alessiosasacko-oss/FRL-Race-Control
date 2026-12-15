@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CarFront, ChartLine, ChevronRight, Crown, Flag, Handshake, Landmark, ListChecks, PiggyBank, ReceiptText, TrendingDown, TrendingUp } from "lucide-react";
+import { CarFront, ChartLine, ChevronRight, Crown, Flag, Handshake, Landmark, ListChecks, PiggyBank, ReceiptText, Shield, TrendingDown, TrendingUp } from "lucide-react";
 import { BalanceCurve, Money, TeamDot, shortDate, tone } from "@/components/finance/FinanceBits";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
 import { financeTransactionTypeLabels, type FinanceTransactionType } from "@/domain";
 import { formatEuroShort } from "@/lib/archive/finance-view";
-import { Permission } from "@/lib/auth/permissions";
+import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { getTeamFinanceDetail } from "@/lib/finance/overview-server";
@@ -67,7 +67,15 @@ export default async function TeamFinancePage({ params }: Props) {
   return (
     <AppLayout>
       <div className="page-stack min-w-0">
-        <PageHeader title={detail.team.name} eyebrow="Teamfinanzen" icon={Landmark} backHref="/finance" backLabel="Alle Teams" />
+        <PageHeader title={detail.team.name} eyebrow="Teamfinanzen" icon={Landmark} backHref="/finance" backLabel="Alle Teams">
+          {/* Owners / Head of can look into every team's channel; team principals into their own. */}
+          {hasPermission(user.roles, Permission.ManageFinance) || detail.mine ? (
+            <Link href={`/teamchef/${detail.team.id}`} className="wizard-secondary-button min-h-11">
+              <Shield size={17} aria-hidden="true" />
+              Teamchef-Channel ansehen
+            </Link>
+          ) : null}
+        </PageHeader>
 
         <section
           className="relative min-w-0 overflow-hidden rounded-3xl border p-5 sm:p-7"
