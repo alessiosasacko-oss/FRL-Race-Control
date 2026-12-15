@@ -115,19 +115,18 @@ export default async function FinancePage({ searchParams }: Props) {
               </ol>
               {standAfter.raceId ? <p className="mt-2 text-xs text-[var(--color-text-muted)]">Die kleine Zahl ist Gewinn oder Verlust aus dem letzten Rennen.</p> : null}
             </section>
-
-            <Link href="/finanzarchiv" className="surface-panel flex min-h-14 items-center gap-3 px-4 py-3 font-bold transition hover:border-[var(--color-primary)]">
-              <PiggyBank size={20} className="shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                Finanzarchiv
-                <span className="block text-xs font-normal text-[var(--color-text-muted)]">Frühere Saisons: Kontostände, Gewinn/Verlust je Rennen, Sponsoren, Transfers</span>
-              </span>
-              <ChevronRight size={18} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
-            </Link>
           </>
         )}
 
         <FinanceRulesOverview rules={rules.rules} leagueCode={null} seasonName={rules.seasonName} version={rules.version} showLeague={false} />
+        <Link href="/finance/archiv" className="surface-panel flex min-h-14 items-center gap-3 px-4 py-3 font-bold transition hover:border-[var(--color-primary)]">
+          <PiggyBank size={20} className="shrink-0 text-[var(--color-primary)]" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            Archiv
+            <span className="block text-xs font-normal text-[var(--color-text-muted)]">Frühere Saisons: Kontostände, Gewinn/Verlust je Rennen, Sponsoren, Transfers</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-[var(--color-text-muted)]" aria-hidden="true" />
+        </Link>
       </div>
     </AppLayout>
   );

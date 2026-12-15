@@ -1,7 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { Menu, Settings, UserRound, X } from "lucide-react";
+import { Menu, Settings, UserRound, X, Shield } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,6 +30,8 @@ type MobileNavigationProps = {
   user: AuthenticatedUser;
   canManageAdministration: boolean;
   settings: NavigationSettings;
+  /** Teams the user leads – each one is its own channel, named after the team. */
+  teamChannels?: ReadonlyArray<{ id: number; name: string }>;
 };
 
 type NavigationItem = {
@@ -48,6 +50,7 @@ export default function MobileNavigation({
   user,
   canManageAdministration,
   settings,
+  teamChannels = [],
 }: MobileNavigationProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -164,6 +167,14 @@ export default function MobileNavigation({
                 items={driverNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
                 onNavigate={() => setOpen(false)}
               />
+              {teamChannels.length ? (
+                <NavigationGroup
+                  pathname={pathname}
+                  label="Teamchef"
+                  items={teamChannels.map((team) => ({ name: team.name, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl }))}
+                  onNavigate={() => setOpen(false)}
+                />
+              ) : null}
               <NavigationGroup
                 pathname={pathname}
                 label="Paddock"

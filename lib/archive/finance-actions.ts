@@ -10,7 +10,7 @@ export type FinanceArchiveActionState = { status: "idle" | "success" | "error"; 
 
 function refresh() {
   revalidatePath("/admin/archiv");
-  revalidatePath("/finanzarchiv");
+  revalidatePath("/finance/archiv");
 }
 
 /** Pasted table → replaces the finances of every season contained in it. */

@@ -284,7 +284,7 @@ export default async function TeamFinancePage({ params }: Props) {
                   <Money value={archive.total} signed className={`shrink-0 font-black ${tone(archive.total)}`} />
                 </li>
               </ul>
-              <Link href={`/finanzarchiv?saison=${archive.season}`} className="mt-2 flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--color-primary)]">
+              <Link href={`/finance/archiv?saison=${archive.season}`} className="mt-2 flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--color-primary)]">
                 Ganze Saison {archive.season} im Finanzarchiv <ChevronRight size={16} aria-hidden="true" />
               </Link>
             </div>
