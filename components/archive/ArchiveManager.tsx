@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { memo, useActionState, useDeferredValue, useMemo, useState } from "react";
 import { Archive, Link2, Search, Trash2, UserRound, Wand2 } from "lucide-react";
 import { autoLinkArchiveAction, deleteArchiveSeasonAction, linkArchiveDriverAction, type ArchiveActionState } from "@/lib/archive/actions";
 import type { ArchiveOverview } from "@/lib/archive/archive";
@@ -8,6 +8,8 @@ import CountrySelect from "@/components/ui/CountrySelect";
 import DriverPicker, { searchKey } from "./DriverPicker";
 
 const initialState: ArchiveActionState = { status: "idle", message: "" };
+/** Rows shown at once – each row has its own pickers, so hundreds at a time freeze phones and iPads. */
+const PAGE = 30;
 
 function Status({ state }: { state: ArchiveActionState }) {
   if (state.status === "idle") return null;
@@ -45,7 +47,8 @@ function SeasonRow({ season }: { season: ArchiveOverview["seasons"][number] }) {
   );
 }
 
-function NameRow({ person, drivers, users }: { person: ArchiveOverview["names"][number]; drivers: ArchiveOverview["drivers"]; users: ArchiveOverview["users"] }) {
+// memo: typing in the search box must not re-render every row.
+const NameRow = memo(function NameRow({ person, drivers, users }: { person: ArchiveOverview["names"][number]; drivers: ArchiveOverview["drivers"]; users: ArchiveOverview["users"] }) {
   const [state, action, pending] = useActionState(linkArchiveDriverAction, initialState);
   const [driverId, setDriverId] = useState(person.driverId ? String(person.driverId) : "");
   const [touched, setTouched] = useState(false);
@@ -68,7 +71,7 @@ function NameRow({ person, drivers, users }: { person: ArchiveOverview["names"][
       <Status state={state} />
     </li>
   );
-}
+});
 
 function AutoLink() {
   const [state, action, pending] = useActionState(autoLinkArchiveAction, initialState);
@@ -84,15 +87,23 @@ function AutoLink() {
 }
 
 export default function ArchiveManager({ overview }: { overview: ArchiveOverview }) {
-  const [showAll, setShowAll] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
   const [search, setSearch] = useState("");
+  // The list filters a moment behind the keyboard, so typing stays smooth.
+  const deferredSearch = useDeferredValue(search);
   const unlinked = overview.names.filter((person) => person.driverId === null).length;
+  // Search keys once, not on every keystroke.
+  const indexed = useMemo(
+    () => overview.names.map((person) => ({ person, key: `${searchKey(person.name)}|${person.linkedName ? searchKey(person.linkedName) : ""}` })),
+    [overview.names],
+  );
   const found = useMemo(() => {
-    const key = searchKey(search);
+    const key = searchKey(deferredSearch);
     if (!key) return overview.names;
-    return overview.names.filter((person) => searchKey(person.name).includes(key) || (person.linkedName ? searchKey(person.linkedName).includes(key) : false));
-  }, [overview.names, search]);
-  const names = showAll || search.trim() ? found : found.slice(0, 30);
+    return indexed.filter((entry) => entry.key.includes(key)).map((entry) => entry.person);
+  }, [indexed, overview.names, deferredSearch]);
+  const names = found.slice(0, limit);
+  const more = found.length - names.length;
   return (
     <div className="grid min-w-0 gap-6 xl:grid-cols-2">
       <section className="master-card min-w-0 space-y-3">
@@ -117,20 +128,29 @@ export default function ArchiveManager({ overview }: { overview: ArchiveOverview
             <input
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setLimit(PAGE);
+              }}
               placeholder="Fahrer suchen (Name im Archiv oder App-Fahrer) …"
               className="form-control min-h-11 w-full pl-9 normal-case tracking-normal"
             />
           </label>
         ) : null}
-        {search.trim() ? <p className="text-xs text-slate-400">{found.length} Treffer für „{search.trim()}“</p> : null}
+        {deferredSearch.trim() ? (
+          <p className="text-xs text-slate-400">
+            {found.length} Treffer für „{deferredSearch.trim()}“{more > 0 ? ` – die ersten ${names.length} werden gezeigt` : ""}
+          </p>
+        ) : null}
         {names.length ? (
           <ul className="space-y-2">{names.map((person) => <NameRow key={person.driverKey} person={person} drivers={overview.drivers} users={overview.users} />)}</ul>
         ) : (
-          <p className="text-sm text-slate-400">{search.trim() ? "Kein Name gefunden." : "Noch keine Namen im Archiv."}</p>
+          <p className="text-sm text-slate-400">{deferredSearch.trim() ? "Kein Name gefunden." : "Noch keine Namen im Archiv."}</p>
         )}
-        {overview.names.length > 30 && !showAll && !search.trim() ? (
-          <button type="button" onClick={() => setShowAll(true)} className="wizard-secondary-button min-h-11 w-full">Alle {overview.names.length} Namen zeigen</button>
+        {more > 0 ? (
+          <button type="button" onClick={() => setLimit((value) => value + PAGE)} className="wizard-secondary-button min-h-11 w-full">
+            {Math.min(PAGE, more)} weitere zeigen ({more} übrig)
+          </button>
         ) : null}
       </section>
     </div>
