@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CarFront, CheckCircle2, ChevronRight, CircleDashed, Crown, Flag, Handshake, Shield, TrendingDown, TrendingUp, Users } from "lucide-react";
+import { CalendarCheck, CarFront, CheckCircle2, ChevronRight, CircleDashed, Crown, Flag, Handshake, Shield, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { BalanceCurve, Money, TeamDot, shortDate, tone } from "@/components/finance/FinanceBits";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
@@ -74,7 +74,12 @@ export default async function TeamPrincipalChannelPage({ params }: Props) {
   return (
     <AppLayout>
       <div className="page-stack min-w-0">
-        <PageHeader title={detail.team.name} eyebrow="Teamchef-Channel" subtitle="Alles über dein Team – nur für dich sichtbar." icon={Shield} />
+        <PageHeader title={detail.team.name} eyebrow="Teamchef-Channel" subtitle="Alles über dein Team – nur für dich sichtbar." icon={Shield}>
+          <Link href={`/anmeldungen/${organizationId}`} className="wizard-secondary-button min-h-11">
+            <CalendarCheck size={17} aria-hidden="true" />
+            Anmeldungen
+          </Link>
+        </PageHeader>
 
         {/* Account */}
         <section
