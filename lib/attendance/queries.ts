@@ -1,5 +1,6 @@
 import "server-only";
 
+import { displayDriverName } from "@/lib/archive/rows";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { publicRaceTrack } from "@/lib/races/visibility";
 import { buildTeamAttendance, type AttendanceRecord, type AttendanceState, type LeagueAttendance, type LineupDriver } from "./view";
@@ -100,7 +101,8 @@ export async function getTeamAttendance(organizationId: number, requestedRaceId:
   });
   const lineup: LineupDriver[] = assignments.map((entry) => ({
     driverId: entry.driver.id,
-    name: entry.driver.name,
+    // "Jannik Fränzel F1 CoTC" → "Jannik Fränzel": league and role are shown on the page anyway.
+    name: displayDriverName(entry.driver.name),
     number: entry.driver.number,
     imageUrl: entry.driver.imageUrl,
     leagueId: entry.league.id,
