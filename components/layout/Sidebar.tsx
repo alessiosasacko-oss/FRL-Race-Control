@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Crown, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Shield, User } from "lucide-react";
+import { Crown, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Shield, User, CalendarCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { roleLabels } from "@/domain";
 import { signOutCurrentUser } from "@/lib/auth/actions";
@@ -69,7 +69,10 @@ export default function Sidebar({ user, settings, teamChannels = [] }: SidebarPr
           <SidebarGroup
             pathname={pathname}
             label="Teamchef"
-            items={teamChannels.map((team) => ({ name: team.name, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl }))}
+            items={teamChannels.flatMap((team) => [
+              { name: team.name, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl },
+              { name: `${team.name} · Anmeldungen`, href: `/anmeldungen/${team.id}`, icon: CalendarCheck, permission: Permission.ViewRaceControl },
+            ])}
           />
         ) : null}
         <SidebarGroup pathname={pathname} label="Paddock" items={leagueNavigationItems.filter((item) => hasPermission(user.roles, item.permission))} />

@@ -1,7 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { Menu, Settings, UserRound, X, Shield } from "lucide-react";
+import { Menu, Settings, UserRound, X, Shield, CalendarCheck } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -54,14 +54,16 @@ export default function MobileNavigation({
 }: MobileNavigationProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // By address, not by position: new menu items must not shift the bottom bar.
+  const byHref = (href: string) => [...driverNavigationItems, ...leagueNavigationItems].find((item) => item.href === href);
   const itemsById = {
-    dashboard: driverNavigationItems[0],
-    calendar: driverNavigationItems[1],
-    championship: driverNavigationItems[2],
-    results: driverNavigationItems[3],
-    notifications: driverNavigationItems[4],
-    drivers: leagueNavigationItems[0],
-    teams: leagueNavigationItems[1],
+    dashboard: byHref("/dashboard"),
+    calendar: byHref("/calendar"),
+    championship: byHref("/championship"),
+    results: byHref("/results"),
+    notifications: byHref("/notifications"),
+    drivers: byHref("/drivers"),
+    teams: byHref("/teams"),
   } as const;
   const configuredItems = settings.mobileItems
     .map((id) => id in itemsById ? itemsById[id as keyof typeof itemsById] : null)
@@ -171,7 +173,10 @@ export default function MobileNavigation({
                 <NavigationGroup
                   pathname={pathname}
                   label="Teamchef"
-                  items={teamChannels.map((team) => ({ name: team.name, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl }))}
+                  items={teamChannels.flatMap((team) => [
+              { name: team.name, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl },
+              { name: `${team.name} · Anmeldungen`, href: `/anmeldungen/${team.id}`, icon: CalendarCheck, permission: Permission.ViewRaceControl },
+            ])}
                   onNavigate={() => setOpen(false)}
                 />
               ) : null}
