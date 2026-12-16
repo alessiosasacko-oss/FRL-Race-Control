@@ -168,7 +168,7 @@ export default async function TeamChannelPage({ params, searchParams }: Props) {
                         const style = statusStyle[driver.status];
                         const Icon = style.icon;
                         return (
-                          <li key={driver.driverId} className={`grid gap-3 px-4 py-3 ${canManage ? "sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" : ""}`}>
+                          <li key={driver.driverId} className={`grid gap-3 px-4 py-3 ${canManage && league.phase !== "upcoming" ? "sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" : ""}`}>
                             <div className="flex min-w-0 items-center gap-3">
                               <span className="relative shrink-0">
                                 <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="sm" />
@@ -190,7 +190,7 @@ export default async function TeamChannelPage({ params, searchParams }: Props) {
                                 {driver.reason && (canManage || driver.driverId === viewerDriverId) ? <span className="mt-1 block break-words text-xs text-[var(--color-text-muted)]">Grund: {driver.reason}</span> : null}
                               </span>
                             </div>
-                            {canManage ? (
+                            {canManage && league.phase !== "upcoming" ? (
                               <TeamAttendanceControl organizationId={organization.id} scheduleId={league.scheduleId} driverId={driver.driverId} driverName={driver.name} status={driver.status} />
                             ) : null}
                           </li>

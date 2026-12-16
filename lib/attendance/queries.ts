@@ -190,8 +190,8 @@ export async function getTeamChannel(organizationId: number, viewerUserId: numbe
   const season = organization.seasons[0];
   return {
     organization: { id: organization.id, name: organization.name, color: organization.color, logoUrl: organization.logoUrl },
-    principal: season?.principal?.displayName ?? null,
-    coPrincipal: season?.coPrincipal?.displayName ?? null,
+    principal: season?.principal?.displayName ? displayDriverName(season.principal.displayName) : null,
+    coPrincipal: season?.coPrincipal?.displayName ? displayDriverName(season.coPrincipal.displayName) : null,
     lineup,
     standings: standings
       .sort((a, b) => a.championship.league.displayOrder - b.championship.league.displayOrder)
