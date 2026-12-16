@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import PersonalDashboard from "@/components/dashboard/PersonalDashboard";
 import DriverHero from "@/components/dashboard/DriverHero";
 import NextRaceWidget from "@/components/dashboard/NextRaceWidget";
+import SignupCard from "@/components/attendance/SignupCard";
 import AppLayout from "@/components/layout/AppLayout";
 import LiveNowBanner from "@/components/twitch/LiveNowBanner";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
@@ -33,6 +34,7 @@ export default async function DashboardPage() {
   if (remake) {
     return (
       <AppLayout>
+        <SignupCard userId={user.id} className="mb-4" />
         <RemakeStart data={data} {...remake} />
       </AppLayout>
     );
@@ -54,6 +56,7 @@ export default async function DashboardPage() {
         data={widgetData}
         pinnedContent={
           <>
+            <SignupCard userId={user.id} />
             <DriverHero data={data} />
             <Suspense fallback={null}>
               <LiveNowBanner leagueCode={data.identity.driver?.league?.code ?? null} />

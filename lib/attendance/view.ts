@@ -131,7 +131,17 @@ export function signupOpensAt(raceStart: Date | string): Date {
 
 export type SignupPhase = "upcoming" | "open" | "closed";
 
-export function signupPhase(raceStart: Date | string, now: Date = new Date()): SignupPhase {
-  if (!signupOpen(raceStart, now)) return "closed";
-  return signupOpensAt(raceStart).getTime() <= now.getTime() ? "open" : "upcoming";
+/**
+ * A race weekend opens for every league at once: on the Wednesday before the earliest league start
+ * (eventStart). Each league closes with its own start.
+ */
+export function signupPhase(leagueStart: Date | string, now: Date = new Date(), eventStart: Date | string = leagueStart): SignupPhase {
+  if (!signupOpen(leagueStart, now)) return "closed";
+  return signupOpensAt(eventStart).getTime() <= now.getTime() ? "open" : "upcoming";
+}
+
+/** Earliest start of a race weekend over all its leagues. */
+export function eventStartOf(starts: ReadonlyArray<Date | string>, fallback: Date | string): Date {
+  const times = starts.map((start) => new Date(start).getTime()).filter(Number.isFinite);
+  return new Date(times.length ? Math.min(...times) : new Date(fallback).getTime());
 }

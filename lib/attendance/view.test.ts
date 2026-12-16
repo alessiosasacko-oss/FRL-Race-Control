@@ -51,3 +51,19 @@ test("sign-up opens Wednesday 15:00 German time, at least a day before the race"
   assert.equal(signupPhase(race, new Date("2026-12-16T14:00:00.000Z")), "open");
   assert.equal(signupPhase(race, new Date("2026-12-22T19:00:00.000Z")), "closed");
 });
+
+test("a race weekend opens for all leagues on the Wednesday before its earliest race", async () => {
+  const { signupPhase, signupOpensAt, eventStartOf } = await import("./view");
+  // Baku: F1 Tuesday 22.12. 20:00, F2 Sunday 27.12. 19:00
+  const f1 = "2026-12-22T19:00:00.000Z";
+  const f2 = "2026-12-27T18:00:00.000Z";
+  const event = eventStartOf([f2, f1], f2);
+  assert.equal(event.toISOString(), f1);
+  assert.equal(signupOpensAt(event).toISOString(), "2026-12-16T14:00:00.000Z");
+  const now = new Date("2026-12-16T20:46:00.000Z");
+  assert.equal(signupPhase(f2, now, event), "open", "F2 opens together with F1");
+  assert.equal(signupPhase(f2, now), "upcoming", "on its own F2 would open on the 23rd");
+  // After F1 started, F2 stays open until its own start
+  assert.equal(signupPhase(f2, new Date("2026-12-23T10:00:00.000Z"), event), "open");
+  assert.equal(signupPhase(f1, new Date("2026-12-23T10:00:00.000Z"), event), "closed");
+});

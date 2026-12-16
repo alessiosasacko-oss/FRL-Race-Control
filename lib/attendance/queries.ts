@@ -5,7 +5,7 @@ import { displayDriverName } from "@/lib/archive/rows";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { publicRaceTrack } from "@/lib/races/visibility";
 import { getPrincipalTeams } from "@/lib/teams/principal-teams";
-import { buildTeamAttendance, signupOpensAt, signupPhase, type AttendanceRecord, type AttendanceState, type LeagueAttendance, type LineupDriver, type SignupPhase } from "./view";
+import { buildTeamAttendance, eventStartOf, signupOpensAt, signupPhase, type AttendanceRecord, type AttendanceState, type LeagueAttendance, type LineupDriver, type SignupPhase } from "./view";
 
 /** Races stay visible a few hours after the start, so late changes can still be seen. */
 const RECENT_MS = 4 * 60 * 60 * 1000;
@@ -72,11 +72,13 @@ export const getOpenSignupPrompt = cache(async (userId: number): Promise<SignupP
     select: {
       id: true,
       scheduledAt: true,
-      race: { select: raceSelect },
+      race: { select: { ...raceSelect, leagueSchedules: { select: { scheduledAt: true } } } },
       attendanceEntries: { where: { driverId: assignment.driverId, status: { in: ["REGISTERED", "DECLINED"] } }, select: { id: true } },
     },
   });
-  if (!next || next.attendanceEntries.length || signupPhase(next.scheduledAt, now) !== "open") return null;
+  if (!next || next.attendanceEntries.length) return null;
+  const eventStart = eventStartOf(next.race.leagueSchedules.map((schedule) => schedule.scheduledAt), next.scheduledAt);
+  if (signupPhase(next.scheduledAt, now, eventStart) !== "open") return null;
   const visible = track(next.race);
   return {
     scheduleId: next.id,
@@ -159,9 +161,10 @@ export async function getTeamChannel(organizationId: number, viewerUserId: numbe
 
   let leagues: ChannelLeague[] = [];
   if (selected) {
-    const [schedules, records] = await Promise.all([
+    const [allSchedules, records] = await Promise.all([
+      // Every league of the weekend: the earliest start decides when the sign-up opens for all.
       prisma.raceLeagueSchedule.findMany({
-        where: { raceId: selected.id, leagueId: { in: leagueIds } },
+        where: { raceId: selected.id },
         select: { id: true, leagueId: true, scheduledAt: true, league: { select: { code: true } } },
       }),
       prisma.raceAttendance.findMany({
@@ -169,6 +172,8 @@ export async function getTeamChannel(organizationId: number, viewerUserId: numbe
         select: { driverId: true, status: true, changeReason: true, changedAt: true, changeSource: true },
       }),
     ]);
+    const eventStart = eventStartOf(allSchedules.map((schedule) => schedule.scheduledAt), selected.scheduledAt);
+    const schedules = allSchedules.filter((schedule) => leagueIds.includes(schedule.leagueId));
     const board = buildTeamAttendance(
       schedules
         .sort((a, b) => (leagueOrder.get(a.leagueId) ?? 0) - (leagueOrder.get(b.leagueId) ?? 0) || a.league.code.localeCompare(b.league.code, "de", { numeric: true }))
@@ -184,7 +189,8 @@ export async function getTeamChannel(organizationId: number, viewerUserId: numbe
         }),
       ),
     );
-    leagues = board.map((league) => ({ ...league, phase: signupPhase(league.scheduledAt), opensAt: signupOpensAt(league.scheduledAt).toISOString() }));
+    const opensAt = signupOpensAt(eventStart).toISOString();
+    leagues = board.map((league) => ({ ...league, phase: signupPhase(league.scheduledAt, new Date(), eventStart), opensAt }));
   }
 
   const season = organization.seasons[0];
@@ -201,4 +207,10 @@ export async function getTeamChannel(organizationId: number, viewerUserId: numbe
     selected,
     leagues,
   };
+}
+
+/** Earliest league start of a race weekend (decides when the sign-up opens for every league). */
+export async function raceEventStart(raceId: number, fallback: Date): Promise<Date> {
+  const result = await getPrismaClient().raceLeagueSchedule.aggregate({ where: { raceId }, _min: { scheduledAt: true } });
+  return result._min.scheduledAt ?? fallback;
 }
