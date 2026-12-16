@@ -137,8 +137,12 @@ export async function setTeamAttendanceAction(_previous: AttendanceActionState, 
   if (!principal && !staff) return { status: "error", message: "Nur Teamchef und Co-Teamchef dürfen Anmeldungen des Teams ändern." };
 
   const prisma = getPrismaClient();
-  const schedule = await prisma.raceLeagueSchedule.findUnique({ where: { id: scheduleId }, select: { id: true, raceId: true, leagueId: true } });
+  const schedule = await prisma.raceLeagueSchedule.findUnique({ where: { id: scheduleId }, select: { id: true, raceId: true, leagueId: true, scheduledAt: true } });
   if (!schedule) return { status: "error", message: "Dieses Rennen gibt es nicht (mehr)." };
+  // Before Wednesday 15:00 nobody can answer – not even the team principal. After the start corrections stay possible.
+  if (signupPhase(schedule.scheduledAt) === "upcoming") {
+    return { status: "error", message: `Die Anmeldung öffnet am ${opensFormat.format(signupOpensAt(schedule.scheduledAt))} Uhr.` };
+  }
   const assignment = await prisma.driverSeasonAssignment.findFirst({
     where: { driverId, organizationId, leagueId: schedule.leagueId, active: true, season: { isCurrent: true } },
     select: { id: true },
