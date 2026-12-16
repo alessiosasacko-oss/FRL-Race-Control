@@ -124,7 +124,7 @@ export default async function TeamAttendancePage({ params, searchParams }: Props
                               </span>
                               <span className="min-w-0 flex-1">
                                 <span className="flex min-w-0 items-center gap-2">
-                                  <Link href={`/drivers/${driver.driverId}`} className="truncate font-bold hover:underline">{driver.name}</Link>
+                                  <Link href={`/drivers/${driver.driverId}`} className="-my-2.5 block min-w-0 truncate py-2.5 font-bold hover:underline">{driver.name}</Link>
                                   {driver.reserve ? <span className="shrink-0 rounded-md bg-white/10 px-1.5 text-[11px] font-bold">Reserve</span> : null}
                                 </span>
                                 <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--color-text-muted)]">
