@@ -1,10 +1,13 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import { ResultPublicationStatus, ResultSession, ResultStatus } from "@/generated/prisma/client";
 import { archiveSeasonOrder } from "@/lib/archive/rows";
 import { leagueShortLabel } from "@/lib/championship/league-colors";
 import { getPrismaClient } from "@/lib/db/prisma";
 import type { LiveChampionship, StatsEntry } from "./aggregate";
+import { STATS_CACHE_TAG } from "./cache";
+import { compactStats, expandStats } from "./compact";
 
 /** Live seasons without a number in their name are sorted after all archived seasons. */
 const LIVE_SEASON_FALLBACK_ORDER = 1000;
@@ -16,8 +19,8 @@ function liveStatus(status: ResultStatus): string {
   return "FIN";
 }
 
-/** Every result that counts for the statistics: archive (past seasons) + published live results. */
-export async function loadStatsEntries(): Promise<StatsEntry[]> {
+/** Every result that counts for the statistics: archive (past seasons) + published live results. Straight from the database. */
+export async function loadStatsEntriesFresh(): Promise<StatsEntry[]> {
   const prisma = getPrismaClient();
   const [archive, live] = await Promise.all([
     prisma.archiveResult.findMany({
@@ -112,6 +115,18 @@ export async function loadStatsEntries(): Promise<StatsEntry[]> {
     });
   }
   return entries;
+}
+
+// Thousands of rows – loaded once and shared by every visit. Saving, deleting or recalculating
+// results and every archive change refresh it (refreshStatsCache); at the latest after 5 minutes.
+const cachedStatsEntries = unstable_cache(async () => compactStats(await loadStatsEntriesFresh()), ["stats-entries-v1"], {
+  tags: [STATS_CACHE_TAG],
+  revalidate: 300,
+});
+
+/** Every result that counts for the statistics (cached). */
+export async function loadStatsEntries(): Promise<StatsEntry[]> {
+  return expandStats(await cachedStatsEntries());
 }
 
 export type StatsFilterOptions = {
