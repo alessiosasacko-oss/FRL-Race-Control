@@ -5,6 +5,7 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requireAuthenticatedUser, type AuthenticatedUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { getPrincipalTeams } from "@/lib/teams/principal-teams";
+import { raceEventStart } from "./queries";
 import { signupOpensAt, signupPhase, type AttendanceState } from "./view";
 
 export type AttendanceActionState = { status: "idle" | "success" | "error"; message: string };
@@ -108,9 +109,10 @@ export async function setMyAttendanceAction(_previous: AttendanceActionState, fo
   ]);
   if (!driver) return { status: "error", message: "Dein Konto ist noch keinem Fahrer zugeordnet." };
   if (!schedule || !schedule.race.season.isCurrent) return { status: "error", message: "Dieses Rennen gibt es nicht (mehr)." };
-  const phase = signupPhase(schedule.scheduledAt);
+  const eventStart = await raceEventStart(schedule.raceId, schedule.scheduledAt);
+  const phase = signupPhase(schedule.scheduledAt, new Date(), eventStart);
   if (phase === "closed") return { status: "error", message: "Das Rennen hat schon begonnen – Änderungen nur noch über deinen Teamchef." };
-  if (phase === "upcoming") return { status: "error", message: `Die Anmeldung öffnet am ${opensFormat.format(signupOpensAt(schedule.scheduledAt))} Uhr.` };
+  if (phase === "upcoming") return { status: "error", message: `Die Anmeldung öffnet am ${opensFormat.format(signupOpensAt(eventStart))} Uhr.` };
 
   const assignment = await prisma.driverSeasonAssignment.findFirst({
     where: { driverId: driver.id, leagueId: schedule.leagueId, active: true, season: { isCurrent: true } },
@@ -140,8 +142,9 @@ export async function setTeamAttendanceAction(_previous: AttendanceActionState, 
   const schedule = await prisma.raceLeagueSchedule.findUnique({ where: { id: scheduleId }, select: { id: true, raceId: true, leagueId: true, scheduledAt: true } });
   if (!schedule) return { status: "error", message: "Dieses Rennen gibt es nicht (mehr)." };
   // Before Wednesday 15:00 nobody can answer – not even the team principal. After the start corrections stay possible.
-  if (signupPhase(schedule.scheduledAt) === "upcoming") {
-    return { status: "error", message: `Die Anmeldung öffnet am ${opensFormat.format(signupOpensAt(schedule.scheduledAt))} Uhr.` };
+  const eventStart = await raceEventStart(schedule.raceId, schedule.scheduledAt);
+  if (signupPhase(schedule.scheduledAt, new Date(), eventStart) === "upcoming") {
+    return { status: "error", message: `Die Anmeldung öffnet am ${opensFormat.format(signupOpensAt(eventStart))} Uhr.` };
   }
   const assignment = await prisma.driverSeasonAssignment.findFirst({
     where: { driverId, organizationId, leagueId: schedule.leagueId, active: true, season: { isCurrent: true } },

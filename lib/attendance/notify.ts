@@ -4,11 +4,11 @@ import { NotificationPriority, NotificationType } from "@/domain";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { createNotifications } from "@/lib/notifications/service";
 import { publicRaceTrack } from "@/lib/races/visibility";
-import { signupOpensAt, signupPhase } from "./view";
+import { eventStartOf, signupOpensAt, signupPhase } from "./view";
 
 /** Only sign-ups that opened in the last day and a half are announced (the cron runs every Wednesday). */
 const ANNOUNCE_WINDOW_MS = 36 * 60 * 60 * 1000;
-const LOOKAHEAD_MS = 10 * 24 * 60 * 60 * 1000;
+const LOOKAHEAD_MS = 16 * 24 * 60 * 60 * 1000;
 
 /**
  * Wednesday 15:00: tell every driver whose next race just opened for sign-up – unless they already answered.
@@ -24,15 +24,22 @@ export async function announceOpenSignups(now: Date = new Date()): Promise<{ rac
       leagueId: true,
       scheduledAt: true,
       league: { select: { code: true } },
-      race: { select: { id: true, name: true, round: true, circuit: true, countryCode: true, mystery: true, scheduledAt: true, seasonId: true } },
+      race: {
+        select: {
+          id: true, name: true, round: true, circuit: true, countryCode: true, mystery: true, scheduledAt: true, seasonId: true,
+          leagueSchedules: { select: { scheduledAt: true } },
+        },
+      },
     },
   });
 
   let races = 0;
   let notified = 0;
   for (const schedule of schedules) {
-    if (signupPhase(schedule.scheduledAt, now) !== "open") continue;
-    if (now.getTime() - signupOpensAt(schedule.scheduledAt).getTime() > ANNOUNCE_WINDOW_MS) continue;
+    // The whole weekend opens at once – on the Wednesday before its earliest league race.
+    const eventStart = eventStartOf(schedule.race.leagueSchedules.map((entry) => entry.scheduledAt), schedule.scheduledAt);
+    if (signupPhase(schedule.scheduledAt, now, eventStart) !== "open") continue;
+    if (now.getTime() - signupOpensAt(eventStart).getTime() > ANNOUNCE_WINDOW_MS) continue;
     races += 1;
 
     const [assignments, answered] = await Promise.all([
@@ -66,7 +73,8 @@ export async function announceOpenSignups(now: Date = new Date()): Promise<{ rac
           relatedEntity: { type: "Race", id: schedule.race.id },
           dedupeKey: `signup-open:${schedule.id}`,
         },
-        { allowEmail: false, allowDiscord: false },
+        // In the app, as push and – for everyone who switched e-mails on – by mail.
+        { allowEmail: true, allowDiscord: false },
       );
       notified += userIds.length;
     }
