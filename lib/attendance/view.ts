@@ -72,3 +72,66 @@ export const attendanceLabels: Record<AttendanceState, string> = {
   DECLINED: "Abgesagt",
   NO_RESPONSE: "Keine Antwort",
 };
+
+// ── When does the sign-up open? Every Wednesday 15:00 (German time) for the next race. ──
+
+const ZONE = "Europe/Berlin";
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const SIGNUP_WEEKDAY = 3; // Wednesday
+export const SIGNUP_HOUR = 15;
+
+const partsFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: ZONE,
+  weekday: "short",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  hourCycle: "h23",
+});
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function berlinParts(date: Date) {
+  const parts = Object.fromEntries(partsFormat.formatToParts(date).map((part) => [part.type, part.value]));
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour),
+    minute: Number(parts.minute),
+    weekday: WEEKDAYS.indexOf(parts.weekday),
+  };
+}
+
+/** A wall-clock time in Germany as an instant (handles summer and winter time). */
+function berlinTime(year: number, month: number, day: number, hour: number): Date {
+  const wanted = Date.UTC(year, month - 1, day, hour, 0);
+  let guess = wanted;
+  for (let step = 0; step < 2; step += 1) {
+    const seen = berlinParts(new Date(guess));
+    const shown = Date.UTC(seen.year, seen.month - 1, seen.day, seen.hour, seen.minute);
+    guess += wanted - shown;
+  }
+  return new Date(guess);
+}
+
+/**
+ * The sign-up for a race opens on the last Wednesday 15:00 that is at least a day before the start –
+ * i.e. the Wednesday after the previous weekly race.
+ */
+export function signupOpensAt(raceStart: Date | string): Date {
+  const start = new Date(raceStart);
+  const local = berlinParts(start);
+  const back = (local.weekday - SIGNUP_WEEKDAY + 7) % 7;
+  let opens = berlinTime(local.year, local.month, local.day - back, SIGNUP_HOUR);
+  if (opens.getTime() > start.getTime() - DAY_MS) opens = berlinTime(local.year, local.month, local.day - back - 7, SIGNUP_HOUR);
+  return opens;
+}
+
+export type SignupPhase = "upcoming" | "open" | "closed";
+
+export function signupPhase(raceStart: Date | string, now: Date = new Date()): SignupPhase {
+  if (!signupOpen(raceStart, now)) return "closed";
+  return signupOpensAt(raceStart).getTime() <= now.getTime() ? "open" : "upcoming";
+}

@@ -2195,3 +2195,19 @@ html:has(.theme-root[data-design="remake"][data-theme-mode="light"]) body {
     background: #F2F4F8;
   }
 }
+
+/* Sign-up pop-up (Wednesday 15:00): slides up on phones, pops in on larger screens. */
+.signup-prompt {
+  animation: signup-prompt-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes signup-prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signup-prompt {
+    animation: none;
+  }
+}

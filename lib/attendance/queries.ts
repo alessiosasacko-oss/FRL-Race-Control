@@ -1,15 +1,16 @@
 import "server-only";
 
+import { cache } from "react";
 import { displayDriverName } from "@/lib/archive/rows";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { publicRaceTrack } from "@/lib/races/visibility";
-import { buildTeamAttendance, type AttendanceRecord, type AttendanceState, type LeagueAttendance, type LineupDriver } from "./view";
+import { getPrincipalTeams } from "@/lib/teams/principal-teams";
+import { buildTeamAttendance, signupOpensAt, signupPhase, type AttendanceRecord, type AttendanceState, type LeagueAttendance, type LineupDriver, type SignupPhase } from "./view";
 
-/** Races stay on the list a few hours after the start, so a late change can still be seen. */
+/** Races stay visible a few hours after the start, so late changes can still be seen. */
 const RECENT_MS = 4 * 60 * 60 * 1000;
 
 const raceSelect = { id: true, name: true, round: true, circuit: true, countryCode: true, mystery: true, scheduledAt: true } as const;
-
 type RaceRow = { id: number; name: string; round: number; circuit: string | null; countryCode: string | null; mystery: boolean; scheduledAt: Date };
 
 function track(race: RaceRow) {
@@ -17,91 +18,118 @@ function track(race: RaceRow) {
   return { name: visible.name, countryCode: visible.countryCode ?? null };
 }
 
-export type DriverSignup = {
+export type MemberTeam = { id: number; name: string; color: string; principal: boolean };
+
+/**
+ * Teams the user belongs to in the current season – as driver of the team or as (co-)principal.
+ * Each gets a team channel in the menu.
+ */
+export const getMemberTeams = cache(async (userId: number): Promise<MemberTeam[]> => {
+  const prisma = getPrismaClient();
+  const [principalTeams, assignments] = await Promise.all([
+    getPrincipalTeams(userId),
+    prisma.driverSeasonAssignment
+      .findMany({
+        where: { active: true, season: { isCurrent: true }, organizationId: { not: null }, driver: { userId } },
+        select: { organization: { select: { id: true, name: true, color: true } } },
+      })
+      .catch((): Array<{ organization: { id: number; name: string; color: string } | null }> => []),
+  ]);
+  const teams = new Map<number, MemberTeam>();
+  for (const entry of assignments) {
+    if (entry.organization) teams.set(entry.organization.id, { ...entry.organization, principal: false });
+  }
+  for (const team of principalTeams) teams.set(team.id, { ...team, principal: true });
+  return [...teams.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
+});
+
+export type SignupPrompt = {
   scheduleId: number;
-  raceId: number;
   round: number;
   trackName: string;
   countryCode: string | null;
   leagueCode: string;
   scheduledAt: string;
-  status: AttendanceState;
-  reason: string | null;
+  teamId: number | null;
+  teamName: string | null;
 };
 
-/** The signed-in driver: next races of their league with their own answer. */
-export async function getDriverSignups(userId: number) {
+/** The sign-up that should pop up: open (from Wednesday 15:00), not started, and not answered yet. */
+export const getOpenSignupPrompt = cache(async (userId: number): Promise<SignupPrompt | null> => {
   const prisma = getPrismaClient();
-  const driver = await prisma.driver.findUnique({
-    where: { userId },
-    select: {
-      id: true,
-      name: true,
-      seasonAssignments: {
-        where: { active: true, season: { isCurrent: true } },
-        select: { leagueId: true, lineupStatus: true, league: { select: { code: true } }, organization: { select: { name: true, color: true } } },
-      },
-    },
-  });
-  if (!driver) return { driver: null, assignment: null, races: [] as DriverSignup[] };
-  const assignment = driver.seasonAssignments[0] ?? null;
-  if (!assignment) return { driver: { id: driver.id, name: driver.name }, assignment: null, races: [] as DriverSignup[] };
+  const assignment = await prisma.driverSeasonAssignment
+    .findFirst({
+      where: { active: true, season: { isCurrent: true }, driver: { userId } },
+      select: { driverId: true, leagueId: true, league: { select: { code: true } }, organization: { select: { id: true, name: true } } },
+    })
+    .catch(() => null);
+  if (!assignment) return null;
 
-  const schedules = await prisma.raceLeagueSchedule.findMany({
-    where: { leagueId: assignment.leagueId, scheduledAt: { gte: new Date(Date.now() - RECENT_MS) }, race: { season: { isCurrent: true } } },
+  const now = new Date();
+  const next = await prisma.raceLeagueSchedule.findFirst({
+    where: { leagueId: assignment.leagueId, scheduledAt: { gt: now }, race: { season: { isCurrent: true } } },
     orderBy: { scheduledAt: "asc" },
-    take: 6,
     select: {
       id: true,
       scheduledAt: true,
       race: { select: raceSelect },
-      attendanceEntries: { where: { driverId: driver.id }, select: { status: true, changeReason: true } },
+      attendanceEntries: { where: { driverId: assignment.driverId, status: { in: ["REGISTERED", "DECLINED"] } }, select: { id: true } },
     },
   });
-
+  if (!next || next.attendanceEntries.length || signupPhase(next.scheduledAt, now) !== "open") return null;
+  const visible = track(next.race);
   return {
-    driver: { id: driver.id, name: driver.name },
-    assignment: {
-      leagueCode: assignment.league.code,
-      reserve: assignment.lineupStatus !== "PRIMARY",
-      teamName: assignment.organization?.name ?? null,
-      teamColor: assignment.organization?.color ?? null,
-    },
-    races: schedules.map((schedule): DriverSignup => {
-      const visible = track(schedule.race);
-      const own = schedule.attendanceEntries[0];
-      return {
-        scheduleId: schedule.id,
-        raceId: schedule.race.id,
-        round: schedule.race.round,
-        trackName: visible.name,
-        countryCode: visible.countryCode,
-        leagueCode: assignment.league.code,
-        scheduledAt: schedule.scheduledAt.toISOString(),
-        status: (own?.status ?? "NO_RESPONSE") as AttendanceState,
-        reason: own?.changeReason ?? null,
-      };
-    }),
+    scheduleId: next.id,
+    round: next.race.round,
+    trackName: visible.name,
+    countryCode: visible.countryCode,
+    leagueCode: assignment.league.code,
+    scheduledAt: next.scheduledAt.toISOString(),
+    teamId: assignment.organization?.id ?? null,
+    teamName: assignment.organization?.name ?? null,
   };
-}
+});
 
-/** A team's drivers for the selected race (default: the next one), per league. */
-export async function getTeamAttendance(organizationId: number, requestedRaceId: number | null) {
+export type ChannelLeague = LeagueAttendance & { phase: SignupPhase; opensAt: string };
+
+/** Everything for the team channel: team, people, standings, the sign-up board of the selected race. */
+export async function getTeamChannel(organizationId: number, viewerUserId: number, requestedRaceId: number | null) {
   const prisma = getPrismaClient();
-  const organization = await prisma.teamOrganization.findUnique({ where: { id: organizationId }, select: { id: true, name: true, color: true, logoUrl: true } });
+  const organization = await prisma.teamOrganization.findUnique({
+    where: { id: organizationId },
+    select: {
+      id: true,
+      name: true,
+      color: true,
+      logoUrl: true,
+      seasons: {
+        where: { season: { isCurrent: true } },
+        select: { principal: { select: { displayName: true } }, coPrincipal: { select: { displayName: true } } },
+        take: 1,
+      },
+    },
+  });
   if (!organization) return null;
 
-  const assignments = await prisma.driverSeasonAssignment.findMany({
-    where: { organizationId, active: true, season: { isCurrent: true } },
-    select: {
-      lineupStatus: true,
-      league: { select: { id: true, code: true, displayOrder: true } },
-      driver: { select: { id: true, name: true, number: true, imageUrl: true } },
-    },
-  });
+  const [assignments, standings] = await Promise.all([
+    prisma.driverSeasonAssignment.findMany({
+      where: { organizationId, active: true, season: { isCurrent: true } },
+      select: {
+        lineupStatus: true,
+        league: { select: { id: true, code: true, displayOrder: true } },
+        driver: { select: { id: true, name: true, number: true, imageUrl: true, userId: true } },
+      },
+    }),
+    prisma.teamStanding
+      .findMany({
+        where: { team: { organizationId }, championship: { season: { isCurrent: true } } },
+        select: { position: true, points: true, championship: { select: { league: { select: { code: true, displayOrder: true } } } } },
+      })
+      .catch((): Array<{ position: number; points: number; championship: { league: { code: string; displayOrder: number } } }> => []),
+  ]);
+
   const lineup: LineupDriver[] = assignments.map((entry) => ({
     driverId: entry.driver.id,
-    // "Jannik Fränzel F1 CoTC" → "Jannik Fränzel": league and role are shown on the page anyway.
     name: displayDriverName(entry.driver.name),
     number: entry.driver.number,
     imageUrl: entry.driver.imageUrl,
@@ -109,6 +137,7 @@ export async function getTeamAttendance(organizationId: number, requestedRaceId:
     leagueCode: entry.league.code,
     reserve: entry.lineupStatus !== "PRIMARY",
   }));
+  const viewerDriverId = assignments.find((entry) => entry.driver.userId === viewerUserId)?.driver.id ?? null;
   const leagueIds = [...new Set(lineup.map((driver) => driver.leagueId))];
   const leagueOrder = new Map(assignments.map((entry) => [entry.league.id, entry.league.displayOrder]));
 
@@ -117,10 +146,9 @@ export async function getTeamAttendance(organizationId: number, requestedRaceId:
         where: { leagueId: { in: leagueIds }, scheduledAt: { gte: new Date(Date.now() - RECENT_MS) }, race: { season: { isCurrent: true } } },
         orderBy: { scheduledAt: "asc" },
         take: 60,
-        select: { raceId: true, scheduledAt: true, race: { select: raceSelect } },
+        select: { raceId: true, race: { select: raceSelect } },
       })
     : [];
-  // One entry per race weekend for the race picker (next five).
   const races = [...new Map(upcoming.map((schedule) => [schedule.raceId, schedule.race])).values()].slice(0, 5).map((race) => ({
     id: race.id,
     round: race.round,
@@ -128,33 +156,49 @@ export async function getTeamAttendance(organizationId: number, requestedRaceId:
     scheduledAt: race.scheduledAt.toISOString(),
   }));
   const selected = races.find((race) => race.id === requestedRaceId) ?? races[0] ?? null;
-  if (!selected) return { organization, lineup, races, selected: null, leagues: [] as LeagueAttendance[] };
 
-  const [schedules, records] = await Promise.all([
-    prisma.raceLeagueSchedule.findMany({
-      where: { raceId: selected.id, leagueId: { in: leagueIds } },
-      select: { id: true, leagueId: true, scheduledAt: true, league: { select: { code: true } } },
-    }),
-    prisma.raceAttendance.findMany({
-      where: { raceId: selected.id, driverId: { in: lineup.map((driver) => driver.driverId) } },
-      select: { driverId: true, status: true, changeReason: true, changedAt: true, changeSource: true },
-    }),
-  ]);
-
-  const leagues = buildTeamAttendance(
-    schedules
-      .sort((a, b) => (leagueOrder.get(a.leagueId) ?? 0) - (leagueOrder.get(b.leagueId) ?? 0) || a.league.code.localeCompare(b.league.code, "de", { numeric: true }))
-      .map((schedule) => ({ scheduleId: schedule.id, leagueId: schedule.leagueId, leagueCode: schedule.league.code, scheduledAt: schedule.scheduledAt.toISOString() })),
-    lineup,
-    records.map(
-      (record): AttendanceRecord => ({
-        driverId: record.driverId,
-        status: record.status as AttendanceState,
-        reason: record.changeReason,
-        changedAt: record.changedAt.toISOString(),
-        source: record.changeSource,
+  let leagues: ChannelLeague[] = [];
+  if (selected) {
+    const [schedules, records] = await Promise.all([
+      prisma.raceLeagueSchedule.findMany({
+        where: { raceId: selected.id, leagueId: { in: leagueIds } },
+        select: { id: true, leagueId: true, scheduledAt: true, league: { select: { code: true } } },
       }),
-    ),
-  );
-  return { organization, lineup, races, selected, leagues };
+      prisma.raceAttendance.findMany({
+        where: { raceId: selected.id, driverId: { in: lineup.map((driver) => driver.driverId) } },
+        select: { driverId: true, status: true, changeReason: true, changedAt: true, changeSource: true },
+      }),
+    ]);
+    const board = buildTeamAttendance(
+      schedules
+        .sort((a, b) => (leagueOrder.get(a.leagueId) ?? 0) - (leagueOrder.get(b.leagueId) ?? 0) || a.league.code.localeCompare(b.league.code, "de", { numeric: true }))
+        .map((schedule) => ({ scheduleId: schedule.id, leagueId: schedule.leagueId, leagueCode: schedule.league.code, scheduledAt: schedule.scheduledAt.toISOString() })),
+      lineup,
+      records.map(
+        (record): AttendanceRecord => ({
+          driverId: record.driverId,
+          status: record.status as AttendanceState,
+          reason: record.changeReason,
+          changedAt: record.changedAt.toISOString(),
+          source: record.changeSource,
+        }),
+      ),
+    );
+    leagues = board.map((league) => ({ ...league, phase: signupPhase(league.scheduledAt), opensAt: signupOpensAt(league.scheduledAt).toISOString() }));
+  }
+
+  const season = organization.seasons[0];
+  return {
+    organization: { id: organization.id, name: organization.name, color: organization.color, logoUrl: organization.logoUrl },
+    principal: season?.principal?.displayName ?? null,
+    coPrincipal: season?.coPrincipal?.displayName ?? null,
+    lineup,
+    standings: standings
+      .sort((a, b) => a.championship.league.displayOrder - b.championship.league.displayOrder)
+      .map((standing) => ({ leagueCode: standing.championship.league.code, position: standing.position, points: standing.points })),
+    viewerDriverId,
+    races,
+    selected,
+    leagues,
+  };
 }
