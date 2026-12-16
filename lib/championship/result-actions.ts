@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshStatsCache } from "@/lib/stats/cache";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import {
@@ -133,6 +134,8 @@ async function revalidateResults(raceId: number): Promise<void> {
   ]) {
     revalidatePath(path);
   }
+  revalidatePath("/statistiken", "layout");
+  refreshStatsCache();
   await touchAppDataRevisionSafely(getPrismaClient(), ["results", "championship", "calendar", "notifications"]);
 }
 

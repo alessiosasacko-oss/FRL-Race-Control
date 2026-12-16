@@ -1,5 +1,6 @@
 "use server";
 
+import { refreshStatsCache } from "@/lib/stats/cache";
 import { revalidatePath } from "next/cache";
 import {
   ChampionshipAdjustmentTarget as PrismaAdjustmentTarget,
@@ -77,6 +78,8 @@ async function revalidateSports(raceId?: number): Promise<void> {
   revalidatePath("/dashboard");
   revalidatePath("/notifications");
   if (raceId) revalidatePath(`/results/${raceId}`);
+  revalidatePath("/statistiken", "layout");
+  refreshStatsCache();
   await touchAppDataRevisionSafely(getPrismaClient(), ["results", "championship", "calendar", "notifications"]);
 }
 

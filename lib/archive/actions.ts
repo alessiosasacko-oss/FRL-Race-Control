@@ -5,6 +5,7 @@ import { normalizeCountryCode } from "@/lib/countries";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { reconcileDriverCareerStatsMany } from "@/lib/drivers/career-stats";
+import { refreshStatsCache } from "@/lib/stats/cache";
 import { claimArchiveResults, deleteArchiveSeason, ensureArchiveDriverForUser, importArchiveRaces, linkArchiveDriver } from "./archive";
 import { ARCHIVE_LIMITS, archiveDriverKey, validateArchiveRows, type ArchiveRowDraft } from "./rows";
 
@@ -14,6 +15,7 @@ function refresh() {
   revalidatePath("/admin/archiv");
   revalidatePath("/statistiken");
   revalidatePath("/drivers", "layout");
+  refreshStatsCache();
 }
 
 function draftsFrom(value: FormDataEntryValue | null): ArchiveRowDraft[] | null {
