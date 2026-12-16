@@ -5,7 +5,7 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requireAuthenticatedUser, type AuthenticatedUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { getPrincipalTeams } from "@/lib/teams/principal-teams";
-import { signupOpen, type AttendanceState } from "./view";
+import { signupOpensAt, signupPhase, type AttendanceState } from "./view";
 
 export type AttendanceActionState = { status: "idle" | "success" | "error"; message: string };
 
@@ -33,9 +33,11 @@ function actorRole(user: AuthenticatedUser): (typeof ROLE_PRIORITY)[number] {
   return ROLE_PRIORITY.find((role) => (user.roles as readonly string[]).includes(role)) ?? "DRIVER";
 }
 
+const opensFormat = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+
+// The pop-up lives in the app shell, so the whole app is refreshed after an answer.
 function refresh() {
-  revalidatePath("/anmeldung");
-  revalidatePath("/anmeldungen", "layout");
+  revalidatePath("/", "layout");
 }
 
 /** Saves an answer and writes the change into the attendance log, in one transaction. */
@@ -106,7 +108,9 @@ export async function setMyAttendanceAction(_previous: AttendanceActionState, fo
   ]);
   if (!driver) return { status: "error", message: "Dein Konto ist noch keinem Fahrer zugeordnet." };
   if (!schedule || !schedule.race.season.isCurrent) return { status: "error", message: "Dieses Rennen gibt es nicht (mehr)." };
-  if (!signupOpen(schedule.scheduledAt)) return { status: "error", message: "Das Rennen hat schon begonnen – Änderungen nur noch über deinen Teamchef." };
+  const phase = signupPhase(schedule.scheduledAt);
+  if (phase === "closed") return { status: "error", message: "Das Rennen hat schon begonnen – Änderungen nur noch über deinen Teamchef." };
+  if (phase === "upcoming") return { status: "error", message: `Die Anmeldung öffnet am ${opensFormat.format(signupOpensAt(schedule.scheduledAt))} Uhr.` };
 
   const assignment = await prisma.driverSeasonAssignment.findFirst({
     where: { driverId: driver.id, leagueId: schedule.leagueId, active: true, season: { isCurrent: true } },

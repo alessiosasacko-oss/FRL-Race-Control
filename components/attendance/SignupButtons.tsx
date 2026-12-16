@@ -1,19 +1,43 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { setMyAttendanceAction, type AttendanceActionState } from "@/lib/attendance/actions";
-import type { AttendanceState } from "@/lib/attendance/view";
+import type { AttendanceState, SignupPhase } from "@/lib/attendance/view";
+
+const opensFormat = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 const initial: AttendanceActionState = { status: "idle", message: "" };
 
 /** Driver: "Dabei" saves right away; "Nicht dabei" asks for an optional reason first. */
-export default function SignupButtons({ scheduleId, status, reason, open }: { scheduleId: number; status: AttendanceState; reason: string | null; open: boolean }) {
+export default function SignupButtons({
+  scheduleId,
+  status,
+  reason,
+  phase,
+  opensAt,
+  onDone,
+}: {
+  scheduleId: number;
+  status: AttendanceState;
+  reason: string | null;
+  phase: SignupPhase;
+  opensAt: string;
+  /** Called after a successful answer (the pop-up closes itself). */
+  onDone?: () => void;
+}) {
   const [state, action, pending] = useActionState(setMyAttendanceAction, initial);
   const [declining, setDeclining] = useState(false);
 
-  if (!open) {
+  useEffect(() => {
+    if (state.status === "success") onDone?.();
+  }, [state, onDone]);
+
+  if (phase === "closed") {
     return <p className="text-sm text-[var(--color-text-muted)]">Rennen läuft oder ist vorbei – Änderungen nur noch über deinen Teamchef.</p>;
+  }
+  if (phase === "upcoming") {
+    return <p className="text-sm text-[var(--color-text-muted)]">Die Anmeldung öffnet {opensFormat.format(new Date(opensAt))} Uhr.</p>;
   }
 
   return (

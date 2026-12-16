@@ -32,3 +32,22 @@ test("sign-up closes when the league's race starts", () => {
   assert.equal(signupOpen("2027-01-10T19:00:00.000Z", now), true);
   assert.equal(signupOpen("2027-01-10T18:59:00.000Z", now), false);
 });
+
+test("sign-up opens Wednesday 15:00 German time, at least a day before the race", async () => {
+  const { signupOpensAt, signupPhase } = await import("./view");
+  // Tuesday 22.12. 20:00 (winter, UTC+1) → Wednesday 16.12. 15:00 = 14:00 UTC
+  assert.equal(signupOpensAt("2026-12-22T19:00:00.000Z").toISOString(), "2026-12-16T14:00:00.000Z");
+  // Race on a Wednesday evening: same-day 15:00 is too late → the Wednesday before
+  assert.equal(signupOpensAt("2026-12-23T19:00:00.000Z").toISOString(), "2026-12-16T14:00:00.000Z");
+  // Thursday → the Wednesday right before (29 h earlier)
+  assert.equal(signupOpensAt("2026-12-24T19:00:00.000Z").toISOString(), "2026-12-23T14:00:00.000Z");
+  // Summer time (UTC+2): Tuesday 08.06.2027 20:00 → Wednesday 02.06. 15:00 = 13:00 UTC
+  assert.equal(signupOpensAt("2027-06-08T18:00:00.000Z").toISOString(), "2027-06-02T13:00:00.000Z");
+  // Across the DST switch (28.03.2027): Tuesday 30.03. 20:00 summer → Wednesday 24.03. 15:00 winter = 14:00 UTC
+  assert.equal(signupOpensAt("2027-03-30T18:00:00.000Z").toISOString(), "2027-03-24T14:00:00.000Z");
+
+  const race = "2026-12-22T19:00:00.000Z";
+  assert.equal(signupPhase(race, new Date("2026-12-16T13:59:00.000Z")), "upcoming");
+  assert.equal(signupPhase(race, new Date("2026-12-16T14:00:00.000Z")), "open");
+  assert.equal(signupPhase(race, new Date("2026-12-22T19:00:00.000Z")), "closed");
+});

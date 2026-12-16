@@ -22,7 +22,7 @@ type SidebarProps = {
   user: AuthenticatedUser;
   settings: NavigationSettings;
   /** Teams the user leads – each one is its own channel, named after the team. */
-  teamChannels?: ReadonlyArray<{ id: number; name: string }>;
+  teamChannels?: ReadonlyArray<{ id: number; name: string; principal: boolean }>;
 };
 
 type NavigationItem = {
@@ -68,10 +68,10 @@ export default function Sidebar({ user, settings, teamChannels = [] }: SidebarPr
         {teamChannels.length ? (
           <SidebarGroup
             pathname={pathname}
-            label="Teamchef"
+            label="Mein Team"
             items={teamChannels.flatMap((team) => [
-              { name: team.name, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl },
-              { name: `${team.name} · Anmeldungen`, href: `/anmeldungen/${team.id}`, icon: CalendarCheck, permission: Permission.ViewRaceControl },
+              { name: team.name, href: `/teamchannel/${team.id}`, icon: CalendarCheck, permission: Permission.ViewRaceControl },
+              ...(team.principal ? [{ name: `${team.name} · Teamchef`, href: `/teamchef/${team.id}`, icon: Shield, permission: Permission.ViewRaceControl }] : []),
             ])}
           />
         ) : null}

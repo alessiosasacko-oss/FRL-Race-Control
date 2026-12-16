@@ -75,9 +75,9 @@ export default async function TeamPrincipalChannelPage({ params }: Props) {
     <AppLayout>
       <div className="page-stack min-w-0">
         <PageHeader title={detail.team.name} eyebrow="Teamchef-Channel" subtitle="Alles über dein Team – nur für dich sichtbar." icon={Shield}>
-          <Link href={`/anmeldungen/${organizationId}`} className="wizard-secondary-button min-h-11">
+          <Link href={`/teamchannel/${organizationId}`} className="wizard-secondary-button min-h-11">
             <CalendarCheck size={17} aria-hidden="true" />
-            Anmeldungen
+            Team-Channel
           </Link>
         </PageHeader>
 

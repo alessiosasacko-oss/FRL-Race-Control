@@ -8,6 +8,14 @@
     {
       "path": "/api/cron/automation",
       "schedule": "43 6 * * *"
+    },
+    {
+      "path": "/api/cron/signups",
+      "schedule": "2 13 * * 3"
+    },
+    {
+      "path": "/api/cron/signups/late",
+      "schedule": "2 14 * * 3"
     }
   ]
 }
