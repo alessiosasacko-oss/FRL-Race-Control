@@ -46,7 +46,7 @@ async function paint(ops: DrawOp[], width: number, height: number, images: RltIm
       const stroke = op.stroke ? ` stroke="${op.stroke.color}" stroke-width="${n(op.stroke.thickness)}"` : "";
       parts.push(`<ellipse cx="${n(op.x + op.w / 2)}" cy="${n(op.y + op.h / 2)}" rx="${n(op.w / 2)}" ry="${n(op.h / 2)}" fill="${op.color ?? "none"}"${stroke}${opacity}/>`);
     } else if (op.kind === "image") {
-      const drawn = await images.draw(op.image, op, op.fit, op.align, op.colorize);
+      const drawn = await images.draw(op.image, op, op.fit, op.align, op.colorize, op.rotation ?? 0);
       if (!drawn) continue;
       const image = `<image href="${escapeAttr(drawn.href)}" x="${n(drawn.x)}" y="${n(drawn.y)}" width="${n(drawn.w)}" height="${n(drawn.h)}" preserveAspectRatio="none"${opacity}/>`;
       if (op.radius.some((value) => value > 0)) {

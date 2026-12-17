@@ -97,6 +97,7 @@ const STATUS: Record<string, string> = { FINISHED: "Finished", DNF: "DNF", RETIR
 
 export type FrlRltAssets = {
   teamLogo(teamId: number): string | null;
+  teamDarkLogo?(teamId: number): string | null;
   flag(driverFlag: string): string | null;
   driverImage(driverId: number): string | null;
   frlLogo: string | null;
@@ -150,6 +151,7 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
     const seat = (teamSeats.get(row.representedTeamId) ?? 0) + 1;
     teamSeats.set(row.representedTeamId, seat);
     const logo = assets.teamLogo(row.representedTeam.id);
+    const darkLogo = assets.teamDarkLogo?.(row.representedTeam.id) ?? logo;
     const penaltySeconds = Math.round(row.effectivePenaltyMs / 1000);
     return {
       Index: index,
@@ -166,7 +168,7 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
         FullName: row.representedTeam.name,
         Abbreviation: row.representedTeam.shortName,
         Color: row.representedTeam.color,
-        LogotypePath: logo, LightLogotypePath: logo, DarkLogotypePath: logo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
+        LogotypePath: logo, LightLogotypePath: logo, DarkLogotypePath: darkLogo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
       },
       SeatPosition: seat,
       Time: sessionTime(row, position, winner),

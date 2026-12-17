@@ -106,7 +106,7 @@ export class RltImages implements ImageSizes {
   }
 
   /** Returns the image cut/scaled to the drawn rectangle as a PNG data URL plus its final rectangle. */
-  async draw(ref: ImageRef, rect: { x: number; y: number; w: number; h: number }, fit: string, align: [string | null, string | null], colorize: Colorize | null) {
+  async draw(ref: ImageRef, rect: { x: number; y: number; w: number; h: number }, fit: string, align: [string | null, string | null], colorize: Colorize | null, rotation = 0) {
     const loaded = this.cache.get(this.key(ref));
     if (!loaded || rect.w <= 0 || rect.h <= 0) return null;
     let { x, y, w, h } = rect;
@@ -138,6 +138,9 @@ export class RltImages implements ImageSizes {
     } else {
       pipeline = pipeline.resize(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), { fit: "fill" });
     }
+    // Quarter turns (e.g. a down arrow made from an up arrow) are drawn in the same box.
+    const quarter = ((Math.round(rotation / 90) % 4) + 4) % 4;
+    if (quarter) pipeline = sharp(await pipeline.ensureAlpha().png().toBuffer()).rotate(quarter * 90);
     let png = await pipeline.ensureAlpha().png({ compressionLevel: 3 }).toBuffer();
     if (colorize) png = await this.colorize(png, colorize);
     return { href: `data:image/png;base64,${png.toString("base64")}`, x, y, w, h };
