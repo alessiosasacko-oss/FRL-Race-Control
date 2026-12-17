@@ -68,6 +68,31 @@ export function rltCircuit(countryCode: string | null | undefined, ...names: Arr
   return CIRCUITS_BY_COUNTRY[code] ?? { circuit: names.find(Boolean) ?? "", country: "" };
 }
 
+/** RLT team ids of the F1 2026 grid; themes key avatars and logos by them ("mclaren.2026"). */
+export function rltTeamUniqueId(name: string, year = 2026): string {
+  const text = name.toLowerCase();
+  const id = /racing bulls|visa cash app|\brb\b/.test(text) ? "racing.bulls"
+    : /red bull/.test(text) ? "red.bull"
+    : /mclaren/.test(text) ? "mclaren"
+    : /ferrari/.test(text) ? "ferrari"
+    : /mercedes/.test(text) ? "mercedes"
+    : /aston/.test(text) ? "aston.martin"
+    : /alpine/.test(text) ? "alpine"
+    : /williams/.test(text) ? "williams"
+    : /audi|sauber/.test(text) ? "audi"
+    : /haas/.test(text) ? "haas"
+    : /cadillac/.test(text) ? "cadillac"
+    : text.replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "");
+  return `${id}.${year}`;
+}
+
+/** "Fatih Sultan Mehmet" → ["Fatih Sultan", "Mehmet"]: RLT prints part 2 in capitals. */
+export function displayNameParts(name: string): [string, string] {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return ["", words[0] ?? ""];
+  return [words.slice(0, -1).join(" "), words[words.length - 1]];
+}
+
 const STATUS: Record<string, string> = { FINISHED: "Finished", DNF: "DNF", RETIRED: "DNF", DNS: "DNS", DSQ: "DSQ" };
 
 export type FrlRltAssets = {
@@ -99,8 +124,17 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
   const date = new Date(race.scheduledAt);
   const track = rltCircuit(race.countryCode, race.circuit, race.name);
   const teamSeats = new Map<number, number>();
-  const driverObject = (row: ResultRowView) => ({
-    Name: displayDriverName(row.driver.name),
+  const driverObject = (row: ResultRowView) => {
+    const name = displayDriverName(row.driver.name);
+    const [part1, part2] = displayNameParts(name);
+    return {
+    Name: name,
+    DisplayName: name,
+    DisplayNamePart1: part1,
+    DisplayNamePart2: part2,
+    IsDisplayNameMultiPart: Boolean(part1),
+    FirstName: part1,
+    LastName: part2,
     RealName: null,
     InGameName: null,
     RaceNumber: row.driver.number ? String(row.driver.number) : "",
@@ -108,8 +142,9 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
     Nationality: { Name: "", Code: row.driver.flag, LogotypePath: assets.flag(row.driver.flag) },
     BadgeText: "",
     BadgeImages: [],
-  });
-  const drivers = classified.map((row) => {
+    };
+  };
+  const drivers = classified.map((row, index) => {
     const position = rowPosition(row);
     const points = row.racePoints + row.bonusPoints;
     const seat = (teamSeats.get(row.representedTeamId) ?? 0) + 1;
@@ -117,6 +152,7 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
     const logo = assets.teamLogo(row.representedTeam.id);
     const penaltySeconds = Math.round(row.effectivePenaltyMs / 1000);
     return {
+      Index: index,
       Position: position,
       PositionString: position ? String(position) : "",
       PositionIncludeStatus: row.status === "FINISHED" ? String(position) : STATUS[row.status] ?? String(position),
@@ -126,6 +162,7 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
       Driver: driverObject(row),
       Team: {
         Name: row.representedTeam.name,
+        UniqueId: rltTeamUniqueId(row.representedTeam.name, date.getUTCFullYear()),
         FullName: row.representedTeam.name,
         Abbreviation: row.representedTeam.shortName,
         Color: row.representedTeam.color,
@@ -148,6 +185,10 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
       PositionJump: row.startingPosition && position && row.status === "FINISHED" ? row.startingPosition - position : 0,
       PitsCount: 0, MaxSpeed: 0, OvertakesCount: 0, Stints: [],
       PenaltyTimeTotal: penaltySeconds, PenaltyTimeStewards: penaltySeconds, PenaltyTimeIngame: 0,
+      PenaltyTimeStringLeftPart: penaltySeconds ? `+${penaltySeconds}` : "",
+      PenaltyTimeStringRightPart: penaltySeconds ? " SEC" : "",
+      LosePositionsCount: 0, LeadLaps: 0, LeadDistance: 0, RaceDistancePercentage: row.lapsCompleted && session.results.length ? 100 : 0,
+      TyresInfo: null,
       PenaltyPoints: row.licensePoints,
       RaceNumber: row.driver.number ? String(row.driver.number) : "",
       IsHaveRaceNumber: Boolean(row.driver.number),
@@ -175,12 +216,19 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
     Date: race.scheduledAt, DateLocal: race.scheduledAt, DateGmt: race.scheduledAt,
     IsMajorTypeRace: !sprint,
     TotalLaps: Math.max(0, ...classified.map((row) => row.lapsCompleted)),
+    MostLapsLedCount: 0,
+    IsHaveRacingClass: false,
+    RacingClass: null,
   };
   const Season = {
     Name: `${league.code} ${race.season.name}`.trim(),
     FullName: race.season.name,
     Year: date.getUTCFullYear(),
     LineupsBasedType: "Teams",
+    Color: accentColor,
+    SecondaryColor: accentColor,
+    TertiaryColor: "#000000",
+    Championship: { Name: league.code, LogotypePath: assets.frlLogo, DarkLogotypePath: assets.frlLogo, LightLogotypePath: assets.frlLogo },
     LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: assets.frlLogo },
     MainLeagueCategory: { Name: league.code, ShortName: league.code, Color: accentColor, SecondaryColor: "#FFFFFF" },
     SeasonCurrentNumberEventExcludingNonChampionship: race.round,

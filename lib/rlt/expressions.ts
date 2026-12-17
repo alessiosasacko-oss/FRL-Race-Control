@@ -147,6 +147,10 @@ function parseParameters(text: string) {
   return out;
 }
 
+function isMissing(value: unknown) {
+  return value === null || value === undefined;
+}
+
 export function applyConverter(name: string, value: unknown, parameter: string | undefined, parameters: Record<string, string>): unknown {
   const param = parameter ?? "";
   const text = () => toText(value);
@@ -161,10 +165,11 @@ export function applyConverter(name: string, value: unknown, parameter: string |
     case "emptyobjecttotrue": return isEmptyValue(value);
     case "boolreverse": return !toBool(value);
     case "numberzerotoempty": return number() === 0 ? "" : value;
-    case "numberequals": return number() === toNumber(param);
-    case "numbernotequals": return number() !== toNumber(param);
-    case "numbergreater": return number() > toNumber(param);
-    case "numberless": return number() < toNumber(param);
+    // A path that does not resolve is not a number: comparisons fail instead of treating it as 0.
+    case "numberequals": return !isMissing(value) && number() === toNumber(param);
+    case "numbernotequals": return isMissing(value) || number() !== toNumber(param);
+    case "numbergreater": return !isMissing(value) && number() > toNumber(param);
+    case "numberless": return !isMissing(value) && number() < toNumber(param);
     case "numberabs": return Math.abs(number());
     case "numberadd": return number() + toNumber(param);
     case "numbersubtract": return number() - toNumber(param);

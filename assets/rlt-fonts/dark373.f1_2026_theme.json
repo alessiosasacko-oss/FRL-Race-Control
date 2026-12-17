@@ -1,0 +1,98 @@
+{
+  "$comment": "F1 2026 Theme (Dark373): the original faces are proprietary and stay out of the app. Each FontName is drawn with a free OFL font from this folder, scaled to the original metrics (font units).",
+  "Formula1-Regular": {
+    "file": "Montserrat-Medium.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 781.7,
+    "baseline": 790
+  },
+  "Formula1-Bold": {
+    "file": "Montserrat-ExtraBold.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 789.9,
+    "baseline": 800
+  },
+  "Formula1-Black": {
+    "file": "Montserrat-Black.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 900,
+    "descender": -100,
+    "capHeight": 750,
+    "averageUpperAdvance": 789.7,
+    "baseline": 820
+  },
+  "Formula1-Italic": {
+    "file": "Montserrat-MediumItalic.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 781.7,
+    "baseline": 790
+  },
+  "Formula1-Wide": {
+    "file": "Michroma-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 1482.5,
+    "baseline": 790
+  },
+  "Magistral-BoldItalic": {
+    "file": "Montserrat-ExtraBoldItalic.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -170,
+    "capHeight": 700,
+    "averageUpperAdvance": 702.3,
+    "baseline": 690
+  },
+  "KH-Bold": {
+    "file": "JetBrainsMono-Bold.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 950,
+    "descender": -250,
+    "capHeight": 700,
+    "averageUpperAdvance": 600
+  },
+  "KH-Regular": {
+    "file": "JetBrainsMono-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 950,
+    "descender": -250,
+    "capHeight": 700,
+    "averageUpperAdvance": 600
+  },
+  "KH-Light": {
+    "file": "JetBrainsMono-Light.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 950,
+    "descender": -250,
+    "capHeight": 700,
+    "averageUpperAdvance": 600
+  },
+  "F1OutlineNumbers-Regular": {
+    "file": "Montserrat-Black.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 800,
+    "descender": -196,
+    "capHeight": 800,
+    "averageUpperAdvance": 807,
+    "outline": 0.025
+  },
+  "Northwell": {
+    "file": "MrsSaintDelafield-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 836,
+    "descender": -783,
+    "capHeight": 642,
+    "averageUpperAdvance": 460.1
+  }
+}

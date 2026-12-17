@@ -526,11 +526,13 @@ export function arrange(node: LNode, slotX: number, slotY: number, slotW: number
   let w = node.desiredW;
   let h = node.desiredH;
   if (Number.isFinite(availW)) {
-    if (node.widthPercent !== null && node.widthPercent > 0) w = availW * Math.min(100, node.widthPercent) / 100;
+    if (fill.w) w = Math.max(w, availW);
+    else if (node.widthPercent !== null && node.widthPercent > 0) w = availW * Math.min(100, node.widthPercent) / 100;
     else if (node.width === "*" || node.stretchW || fill.w || node.fillParent || (node.kind === "dock" && !node.vertical)) w = Math.max(w, availW);
   }
   if (Number.isFinite(availH)) {
-    if (node.heightPercent !== null && node.heightPercent > 0) h = availH * Math.min(100, node.heightPercent) / 100;
+    if (fill.h) h = Math.max(h, availH);
+    else if (node.heightPercent !== null && node.heightPercent > 0) h = availH * Math.min(100, node.heightPercent) / 100;
     else if (node.height === "*" || node.stretchH || fill.h || node.fillParent || (node.kind === "dock" && node.vertical)) h = Math.max(h, availH);
   }
   node.w = w;
@@ -552,20 +554,39 @@ export function arrange(node: LNode, slotX: number, slotY: number, slotW: number
   }
 }
 
+function stretchesAlong(child: LNode, vertical: boolean) {
+  return vertical
+    ? child.height === "*" || child.stretchH || (child.heightPercent !== null && child.heightPercent > 0)
+    : child.width === "*" || child.stretchW || (child.widthPercent !== null && child.widthPercent > 0);
+}
+
+/**
+ * Stacks place children one after another. Children that stretch along the stack
+ * (Width="*", StretchWidth, WidthPercent) share the space the others leave free.
+ */
 function arrangeStack(node: LNode, x: number, y: number, w: number, h: number) {
   const children = node.reverse ? [...node.children].reverse() : node.children;
-  let cursor = node.vertical ? y : x;
-  for (const child of children) {
-    if (node.vertical) {
-      const size = outerH(child);
-      arrange(child, x, cursor, w, size);
-      cursor += size + node.spacing;
-    } else {
-      const size = outerW(child);
-      arrange(child, cursor, y, size, h);
-      cursor += size + node.spacing;
-    }
+  const vertical = node.vertical;
+  const total = vertical ? h : w;
+  const sizes = children.map((child) => vertical ? outerH(child) : outerW(child));
+  const stretchers = children.map((child) => stretchesAlong(child, vertical));
+  if (Number.isFinite(total) && stretchers.some(Boolean)) {
+    const fixed = sizes.reduce((sum, size, index) => sum + (stretchers[index] ? 0 : size), 0) + Math.max(0, children.length - 1) * node.spacing;
+    const free = Math.max(0, total - fixed);
+    const weights = children.map((child, index) => !stretchers[index] ? 0 : (vertical ? child.heightPercent : child.widthPercent) || 100);
+    const weightSum = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+    children.forEach((child, index) => {
+      if (stretchers[index]) sizes[index] = Math.max(sizes[index], free * weights[index] / weightSum);
+    });
   }
+  let cursor = vertical ? y : x;
+  children.forEach((child, index) => {
+    const size = sizes[index];
+    const fill = stretchers[index] ? (vertical ? { h: true } : { w: true }) : {};
+    if (vertical) arrange(child, x, cursor, w, size, fill);
+    else arrange(child, cursor, y, size, h, fill);
+    cursor += size + node.spacing;
+  });
 }
 
 /** Dock: children aligned to the end of the orientation dock there, one centred child takes the middle. */
@@ -612,7 +633,8 @@ function arrangeTable(node: LNode, x: number, y: number, w: number) {
   const placeRow = (row: Array<LNode | null>, height: number) => {
     let cursorX = x;
     row.forEach((cell, index) => {
-      if (cell) arrange(cell, cursorX, cursorY, widths[index] ?? 0, height);
+      // Cells fill their column and row, so row highlights form one continuous band.
+      if (cell) arrange(cell, cursorX, cursorY, widths[index] ?? 0, height, { w: true, h: true });
       cursorX += (widths[index] ?? 0) + table.colSpacing;
     });
     cursorY += height + table.rowSpacing;
@@ -654,6 +676,10 @@ export function collectDrawOps(node: LNode, images: ImageSizes, out: DrawOp[] = 
   const bottom = Math.max(node.y + node.h, node.y + node.h - node.padding.b);
   const clip = intersect(parentClip, { x: left, y: top, w: right - left, h: bottom - top });
   if (node.background && node.w > 0 && node.h > 0) out.push({ kind: "rect", ...box, color: node.background, radius: node.radius, opacity, clip: parentClip });
+  if (!node.backgroundImage && node.backgroundColorize && !node.backgroundColorize.image && node.w > 0 && node.h > 0) {
+    // Colorising a block without a background image paints its surface (e.g. the P1–P3 row highlights).
+    out.push({ kind: "rect", ...box, color: node.backgroundColorize.color, radius: node.radius, opacity: opacity * Math.max(0, Math.min(100, node.backgroundColorize.blend)) / 100, clip: parentClip });
+  }
   if (node.backgroundImage && node.w > 0 && node.h > 0) {
     out.push({ kind: "image", ...box, image: node.backgroundImage, fit: node.backgroundFit.toLowerCase(), align: [node.hAlign, node.vAlign], colorize: node.backgroundColorize, opacity: opacity * node.backgroundOpacity, radius: node.radius, clip: parentClip });
   }
@@ -714,5 +740,5 @@ export function isBackgroundLayer(node: LNode): boolean {
     current.children.forEach(visit);
   };
   visit(node);
-  return leaves.length > 0 && leaves.every((leaf) => leaf.kind === "image" && typeof leaf.width !== "number" && typeof leaf.height !== "number");
+  return leaves.length > 0 && leaves.every((leaf) => leaf.kind === "image");
 }

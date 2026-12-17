@@ -14,6 +14,7 @@ import {
   ArrowRightLeft,
   Handshake,
   Archive,
+  ImageIcon,
 } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
@@ -62,6 +63,12 @@ const areas = [
     title: "Meisterschaft",
     description: "Ergebnisse, Punktesystem und Neuberechnung",
     icon: Calculator,
+  },
+  {
+    href: "/admin/grafik-theme",
+    title: "Grafik-Theme",
+    description: "RLT-Theme für Ergebnis- und WM-Grafiken hochladen",
+    icon: ImageIcon,
   },
   {
     href: "/admin/archiv",

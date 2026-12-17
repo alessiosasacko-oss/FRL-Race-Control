@@ -135,3 +135,30 @@ test("FRL data: RLT timing, points values and circuit names", () => {
   assert.equal(rltCircuit("US", "Miami International Autodrome").circuit, "Miami");
   assert.equal(rltCircuit("IT", "Autodromo Enzo e Dino Ferrari").circuit, "Imola");
 });
+
+test("theme archives: deflated entries, theme root and unsafe paths", async () => {
+  const { deflateRawSync } = await import("node:zlib");
+  const { readZip, themeRoot } = await import("./unzip");
+  const entry = (name: string, content: string) => {
+    const data = Buffer.from(content);
+    const packed = deflateRawSync(data);
+    const nameBytes = Buffer.from(name);
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(nameBytes.length, 26);
+    return { name: nameBytes, packed, size: data.length, local };
+  };
+  const build = (files: Array<[string, string]>) => {
+    const parts: Buffer[] = []; const central: Buffer[] = []; let offset = 0;
+    for (const [name, content] of files) {
+      const e = entry(name, content);
+      const header = Buffer.alloc(46); header.writeUInt32LE(0x02014b50, 0); header.writeUInt16LE(8, 10); header.writeUInt32LE(e.packed.length, 20); header.writeUInt32LE(e.size, 24); header.writeUInt16LE(e.name.length, 28); header.writeUInt32LE(offset, 42);
+      parts.push(e.local, e.name, e.packed); central.push(header, e.name); offset += 30 + e.name.length + e.packed.length;
+    }
+    const dir = Buffer.concat(central); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(offset, 16);
+    return Buffer.concat([...parts, dir, end]);
+  };
+  const entries = readZip(build([["Theme 1/theme_description.json", "{\"Name\":\"X\"}"], ["Theme 1/layouts/a/layout_description.json", "{}"], ["__MACOSX/x", ""]]));
+  assert.deepEqual(entries.map((e) => e.name), ["Theme 1/theme_description.json", "Theme 1/layouts/a/layout_description.json"]);
+  assert.equal(entries[0].data.toString(), "{\"Name\":\"X\"}");
+  assert.equal(themeRoot(entries), "Theme 1");
+  assert.throws(() => readZip(build([["../evil.json", "x"]])), /RLT_ZIP_UNSAFE_PATH/);
+});

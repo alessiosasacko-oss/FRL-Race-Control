@@ -148,14 +148,27 @@ export class RltImages implements ImageSizes {
     const [r, g, b, a] = parseRgba(options.color);
     const mix = Math.max(0, Math.min(100, options.blend)) / 100 * a;
     let mask: Buffer | null = null;
+    let alphaMask = false;
     if (options.image) {
       const loaded = this.cache.get(this.key(options.image));
-      if (loaded) mask = await sharp(loaded.buffer).resize(info.width, info.height, { fit: "fill" }).ensureAlpha().raw().toBuffer();
+      if (loaded) {
+        mask = await sharp(loaded.buffer).resize(info.width, info.height, { fit: "fill" }).ensureAlpha().raw().toBuffer();
+        // Masks drawn as dark shapes on transparency (fade-out gradients) work through their alpha,
+        // light masks through their brightness – that is how the themes' masks render in RLT.
+        let bright = 0;
+        let opaque = 0;
+        for (let i = 0; i < mask.length; i += 4) {
+          if (mask[i + 3] < 128) continue;
+          opaque++;
+          if (0.299 * mask[i] + 0.587 * mask[i + 1] + 0.114 * mask[i + 2] > 128) bright++;
+        }
+        alphaMask = opaque > 0 && bright / opaque < 0.5;
+      }
     }
     for (let i = 0; i < data.length; i += 4) {
       if (mask && options.imageMode?.toLowerCase() !== "alpha") {
-        const lum = (0.299 * mask[i] + 0.587 * mask[i + 1] + 0.114 * mask[i + 2]) / 255 * (mask[i + 3] / 255);
-        data[i + 3] = Math.round(data[i + 3] * (1 - mix + mix * lum));
+        const value = alphaMask ? mask[i + 3] / 255 : (0.299 * mask[i] + 0.587 * mask[i + 1] + 0.114 * mask[i + 2]) / 255 * (mask[i + 3] / 255);
+        data[i + 3] = Math.round(data[i + 3] * (1 - mix + mix * value));
         continue;
       }
       data[i] = Math.round(data[i] * (1 - mix) + blendChannel(options.mode, data[i], r) * mix);
