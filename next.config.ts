@@ -13,7 +13,11 @@ const supabaseHostname = (() => {
 const nextConfig: NextConfig = {
   serverExternalPackages: ["discord.js"],
   // Preview and background/server-action graphics use the same bundled fonts.
-  outputFileTracingIncludes: { "/*": ["./assets/graphics/fonts/**/*"] },
+  outputFileTracingIncludes: {
+    "/*": ["./assets/graphics/fonts/**/*"],
+    // RLT-theme graphics read the theme folder, flags and the FRL logo from disk.
+    "/api/admin/results/rlt": ["./assets/rlt-themes/**/*", "./public/flags/**/*", "./public/images/frl-logo.png"],
+  },
   logging: {
     incomingRequests: {
       ignore: [

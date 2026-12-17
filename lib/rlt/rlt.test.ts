@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseLenientJson } from "./json";
+import { evaluate, evaluateText, type ExpressionScope } from "./expressions";
+import { Scope, resolveBlock, substituteComponentVars, type RenderContext } from "./blocks";
+import { arrange, buildNode, collectDrawOps, measure, parseColor, type TextMeasurer } from "./layout";
+import { emptyResources } from "./theme";
+import { pointsValue, rltCircuit, rltTiming } from "./frl/race-session";
+
+function scope(vars: Record<string, unknown>, data: Record<string, unknown> = {}, strings: Record<string, string> = {}): ExpressionScope {
+  return {
+    root: (name) => name in data ? { found: true, value: data[name] } : { found: false, value: null },
+    variable: (name) => name in vars ? { found: true, value: vars[name] } : { found: false, value: null },
+    localize: (key) => strings[key],
+  };
+}
+
+test("theme JSON with comments and trailing commas parses", () => {
+  assert.deepEqual(parseLenientJson("\uFEFF{ // note\n \"a\": [1, 2,], /* x */ \"b\": \"http://x\", }"), { a: [1, 2], b: "http://x" });
+});
+
+test("nested expressions resolve innermost first, variables can hold paths", () => {
+  const s = scope({ Type: "Season.LineupsBasedType", Teams: "Team" }, { Season: { LineupsBasedType: "Teams" }, Item: { Team: { Name: "Ferrari" } } });
+  assert.equal(evaluate("{Item.{{{Type}}}.Name}", s), "Ferrari");
+  assert.equal(evaluateText("{Item.{{{Type}}}.Name, Converter=StringToUpperString} GP", s), "FERRARI GP");
+});
+
+test("converters, parameters with nested expressions and typed results", () => {
+  const s = scope({ g6: 20, g7: 1 }, { Item: { Position: 20, Points: 0 } });
+  assert.equal(evaluate("{Item.Position, Converter=NumberEquals, Parameter={g6, Converter=NumberAdd, Parameter={g7, Converter=NumberSubtract, Parameter=1}}}", s), true);
+  assert.equal(evaluate("{g6}", s), 20);
+  assert.equal(evaluate("{Item.Points, Converter=NumberZeroToEmpty}", s), "");
+  assert.equal(evaluate("{x, Converter=StringEquals, Parameter=race}", scope({ x: "Race" })), true, "string compare ignores case");
+});
+
+test("localisation keys work in text and inside expressions; data text is never re-evaluated", () => {
+  const s = scope({ FerrariOfficialLineUpFG: "FFF200" }, { Item: { Team: { Name: "Ferrari" }, Driver: { Name: "[FRL] {Max}" } } }, { "BAKU GRAND PRIX": "GROßER PREIS VON ASERBAIDSCHAN" });
+  assert.equal(evaluate("{[{Item.Team.Name}OfficialLineUpFG]}", s), "FFF200");
+  assert.equal(evaluateText("[{x, Converter=StringToUpperString} GRAND PRIX]", scope({ x: "Baku" }, {}, { "BAKU GRAND PRIX": "GROßER PREIS VON ASERBAIDSCHAN" })), "GROßER PREIS VON ASERBAIDSCHAN");
+  assert.equal(evaluateText("[UNKNOWN KEY]", s), "UNKNOWN KEY");
+  assert.equal(evaluateText("P: {Item.Driver.Name}", s), "P: [FRL] {Max}");
+  assert.equal(evaluateText("//{literal//}", s), "{literal}");
+});
+
+test("upper-casing keeps ß like .NET", () => {
+  assert.equal(evaluateText("{x, Converter=StringToUpperString}", scope({ x: "Großer Preis" })), "GROßER PREIS");
+});
+
+test("component variables are substituted as text, including the dot trick", () => {
+  const out = substituteComponentVars({ Source: "<{data.Value}>", Fg: "<fg>", Keep: "<missing>" }, { data: "Item.Value0", fg: "{White}" });
+  assert.deepEqual(out, { Source: "{Item.Value0.Value}", Fg: "{White}", Keep: "<missing>" });
+});
+
+function context(data: Record<string, unknown>, components: Record<string, unknown> = {}): RenderContext {
+  const resources = emptyResources();
+  for (const [name, value] of Object.entries(components)) resources.components.set(name, value as Record<string, unknown>);
+  resources.triggers.set("Shared", { Condition: "{flag}", Property: "Foreground", Value: "FF0000" });
+  return { globals: { White: "FFFFFF", flag: true }, levelVars: [], localizationVars: {}, publicProperties: {}, strings: {}, data, resources: [resources] };
+}
+
+test("triggers: (Condition OR ConditionOr) AND ConditionAnd, external triggers and RenderIf", () => {
+  const s = new Scope(context({}));
+  const block = { BlockType: "text", Source: "a", Triggers: [
+    { Condition: false, ConditionOr: true, ConditionAnd: true, Property: "Source", Value: "b" },
+    { Condition: true, ConditionAnd: false, Property: "Source", Value: "c" },
+    { Trigger: "Shared" },
+  ] };
+  const resolved = resolveBlock(block, s)!;
+  assert.equal(resolved.block.Source, "b");
+  assert.equal(resolved.block.Foreground, "FF0000");
+  assert.equal(resolveBlock({ BlockType: "text", RenderIf: "{nope}" }, s), null);
+  assert.equal(resolveBlock({ BlockType: "text", RenderIf: "false" }, s), null);
+});
+
+test("component usage: ComponentVar triggers, property overrides on the root", () => {
+  const s = new Scope(context({ Item: { Fast: true } }, { Col: { BlockType: "text", Source: "<source>", Foreground: "<fg>" } }));
+  const resolved = resolveBlock({ BlockType: "component", Component: "Col", MarginTop: 4, ComponentOptions: { Vars: { source: "x", fg: "000000" } },
+    Triggers: [{ Condition: "{Item.Fast}", ComponentVar: "fg", Value: "B039E1" }, { Condition: true, Property: "Opacity", Value: 0 }] }, s)!;
+  assert.equal(resolved.type, "text");
+  assert.equal(resolved.block.Source, "x");
+  assert.equal(resolved.block.Foreground, "B039E1");
+  assert.equal(resolved.block.MarginTop, 4);
+  assert.equal(resolved.block.Opacity, 0);
+});
+
+const fixedText: TextMeasurer = { measure: (_font, size, text) => text ? { width: text.length * size / 2, ascent: size * 0.8, descent: size * 0.2, baseline: size * 0.8 } : { width: 0, ascent: 0, descent: 0, baseline: 0 } };
+const noImages = { size: () => null };
+
+test("stacks run horizontally by default; Width/Height are content sizes, padding is added", () => {
+  const s = new Scope(context({}));
+  const node = buildNode({ BlockType: "stack", Spacing: 10, Items: [
+    { BlockType: "text", Source: "ab", FontSize: 20, Padding: "5" },
+    { BlockType: "shape", Width: 40, Height: 30, Padding: "12, 4", ShapeOptions: { Fill: "FF0000" } },
+  ] }, s, { text: fixedText, dirs: [] })!;
+  measure(node, noImages);
+  assert.equal(node.desiredW, (20 + 10) + 10 + (40 + 24));
+  assert.equal(node.desiredH, 38);
+  arrange(node, 0, 0, 500, 500);
+  assert.equal(node.children[1].x, 40);
+  const ops = collectDrawOps(node, noImages);
+  assert.ok(ops.some((op) => op.kind === "rect" && op.w === 40 && op.x === 52));
+});
+
+test("item stacks filter, order and limit collections; tables drop empty headers", () => {
+  const drivers = [{ Name: "C", Pos: 3, Fast: false }, { Name: "A", Pos: 1, Fast: true }, { Name: "B", Pos: 2, Fast: false }];
+  const s = new Scope(context({ Session: { Drivers: drivers } }));
+  const stack = buildNode({ BlockType: "itemstack", Orientation: "Vertical", ItemStackOptions: { ItemSource: "{Session.Drivers}", OrderBy: "Pos", IndexStart: 1, Limit: 1, ItemTemplate: { BlockType: "text", Source: "{Item.Name}{ItemIndex}" } } }, s, { text: fixedText, dirs: [] })!;
+  assert.deepEqual(stack.children.map((child) => child.text), ["B0"]);
+  const filtered = buildNode({ BlockType: "itemstack", ItemStackOptions: { ItemSource: "{Session.Drivers}", FilterMember: "Fast", FilterMemberValue: "True", ItemTemplate: { BlockType: "text", Source: "{Item.Name}" } } }, s, { text: fixedText, dirs: [] })!;
+  assert.deepEqual(filtered.children.map((child) => child.text), ["A"]);
+  const table = buildNode({ BlockType: "table", TableOptions: { ItemsSource: "{Session.Drivers}", RowSpacing: 5, HeaderTemplate: { BlockType: "text" }, Columns: [
+    { Header: "", Template: { BlockType: "text", Source: "{Item.Name}", FontSize: 10 } },
+    { Header: "[X]", Template: { BlockType: "text", RenderIf: false, Source: "x" } },
+  ] } }, s, { text: fixedText, dirs: [] })!;
+  measure(table, noImages);
+  assert.equal(table.table!.rows[0].length, 1, "a column that never renders disappears");
+  assert.equal(table.desiredH, 3 * 10 + 3 * 5, "empty header text takes no height");
+});
+
+test("colours: RRGGBB, AARRGGBB and R,G,B", () => {
+  assert.equal(parseColor("B039E1"), "rgba(176,57,225,1)");
+  assert.equal(parseColor("#80FF0000"), "rgba(255,0,0,0.502)");
+  assert.equal(parseColor("10, 15, 20"), "rgba(10,15,20,1.000)");
+  assert.equal(parseColor(""), null);
+});
+
+test("FRL data: RLT timing, points values and circuit names", () => {
+  assert.equal(rltTiming(5_504_742), "1:31:44.742");
+  assert.equal(rltTiming(92_608), "1:32.608");
+  assert.equal(rltTiming(4_123), "4.123");
+  assert.equal(rltTiming(null), "");
+  assert.equal(String(pointsValue(0)), "");
+  assert.equal(pointsValue(12.5).StringValue, "12.5");
+  assert.equal(rltCircuit("AZ", "Baku City Circuit").circuit, "Baku");
+  assert.equal(rltCircuit("US", "Miami International Autodrome").circuit, "Miami");
+  assert.equal(rltCircuit("IT", "Autodromo Enzo e Dino Ferrari").circuit, "Imola");
+});

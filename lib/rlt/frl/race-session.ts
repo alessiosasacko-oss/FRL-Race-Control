@@ -1,0 +1,190 @@
+/**
+ * Turns FRL race results into the data objects an RLT layout expects
+ * (`Session`, `Season`, `Event`). Pure: images are referenced as `asset:` keys,
+ * the caller loads them.
+ */
+import type { RaceResultsView, ResultRowView, ResultSessionView } from "@/lib/championship/types";
+import { displayDriverName } from "@/lib/archive/rows";
+
+export type RltPoints = {
+  IntValue: number; RawValue: number; FloatValue: number; StringValue: string;
+  ZeroEmptyStringValue: string; LocalizedStringValue: string; ZeroEmptyLocalizedStringValue: string; Value: string;
+  toString(): string;
+};
+
+/** RLT's PointsValue: "11.5" style strings, empty when zero for `Value`. */
+export function pointsValue(points: number): RltPoints {
+  const text = Number.isInteger(points) ? String(points) : points.toFixed(1);
+  const local = text.replace(".", ",");
+  return {
+    IntValue: Math.round(points), RawValue: Math.round(points * 10), FloatValue: points, StringValue: text,
+    ZeroEmptyStringValue: points ? text : "", LocalizedStringValue: local, ZeroEmptyLocalizedStringValue: points ? local : "",
+    Value: points ? text : "",
+    toString() { return points ? text : ""; },
+  };
+}
+
+/** "1:31:44.742", "1:32.608", "4.123" – the timing format RLT prints. */
+export function rltTiming(milliseconds: number | null | undefined): string {
+  if (milliseconds === null || milliseconds === undefined || milliseconds <= 0) return "";
+  const total = milliseconds / 1000;
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total - hours * 3600) / 60);
+  const seconds = total - hours * 3600 - minutes * 60;
+  const secondsText = seconds.toFixed(3);
+  if (hours > 0) return `${hours}:${String(minutes).padStart(2, "0")}:${secondsText.padStart(6, "0")}`;
+  if (minutes > 0) return `${minutes}:${secondsText.padStart(6, "0")}`;
+  return secondsText;
+}
+
+/**
+ * RLT names circuits by place ("Baku", "Jeddah"); the theme's localisation keys
+ * ("BAKU GRAND PRIX") depend on it.
+ */
+const CIRCUITS_BY_COUNTRY: Record<string, { circuit: string; country: string }> = {
+  BH: { circuit: "Bahrain", country: "Bahrain" }, SA: { circuit: "Jeddah", country: "Saudi Arabia" },
+  AU: { circuit: "Melbourne", country: "Australia" }, JP: { circuit: "Suzuka", country: "Japan" },
+  CN: { circuit: "Shanghai", country: "China" }, MC: { circuit: "Monaco", country: "Monaco" },
+  CA: { circuit: "Montreal", country: "Canada" }, ES: { circuit: "Barcelona", country: "Spain" },
+  AT: { circuit: "Spielberg", country: "Austria" }, GB: { circuit: "Silverstone", country: "Great Britain" },
+  HU: { circuit: "Hungaroring", country: "Hungary" }, BE: { circuit: "Spa-Francorchamps", country: "Belgium" },
+  NL: { circuit: "Zandvoort", country: "Netherlands" }, AZ: { circuit: "Baku", country: "Azerbaijan" },
+  SG: { circuit: "Marina Bay", country: "Singapore" }, MX: { circuit: "Mexico", country: "Mexico" },
+  BR: { circuit: "Interlagos", country: "Brazil" }, QA: { circuit: "Losail", country: "Qatar" },
+  AE: { circuit: "Yas Marina", country: "United Arab Emirates" }, FR: { circuit: "Paul Ricard", country: "France" },
+  PT: { circuit: "Portimão", country: "Portugal" },
+};
+
+export function rltCircuit(countryCode: string | null | undefined, ...names: Array<string | null | undefined>) {
+  const text = names.filter(Boolean).join(" ").toLowerCase();
+  const code = (countryCode ?? "").toUpperCase();
+  if (code === "US") {
+    if (/miami/.test(text)) return { circuit: "Miami", country: "United States of America" };
+    if (/vegas/.test(text)) return { circuit: "Las Vegas", country: "United States of America" };
+    return { circuit: "Austin", country: "United States of America" };
+  }
+  if (code === "IT") return /imola|emilia|enzo/.test(text) ? { circuit: "Imola", country: "Italy" } : { circuit: "Monza", country: "Italy" };
+  if (code === "ES" && /madrid|madring/.test(text)) return { circuit: "Madrid", country: "Spain" };
+  return CIRCUITS_BY_COUNTRY[code] ?? { circuit: names.find(Boolean) ?? "", country: "" };
+}
+
+const STATUS: Record<string, string> = { FINISHED: "Finished", DNF: "DNF", RETIRED: "DNF", DNS: "DNS", DSQ: "DSQ" };
+
+export type FrlRltAssets = {
+  teamLogo(teamId: number): string | null;
+  flag(driverFlag: string): string | null;
+  driverImage(driverId: number): string | null;
+  frlLogo: string | null;
+};
+
+function rowPosition(row: ResultRowView) {
+  return row.finalPosition ?? row.position ?? 0;
+}
+
+function sessionTime(row: ResultRowView, position: number, winner: ResultRowView | null) {
+  if (row.status === "DSQ") return "DSQ";
+  if (row.status === "DNS") return "DNS";
+  if (row.status === "DNF" || row.status === "RETIRED") return "DNF";
+  if (position === 1 || row === winner) return rltTiming(row.adjustedTimeMs ?? row.totalTimeMs);
+  if (row.lapsBehind) return `+${row.lapsBehind} ${row.lapsBehind === 1 ? "LAP" : "LAPS"}`;
+  if (row.gapToWinnerMs !== null && row.gapToWinnerMs !== undefined) return `+${rltTiming(row.gapToWinnerMs)}`;
+  return "";
+}
+
+/** Data roots for the RLT `RaceResults` render type. */
+export function frlRaceSessionData(view: RaceResultsView, session: ResultSessionView, assets: FrlRltAssets, accentColor: string) {
+  const race = view.race;
+  const classified = [...session.results].sort((a, b) => (rowPosition(a) || Infinity) - (rowPosition(b) || Infinity) || a.driverId - b.driverId);
+  const winner = classified.find((row) => rowPosition(row) === 1) ?? null;
+  const date = new Date(race.scheduledAt);
+  const track = rltCircuit(race.countryCode, race.circuit, race.name);
+  const teamSeats = new Map<number, number>();
+  const driverObject = (row: ResultRowView) => ({
+    Name: displayDriverName(row.driver.name),
+    RealName: null,
+    InGameName: null,
+    RaceNumber: row.driver.number ? String(row.driver.number) : "",
+    LogotypePath: assets.driverImage(row.driver.id),
+    Nationality: { Name: "", Code: row.driver.flag, LogotypePath: assets.flag(row.driver.flag) },
+    BadgeText: "",
+    BadgeImages: [],
+  });
+  const drivers = classified.map((row) => {
+    const position = rowPosition(row);
+    const points = row.racePoints + row.bonusPoints;
+    const seat = (teamSeats.get(row.representedTeamId) ?? 0) + 1;
+    teamSeats.set(row.representedTeamId, seat);
+    const logo = assets.teamLogo(row.representedTeam.id);
+    const penaltySeconds = Math.round(row.effectivePenaltyMs / 1000);
+    return {
+      Position: position,
+      PositionString: position ? String(position) : "",
+      PositionIncludeStatus: row.status === "FINISHED" ? String(position) : STATUS[row.status] ?? String(position),
+      ClassificationPosition: position,
+      Status: STATUS[row.status] ?? "Finished",
+      IsFinished: row.status === "FINISHED",
+      Driver: driverObject(row),
+      Team: {
+        Name: row.representedTeam.name,
+        FullName: row.representedTeam.name,
+        Abbreviation: row.representedTeam.shortName,
+        Color: row.representedTeam.color,
+        LogotypePath: logo, LightLogotypePath: logo, DarkLogotypePath: logo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
+      },
+      SeatPosition: seat,
+      Time: sessionTime(row, position, winner),
+      TimeMs: row.adjustedTimeMs ?? row.totalTimeMs ?? 0,
+      AbsoluteTime: rltTiming(row.adjustedTimeMs ?? row.totalTimeMs),
+      FastestLapTime: rltTiming(row.fastestLapMs),
+      FastestLapTimeMs: row.fastestLapMs ?? 0,
+      IsRaceFastestLap: row.fastestLap,
+      IsRaceDriverOfDay: false,
+      DriverPoints: pointsValue(points),
+      DriverPointsString: points ? pointsValue(points).StringValue : "",
+      TeamPoints: pointsValue(row.teamPoints),
+      TeamPointsString: row.teamPoints ? pointsValue(row.teamPoints).StringValue : "",
+      LapsCount: row.lapsCompleted,
+      GridPosition: row.startingPosition ?? 0,
+      PositionJump: row.startingPosition && position && row.status === "FINISHED" ? row.startingPosition - position : 0,
+      PitsCount: 0, MaxSpeed: 0, OvertakesCount: 0, Stints: [],
+      PenaltyTimeTotal: penaltySeconds, PenaltyTimeStewards: penaltySeconds, PenaltyTimeIngame: 0,
+      PenaltyPoints: row.licensePoints,
+      RaceNumber: row.driver.number ? String(row.driver.number) : "",
+      IsHaveRaceNumber: Boolean(row.driver.number),
+    };
+  });
+  const fastest = classified.find((row) => row.fastestLap) ?? null;
+  const fastestBonus = fastest?.bonusPoints ?? 0;
+  const league = race.season.league;
+  const sprint = session.session === "SPRINT";
+  const Session = {
+    SessionType: "Race",
+    RaceType: sprint ? "Sprint" : "Main",
+    SessionTypeString: sprint ? "Sprint" : "Race",
+    Track: { Name: track.circuit, CircuitName: track.circuit, CountryName: track.country, Nation: { Code: race.countryCode ?? "" } },
+    Drivers: drivers,
+    DriversCount: drivers.length,
+    FastestLapDriver: fastest ? driverObject(fastest) : null,
+    FastestLapTime: fastest ? rltTiming(fastest.fastestLapMs) : "",
+    FastestLapTimeMs: fastest?.fastestLapMs ?? 0,
+    FastestLapNumLap: 0,
+    IsLiveData: false,
+    IsRaceFastestLapCanBeAwardedPoints: fastestBonus > 0,
+    RaceFastestLapAwardedDriverPoints: pointsValue(fastestBonus),
+    DriverDayDriver: null,
+    Date: race.scheduledAt, DateLocal: race.scheduledAt, DateGmt: race.scheduledAt,
+    IsMajorTypeRace: !sprint,
+    TotalLaps: Math.max(0, ...classified.map((row) => row.lapsCompleted)),
+  };
+  const Season = {
+    Name: `${league.code} ${race.season.name}`.trim(),
+    FullName: race.season.name,
+    Year: date.getUTCFullYear(),
+    LineupsBasedType: "Teams",
+    LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: assets.frlLogo },
+    MainLeagueCategory: { Name: league.code, ShortName: league.code, Color: accentColor, SecondaryColor: "#FFFFFF" },
+    SeasonCurrentNumberEventExcludingNonChampionship: race.round,
+  };
+  const Event = { Name: race.name, Track: Session.Track, Date: race.scheduledAt, DateLocal: race.scheduledAt, RoundNumber: race.round };
+  return { Session, Season, Event };
+}

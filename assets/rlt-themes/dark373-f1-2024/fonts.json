@@ -1,0 +1,177 @@
+{
+  "$comment": "The theme's original faces are proprietary and not shipped. Each FontName is drawn with a free OFL font; the numbers are the original face's metrics (font units) so text boxes, baselines and widths match the theme.",
+  "Formula1-Regular": {
+    "file": "Montserrat-Medium.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 781.7,
+    "baseline": 790
+  },
+  "Formula1-Bold": {
+    "file": "Montserrat-ExtraBold.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 789.1,
+    "baseline": 800
+  },
+  "Formula1-Black": {
+    "file": "Montserrat-Black.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 900,
+    "descender": -100,
+    "capHeight": 750,
+    "averageUpperAdvance": 789.7,
+    "baseline": 820
+  },
+  "Formula1-Italic": {
+    "file": "Montserrat-MediumItalic.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 781.7,
+    "baseline": 790
+  },
+  "Formula1-Wide": {
+    "file": "Michroma-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 850,
+    "descender": -150,
+    "capHeight": 750,
+    "averageUpperAdvance": 1482.5,
+    "baseline": 790
+  },
+  "Magistral-BoldItalic": {
+    "file": "Montserrat-ExtraBoldItalic.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -170,
+    "capHeight": 700,
+    "averageUpperAdvance": 702.3,
+    "baseline": 690
+  },
+  "Compacta-Bold": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 1007,
+    "descender": -236,
+    "capHeight": 812,
+    "averageUpperAdvance": 437.0
+  },
+  "F1NumbersAlfa Romeo": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 350.8
+  },
+  "F1NumbersAlphaTauri": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 299.0
+  },
+  "F1NumbersAlpine": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 306.3
+  },
+  "F1NumbersAlpine-Hollow": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 325.1
+  },
+  "F1NumbersAston Martin": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 513.3
+  },
+  "F1NumbersFerrari": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 440.0
+  },
+  "F1NumbersHaas": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 253.7
+  },
+  "F1NumbersMcLaren": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 332.1
+  },
+  "F1NumbersMercedes": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 721,
+    "averageUpperAdvance": 620.9
+  },
+  "F1NumbersMercedes-Hollow": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 533.8
+  },
+  "F1NumbersRacing Bulls": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 299.0
+  },
+  "F1NumbersRed Bull": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 395.0
+  },
+  "F1NumbersSauber": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 350.8
+  },
+  "F1NumbersWilliams": {
+    "file": "Anton-Regular.ttf",
+    "unitsPerEm": 1000,
+    "ascender": 700,
+    "descender": -300,
+    "capHeight": 400,
+    "averageUpperAdvance": 229.9
+  }
+}
