@@ -25,6 +25,8 @@ type Face = {
   sizeFactor: number;
   /** Horizontal scale so the substitute keeps the original letter widths. */
   scaleX: number;
+  /** Outline stroke width in em, or 0 for filled text. */
+  outline: number;
 };
 
 const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -44,7 +46,7 @@ function faceFor(font: Font, original: RltFontSubstitute | null): Face {
   const hhea = font.tables.hhea as unknown as { ascender: number; descender: number };
   if (!original) {
     const ascender = hhea.ascender / font.unitsPerEm;
-    return { font, ascender, descender: Math.abs(hhea.descender) / font.unitsPerEm, baseline: ascender, sizeFactor: 1, scaleX: 1 };
+    return { font, ascender, descender: Math.abs(hhea.descender) / font.unitsPerEm, baseline: ascender, sizeFactor: 1, scaleX: 1, outline: 0 };
   }
   const em = original.unitsPerEm || 1000;
   const sizeFactor = (original.capHeight / em) / capHeight(font);
@@ -53,10 +55,11 @@ function faceFor(font: Font, original: RltFontSubstitute | null): Face {
     font, ascender: original.ascender / em, descender: Math.abs(original.descender) / em,
     baseline: (original.baseline ?? original.ascender) / em,
     sizeFactor, scaleX: Math.max(0.75, Math.min(1.6, scaleX)),
+    outline: original.outline ?? 0,
   };
 }
 
-export type TextPath = { d: string; x: number; baseline: number; scaleX: number };
+export type TextPath = { d: string; x: number; baseline: number; scaleX: number; outline: number };
 
 /**
  * Text in RLT themes refers to fonts by file name. Proprietary faces are replaced by the
@@ -73,20 +76,18 @@ export class RltTextEngine implements TextMeasurer {
     this.fallback = faceFor(fallbackFont, null);
   }
 
+  /**
+   * Only free substitute fonts are drawn. Original faces shipped inside a theme are
+   * never loaded; names without a substitute use the fallback font.
+   */
   private face(name: string): Face {
     const cached = this.faces.get(name);
     if (cached) return cached;
     const substitute = this.theme.fonts[name] ?? null;
-    const fontsDir = path.join(this.theme.dir, "fonts");
     let face = this.fallback;
     if (substitute) {
-      const font = loadFontFile(path.join(fontsDir, substitute.file));
+      const font = loadFontFile(path.join(this.theme.fontFilesDir, substitute.file));
       if (font) face = faceFor(font, substitute);
-    } else {
-      for (const extension of [".ttf", ".otf"]) {
-        const font = loadFontFile(path.join(fontsDir, name + extension));
-        if (font) { face = faceFor(font, null); break; }
-      }
     }
     this.faces.set(name, face);
     return face;
@@ -127,7 +128,7 @@ export class RltTextEngine implements TextMeasurer {
       const scaleX = run.face === face ? face.scaleX : 1;
       if (run.text.trim()) {
         const d = run.face.font.getPath(run.text, 0, 0, drawSize, { kerning: true }).toPathData(2);
-        out.push({ d, x: cursor, baseline, scaleX });
+        out.push({ d, x: cursor, baseline, scaleX, outline: run.face === face ? face.outline * size : 0 });
       }
       cursor += this.runWidth(run, size, face);
     }

@@ -56,7 +56,10 @@ async function paint(ops: DrawOp[], width: number, height: number, images: RltIm
     } else if (op.kind === "text") {
       for (const path of text.paths(op.font, op.size, op.text, op.x, op.baseline)) {
         const transform = path.scaleX !== 1 ? `translate(${n(path.x)},${n(path.baseline)}) scale(${path.scaleX.toFixed(4)},1)` : `translate(${n(path.x)},${n(path.baseline)})`;
-        parts.push(`<path d="${path.d}" transform="${transform}" fill="${op.color}"${opacity}/>`);
+        const paint = path.outline > 0
+          ? `fill="none" stroke="${op.color}" stroke-width="${n(path.outline / path.scaleX)}" stroke-linejoin="round"`
+          : `fill="${op.color}"`;
+        parts.push(`<path d="${path.d}" transform="${transform}" ${paint}${opacity}/>`);
       }
     }
     // Cut what overflows the owning block (only when it actually overflows).
@@ -81,8 +84,9 @@ async function paint(ops: DrawOp[], width: number, height: number, images: RltIm
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${defs.join("")}</defs>${parts.join("")}</svg>`;
 }
 
+/** Background images without a size fill the picture; sized ones keep their size and are cropped. */
 function markBackgroundImages(node: LNode, out: LNode[] = []) {
-  if (node.kind === "image") { node.fillParent = true; out.push(node); }
+  if (node.kind === "image" && typeof node.width !== "number" && typeof node.height !== "number") { node.fillParent = true; out.push(node); }
   node.children.forEach((child) => markBackgroundImages(child, out));
   return out;
 }

@@ -11,10 +11,36 @@ import { safeGraphicAssetDataUrl } from "@/lib/graphics/result-graphic-storage";
 import { renderRltLayout } from "../render";
 import { findLayout, loadRltTheme } from "../theme";
 import { frlRaceSessionData } from "./race-session";
+import { activeUploadedThemeDir, type ActiveRltTheme } from "./theme-store";
 
 /** The RLT theme the league uses (Dark373 "F1 2024 Theme", GPL-3.0, see NOTICE.md in the folder). */
 export const FRL_RLT_THEME_DIR = path.join(process.cwd(), "assets", "rlt-themes", "dark373-f1-2024");
 const FALLBACK_FONT = path.join(process.cwd(), "assets", "graphics", "fonts", "NotoSans-Regular.ttf");
+const FONT_MAPS = path.join(process.cwd(), "assets", "rlt-fonts");
+
+/** Per theme: which layout draws the race classification, the language and the options FRL uses. */
+const THEME_PRESETS: Record<string, { raceVersion: number; localizationId: string; properties: Record<string, unknown> }> = {
+  "dark373.f1_2026_theme": {
+    raceVersion: 1,
+    localizationId: "en-GB",
+    properties: {
+      RaceStops: false, RaceKPH: false, RaceOvertakes: false, RacePosLoss: false, RaceLeadLaps: false,
+      RaceLeadDistance: false, RaceDistancePct: false, RaceStints: false, RaceDOTD: false, RaceMostLapsLed: false, RaceBestMoment: false,
+      TeamNameColour: true, RacePenalty: "Do Not Render",
+    },
+  },
+};
+const DEFAULT_PRESET = { raceVersion: 1, localizationId: "de-DE", properties: {} as Record<string, unknown> };
+
+/** The uploaded licensed theme when one is active, otherwise the bundled F1 2024 theme. */
+export async function activeRltTheme(): Promise<{ theme: ReturnType<typeof loadRltTheme>; uploaded: ActiveRltTheme | null }> {
+  const uploaded = await activeUploadedThemeDir().catch((error: unknown) => {
+    console.error("[rlt-graphics] Uploaded theme unavailable, using the bundled theme.", { code: error instanceof Error ? error.message : "UnknownError" });
+    return null;
+  });
+  if (uploaded) return { theme: loadRltTheme(uploaded.dir, { fontMapsDir: FONT_MAPS }), uploaded: uploaded.meta };
+  return { theme: loadRltTheme(FRL_RLT_THEME_DIR, { fontMapsDir: FONT_MAPS }), uploaded: null };
+}
 
 function dataUrlBuffer(value: string | null) {
   if (!value?.startsWith("data:")) return null;
@@ -66,10 +92,11 @@ async function drawRace(view: RaceResultsView, session: ResultSessionView, seaso
     frlLogo: assets.has("frl") ? "asset:frl" : null,
   }, leagueAccentColor(league));
   if (seasonLabel) data.Season.Name = seasonLabel;
-  const theme = loadRltTheme(FRL_RLT_THEME_DIR);
-  const layout = findLayout(theme, "RaceResults", 1);
+  const { theme } = await activeRltTheme();
+  const preset = THEME_PRESETS[theme.id] ?? DEFAULT_PRESET;
+  const layout = findLayout(theme, "RaceResults", preset.raceVersion) ?? findLayout(theme, "RaceResults", 1);
   if (!layout) throw new Error("RLT_LAYOUT_MISSING");
-  const result = await renderRltLayout({ theme, layout, data, assets, localizationId: "de-DE", fallbackFontFile: FALLBACK_FONT });
+  const result = await renderRltLayout({ theme, layout, data, assets, localizationId: preset.localizationId, properties: preset.properties, fallbackFontFile: FALLBACK_FONT });
   return { png: result.png, width: result.width, height: result.height };
 }
 

@@ -75,10 +75,18 @@ export class Scope implements ExpressionScope {
     readonly vars: Record<string, unknown> = {},
     readonly roots: Record<string, unknown> = {},
     readonly inline: ResourceSet | null = null,
+    readonly componentVars: Record<string, string> | null = null,
   ) {}
 
-  child(options: { vars?: Record<string, unknown>; roots?: Record<string, unknown>; inline?: ResourceSet | null }) {
-    return new Scope(this.ctx, this, options.vars ?? {}, options.roots ?? {}, options.inline ?? null);
+  child(options: { vars?: Record<string, unknown>; roots?: Record<string, unknown>; inline?: ResourceSet | null; componentVars?: Record<string, string> | null }) {
+    return new Scope(this.ctx, this, options.vars ?? {}, options.roots ?? {}, options.inline ?? null, options.componentVars ?? null);
+  }
+
+  /** `<name>` variables of the enclosing components (inner ones win); styles used inside a component see them too. */
+  allComponentVars(): Record<string, string> {
+    const chain: Array<Record<string, string>> = [];
+    for (let scope: Scope | null = this; scope; scope = scope.parent) if (scope.componentVars) chain.unshift(scope.componentVars);
+    return Object.assign({}, ...chain);
   }
 
   root(name: string) {
@@ -208,7 +216,7 @@ export function substituteComponentVars(value: unknown, vars: Record<string, str
 
 const USAGE_ONLY = new Set(["blocktype", "component", "componentoptions", "triggers", "componentname"]);
 
-function expandComponent(block: RawBlock, scope: Scope, depth: number): RawBlock | null {
+function expandComponent(block: RawBlock, scope: Scope, depth: number): { block: RawBlock; vars: Record<string, string> } | null {
   const name = evaluateText(getProp(block, "Component"), scope);
   const definition = name ? scope.component(name) : null;
   if (!definition || depth > 30) return null;
@@ -227,7 +235,7 @@ function expandComponent(block: RawBlock, scope: Scope, depth: number): RawBlock
   for (const [key, value] of Object.entries(block)) if (!USAGE_ONLY.has(key.toLowerCase())) usage[key] = value;
   let merged = mergeDefaults(expanded, usage);
   merged = mergeDefaults(merged, overrides);
-  return merged;
+  return { block: merged, vars };
 }
 
 function applyStyle(block: RawBlock, scope: Scope): RawBlock {
@@ -251,6 +259,8 @@ function applyStyle(block: RawBlock, scope: Scope): RawBlock {
     }
     base = mergeDefaults(base, props);
   }
+  const vars = scope.allComponentVars();
+  if (Object.keys(vars).length) base = substituteComponentVars(base, vars) as RawBlock;
   return mergeDefaults(base, block);
 }
 
@@ -264,7 +274,8 @@ export function resolveBlock(raw: RawBlock, scope: Scope, depth = 0): ResolvedBl
   while (type === "component") {
     const expanded = expandComponent(block, scope, depth + guard);
     if (!expanded || ++guard > 20) return null;
-    block = expanded;
+    block = expanded.block;
+    scope = scope.child({ componentVars: expanded.vars });
     type = String(getProp(block, "BlockType") ?? "").toLowerCase();
   }
   block = applyStyle(block, scope);

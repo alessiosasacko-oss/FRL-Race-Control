@@ -32,6 +32,8 @@ export type RltFontSubstitute = {
   unitsPerEm: number; ascender: number; descender: number; capHeight: number; averageUpperAdvance: number;
   /** Distance from the top of the text box to the baseline as RLT draws it (defaults to the ascender). */
   baseline?: number;
+  /** Draw only the outline, stroke width in em (outline number faces). */
+  outline?: number;
 };
 export type RltTheme = {
   dir: string;
@@ -45,8 +47,10 @@ export type RltTheme = {
   localizations: Map<string, RltLocalization>;
   resources: ResourceSet;
   layouts: Map<string, RltLayout>;
-  /** FontName → substitute (from the theme's `fonts.json`). */
+  /** FontName → substitute (from the theme's `fonts.json` or a shared font map). */
   fonts: Record<string, RltFontSubstitute>;
+  /** Folder holding the substitute font files. */
+  fontFilesDir: string;
 };
 
 function readJson(file: string): unknown {
@@ -137,8 +141,18 @@ export function emptyResources(): ResourceSet {
 
 const themes = new Map<string, RltTheme>();
 
-/** Loads (and caches) a theme folder in the RLT format. */
-export function loadRltTheme(dir: string): RltTheme {
+function fontMap(file: string): Record<string, RltFontSubstitute> {
+  const data = readJson(file) as Record<string, unknown>;
+  const out: Record<string, RltFontSubstitute> = {};
+  for (const [name, value] of Object.entries(data)) if (!name.startsWith("$") && isRecord(value)) out[name] = value as unknown as RltFontSubstitute;
+  return out;
+}
+
+/**
+ * Loads (and caches) a theme folder in the RLT format. Fonts come from the theme's own
+ * `fonts.json`, or from `<fontMapsDir>/<ThemeId>.json` for themes uploaded as they are.
+ */
+export function loadRltTheme(dir: string, options: { fontMapsDir?: string } = {}): RltTheme {
   const cached = themes.get(dir);
   if (cached) return cached;
   const description = readJson(path.join(dir, "theme_description.json")) as Record<string, unknown>;
@@ -160,10 +174,13 @@ export function loadRltTheme(dir: string): RltTheme {
       if (layout) layouts.set(entry.name, layout);
     }
   }
-  const fontsFile = path.join(dir, "fonts.json");
+  const id = String(description.ThemeId ?? path.basename(dir));
+  const ownFonts = path.join(dir, "fonts.json");
+  const sharedFonts = options.fontMapsDir ? path.join(options.fontMapsDir, `${id}.json`) : null;
+  const useShared = !existsSync(ownFonts) && sharedFonts !== null && existsSync(sharedFonts);
   const theme: RltTheme = {
     dir,
-    id: String(description.ThemeId ?? path.basename(dir)),
+    id,
     name: String(description.Name ?? path.basename(dir)),
     author: String(description.Author ?? ""),
     version: String(description.Version ?? ""),
@@ -173,7 +190,8 @@ export function loadRltTheme(dir: string): RltTheme {
     localizations,
     resources: loadResources(dir),
     layouts,
-    fonts: existsSync(fontsFile) ? readJson(fontsFile) as Record<string, RltFontSubstitute> : {},
+    fonts: existsSync(ownFonts) ? fontMap(ownFonts) : useShared ? fontMap(sharedFonts!) : {},
+    fontFilesDir: useShared ? options.fontMapsDir! : path.join(dir, "fonts"),
   };
   themes.set(dir, theme);
   return theme;
