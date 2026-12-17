@@ -30,7 +30,7 @@ type Face = {
 const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 function capHeight(font: Font) {
-  const os2 = font.tables.os2 as { sCapHeight?: number } | undefined;
+  const os2 = font.tables.os2 as unknown as { sCapHeight?: number } | undefined;
   if (os2?.sCapHeight) return os2.sCapHeight / font.unitsPerEm;
   const box = font.charToGlyph("H").getBoundingBox();
   return box.y2 / font.unitsPerEm;
@@ -41,7 +41,7 @@ function averageUpper(font: Font) {
 }
 
 function faceFor(font: Font, original: RltFontSubstitute | null): Face {
-  const hhea = font.tables.hhea as { ascender: number; descender: number };
+  const hhea = font.tables.hhea as unknown as { ascender: number; descender: number };
   if (!original) {
     const ascender = hhea.ascender / font.unitsPerEm;
     return { font, ascender, descender: Math.abs(hhea.descender) / font.unitsPerEm, baseline: ascender, sizeFactor: 1, scaleX: 1 };
