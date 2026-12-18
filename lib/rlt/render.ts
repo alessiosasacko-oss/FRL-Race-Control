@@ -54,13 +54,17 @@ async function paint(ops: DrawOp[], width: number, height: number, images: RltIm
         parts.push(`<clipPath id="${id}"><path d="${roundedRect(op.x, op.y, op.w, op.h, op.radius)}"/></clipPath><g clip-path="url(#${id})">${image}</g>`);
       } else parts.push(image);
     } else if (op.kind === "text") {
-      for (const path of text.paths(op.font, op.size, op.text, op.x, op.baseline)) {
+      // Rotated text keeps its unrotated position for the glyphs; the group carries the rotation.
+      const unrotatedX = op.transform && op.x0 !== undefined ? op.x0 : op.x;
+      if (op.transform) parts.push(`<g transform="${op.transform}">`);
+      for (const path of text.paths(op.font, op.size, op.text, unrotatedX, op.baseline)) {
         const transform = path.scaleX !== 1 ? `translate(${n(path.x)},${n(path.baseline)}) scale(${path.scaleX.toFixed(4)},1)` : `translate(${n(path.x)},${n(path.baseline)})`;
         const paint = path.outline > 0
           ? `fill="none" stroke="${op.color}" stroke-width="${n(path.outline / path.scaleX)}" stroke-linejoin="round"`
           : `fill="${op.color}"`;
         parts.push(`<path d="${path.d}" transform="${transform}" ${paint}${opacity}/>`);
       }
+      if (op.transform) parts.push("</g>");
     }
     // Cut what overflows the owning block (only when it actually overflows).
     const clip = op.clip;

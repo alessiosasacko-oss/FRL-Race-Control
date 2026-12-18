@@ -68,20 +68,24 @@ export function rltCircuit(countryCode: string | null | undefined, ...names: Arr
   return CIRCUITS_BY_COUNTRY[code] ?? { circuit: names.find(Boolean) ?? "", country: "" };
 }
 
-/** RLT team ids of the F1 2026 grid; themes key avatars and logos by them ("mclaren.2026"). */
+/**
+ * RLT team ids of the F1 2026 grid; themes key avatars and logos by them ("mclaren.2026"). The year
+ * is the grid's, not the season's: FRL drives the 2026 cars whatever year a season runs in.
+ * Team names are checked before engine names ("Cadillac Ferrari", "Williams Mercedes").
+ */
 export function rltTeamUniqueId(name: string, year = 2026): string {
   const text = name.toLowerCase();
   const id = /racing bulls|visa cash app|\brb\b/.test(text) ? "racing.bulls"
     : /red bull/.test(text) ? "red.bull"
+    : /cadillac/.test(text) ? "cadillac"
+    : /haas/.test(text) ? "haas"
     : /mclaren/.test(text) ? "mclaren"
-    : /ferrari/.test(text) ? "ferrari"
-    : /mercedes/.test(text) ? "mercedes"
     : /aston/.test(text) ? "aston.martin"
     : /alpine/.test(text) ? "alpine"
     : /williams/.test(text) ? "williams"
     : /audi|sauber/.test(text) ? "audi"
-    : /haas/.test(text) ? "haas"
-    : /cadillac/.test(text) ? "cadillac"
+    : /mercedes/.test(text) ? "mercedes"
+    : /ferrari/.test(text) ? "ferrari"
     : text.replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "");
   return `${id}.${year}`;
 }
@@ -98,6 +102,8 @@ const STATUS: Record<string, string> = { FINISHED: "Finished", DNF: "DNF", RETIR
 export type FrlRltAssets = {
   teamLogo(teamId: number): string | null;
   teamDarkLogo?(teamId: number): string | null;
+  /** White logo for dark backgrounds, where the theme has one. */
+  teamLightLogo?(teamId: number): string | null;
   flag(driverFlag: string): string | null;
   driverImage(driverId: number): string | null;
   frlLogo: string | null;
@@ -166,13 +172,13 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
       Driver: driverObject(row),
       Team: {
         Name: row.representedTeam.name,
-        UniqueId: rltTeamUniqueId(row.representedTeam.name, date.getUTCFullYear()),
+        UniqueId: rltTeamUniqueId(row.representedTeam.name),
         FullName: row.representedTeam.name,
         Abbreviation: row.representedTeam.shortName,
         Color: row.representedTeam.color,
         SecondaryColor: row.representedTeam.color,
         TertiaryColor: "#FFFFFF",
-        LogotypePath: logo, LightLogotypePath: logo, DarkLogotypePath: darkLogo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
+        LogotypePath: logo, LightLogotypePath: assets.teamLightLogo?.(row.representedTeam.id) ?? logo, DarkLogotypePath: darkLogo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
       },
       SeatPosition: seat,
       Time: sessionTime(row, position, winner),
@@ -235,7 +241,8 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
 export function frlSeasonObject(input: { leagueCode: string; seasonName: string; year: number; round: number }, accentColor: string, frlLogo: string | null, leagueLogo: string | null = null) {
   const championship = leagueLogo ?? frlLogo;
   return {
-    Name: `${input.leagueCode} ${input.seasonName}`.trim(),
+    // The league's F-logo sits next to the title, so the name is the season alone ("Season 7"), as in RLT.
+    Name: input.seasonName.trim(),
     FullName: input.seasonName,
     Year: input.year,
     LineupsBasedType: "Teams",

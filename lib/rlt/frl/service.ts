@@ -37,15 +37,17 @@ const THEME_PRESETS: Record<string, { localizationId: string; properties: Record
   "dark373.f1_2026_theme": {
     localizationId: "en-GB",
     properties: {
+      // Columns as in FRL's own RLT exports (Season 7): only what the app records.
       RaceStops: false, RaceKPH: false, RaceOvertakes: false, RacePosLoss: false, RaceLeadLaps: false,
       RaceLeadDistance: false, RaceDistancePct: false, RaceStints: false, RaceDOTD: false, RaceMostLapsLed: false, RaceBestMoment: false,
-      TeamNameColour: true, RacePenalty: "Do Not Render",
+      TeamNameColour: true,
       // FRL and F-logos keep their own colours.
       LeagueLogoColorised: false,
-      QualSector: false, QualKPH: false,
-      // Data the app does not record (overtakes, lead laps, top speed, driver of the day) stays out of the standings.
+      QualSector: false, QualKPH: false, QualPoints: false,
+      StandingsGain: false, StandingsWorstR: false, StandingsWorstQ: false, StandingsAvgQ: false, StandingsAvgGain: false,
       StandingsDOTD: false, StandingsTopSpeed: false, StandingsOvertakes: false, StandingsAvgOvt: false, StandingsPosLost: false,
-      StandingsAvgLost: false, StandingsLeadLaps: false, StandingsLeadDist: false,
+      StandingsAvgLost: false, StandingsFinPct: false, StandingsLeadLaps: false, StandingsLeadDist: false, StandingsRdsLed: false,
+      StandingsPen: false, StandingsPP: false, StandingsAvgPts: false,
     },
   },
 };
@@ -67,8 +69,21 @@ function dataUrlBuffer(value: string | null) {
   return comma < 0 ? null : Buffer.from(value.slice(comma + 1), "base64");
 }
 
-/** Themes use a dark logo on light rows (P1/P2); the app keeps one logo, so a black silhouette stands in. */
-async function darkLogo(buffer: Buffer) {
+/** Average colour of a logo's visible pixels, and whether it has a transparent background at all. */
+async function logoColour(buffer: Buffer) {
+  const { data } = await sharp(buffer).ensureAlpha().resize(64, 64, { fit: "inside" }).raw().toBuffer({ resolveWithObject: true });
+  let transparent = 0, visible = 0, r = 0, g = 0, b = 0;
+  for (let index = 0; index < data.length; index += 4) {
+    const alpha = data[index + 3];
+    if (alpha < 16) { transparent++; continue; }
+    if (alpha < 128) continue;
+    visible++; r += data[index]; g += data[index + 1]; b += data[index + 2];
+  }
+  if (!visible) return null;
+  return { transparent: transparent / (data.length / 4), r: r / visible, g: g / visible, b: b / visible };
+}
+
+async function silhouette(buffer: Buffer) {
   try {
     const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     for (let index = 0; index < data.length; index += 4) { data[index] = 17; data[index + 1] = 17; data[index + 2] = 17; }
@@ -101,8 +116,6 @@ async function loadAssets(rows: AssetRow[], leagueCode?: string) {
     const buffer = dataUrlBuffer(await safeGraphicAssetDataUrl(url).catch(() => null));
     if (!buffer) return;
     assets.set(`team:${teamId}`, buffer);
-    const dark = await darkLogo(buffer);
-    if (dark) assets.set(`team-dark:${teamId}`, dark);
   }));
   const flags = new Set(rows.map((row) => countryCodeFromLegacyFlag(row.flag)).filter((code): code is string => Boolean(code)));
   await Promise.all([...flags].map(async (code) => {
@@ -120,16 +133,43 @@ async function loadAssets(rows: AssetRow[], leagueCode?: string) {
 
 type ActiveTheme = Awaited<ReturnType<typeof activeRltTheme>>["theme"];
 
-/** Team logo shipped with the theme ("logotypes/teams/mclaren.2026__dark.png"), if there is one. */
-function themeTeamLogo(theme: ActiveTheme, teamName: string | undefined, year: number, variant: "plain" | "dark") {
+/**
+ * Team logo files shipped with the theme ("logotypes/teams/mclaren.2026__light.png"): the plain file is
+ * the coloured logo, `__light` the white one for dark backgrounds, `__dark` the black one for P1–P3 rows.
+ */
+function themeTeamLogo(theme: ActiveTheme, teamName: string | undefined, year: number, variant: "plain" | "light" | "dark") {
   if (!teamName) return null;
-  const id = rltTeamUniqueId(teamName, year);
-  const suffixes = variant === "dark" ? ["__dark"] : ["", "__light"];
-  for (const suffix of suffixes) {
-    const relative = `logotypes/teams/${id}${suffix}.png`;
-    if (existsSync(path.join(theme.dir, "images", relative))) return relative;
-  }
-  return null;
+  const relative = `logotypes/teams/${rltTeamUniqueId(teamName)}${variant === "plain" ? "" : `__${variant}`}.png`;
+  return existsSync(path.join(theme.dir, "images", relative)) ? relative : null;
+}
+
+/**
+ * Dark logo for the highlighted P1–P3 rows. RLT uses the theme's `__dark` file and otherwise the
+ * normal logo – which disappears when it has the row's colour (McLaren orange on F2 orange) or is
+ * white. Only then a black silhouette is drawn instead.
+ */
+async function addDarkLogos(assets: Map<string, Buffer>, theme: ActiveTheme, teamNames: Map<number, string>, year: number, accent: string) {
+  const row = parseHex(accent);
+  await Promise.all([...teamNames].map(async ([teamId, name]) => {
+    if (themeTeamLogo(theme, name, year, "dark")) return;
+    const plain = themeTeamLogo(theme, name, year, "plain");
+    const buffer = plain ? await readFile(path.join(theme.dir, "images", plain)).catch(() => null) : assets.get(`team:${teamId}`) ?? null;
+    if (!buffer) return;
+    const colour = await logoColour(buffer).catch(() => null);
+    if (!colour || colour.transparent < 0.05) return;
+    const white = Math.min(colour.r, colour.g, colour.b) > 200;
+    const likeRow = row ? Math.hypot(colour.r - row.r, colour.g - row.g, colour.b - row.b) < 90 : false;
+    if (!white && !likeRow) return;
+    const dark = await silhouette(buffer);
+    if (dark) assets.set(`team-dark:${teamId}`, dark);
+  }));
+}
+
+function parseHex(value: string) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(value.trim());
+  if (!match) return null;
+  const number = parseInt(match[1], 16);
+  return { r: (number >> 16) & 255, g: (number >> 8) & 255, b: number & 255 };
 }
 
 /**
@@ -137,9 +177,13 @@ function themeTeamLogo(theme: ActiveTheme, teamName: string | undefined, year: n
  * otherwise the app's logos; FRL and league logos from assets/rlt-league-logos.
  */
 function assetRefs(assets: Map<string, Buffer>, theme: ActiveTheme, teamNames: Map<number, string>, year: number) {
+  const appLogo = (teamId: number) => assets.has(`team:${teamId}`) ? `asset:team:${teamId}` : null;
   return {
-    teamLogo: (teamId: number) => themeTeamLogo(theme, teamNames.get(teamId), year, "plain") ?? (assets.has(`team:${teamId}`) ? `asset:team:${teamId}` : null),
-    teamDarkLogo: (teamId: number) => themeTeamLogo(theme, teamNames.get(teamId), year, "dark") ?? (assets.has(`team-dark:${teamId}`) ? `asset:team-dark:${teamId}` : null),
+    teamLogo: (teamId: number) => themeTeamLogo(theme, teamNames.get(teamId), year, "plain") ?? appLogo(teamId),
+    teamLightLogo: (teamId: number) => themeTeamLogo(theme, teamNames.get(teamId), year, "light") ?? themeTeamLogo(theme, teamNames.get(teamId), year, "plain") ?? appLogo(teamId),
+    teamDarkLogo: (teamId: number) => themeTeamLogo(theme, teamNames.get(teamId), year, "dark")
+      ?? (assets.has(`team-dark:${teamId}`) ? `asset:team-dark:${teamId}` : null)
+      ?? themeTeamLogo(theme, teamNames.get(teamId), year, "plain") ?? (assets.has(`team:${teamId}`) ? `asset:team:${teamId}` : null),
     flag: (value: string) => {
       const code = countryCodeFromLegacyFlag(value) ?? (/^[a-z]{2}$/i.test(value) ? value.toLowerCase() : null);
       return code && assets.has(`flag:${code}`) ? `asset:flag:${code}` : null;
@@ -163,6 +207,7 @@ async function drawRace(view: RaceResultsView, session: ResultSessionView, seaso
   const { theme } = await activeRltTheme();
   const assets = await loadAssets(session.results.map((row) => ({ teamId: row.representedTeam.id, logoUrl: row.representedTeam.logoUrl, flag: row.driver.flag })), view.race.season.league.code);
   const teamNames = new Map(session.results.map((row) => [row.representedTeam.id, row.representedTeam.name]));
+  await addDarkLogos(assets, theme, teamNames, new Date(view.race.scheduledAt).getUTCFullYear(), leagueAccentColor(view.race.season.league));
   const refs = assetRefs(assets, theme, teamNames, new Date(view.race.scheduledAt).getUTCFullYear());
   const data = frlRaceSessionData(view, session, refs, leagueAccentColor(view.race.season.league));
   if (seasonLabel) data.Season.Name = seasonLabel;
@@ -183,6 +228,7 @@ async function drawQualifying(view: RaceResultsView, session: ResultSessionView,
   const { theme } = await activeRltTheme();
   const assets = await loadAssets(session.results.map((row) => ({ teamId: row.representedTeam.id, logoUrl: row.representedTeam.logoUrl, flag: row.driver.flag })), view.race.season.league.code);
   const teamNames = new Map(session.results.map((row) => [row.representedTeam.id, row.representedTeam.name]));
+  await addDarkLogos(assets, theme, teamNames, new Date(view.race.scheduledAt).getUTCFullYear(), leagueAccentColor(view.race.season.league));
   const refs = assetRefs(assets, theme, teamNames, new Date(view.race.scheduledAt).getUTCFullYear());
   const race = frlRaceSessionData(view, { ...session, results: [] }, refs, leagueAccentColor(view.race.season.league));
   if (seasonLabel) race.Season.Name = seasonLabel;
@@ -192,6 +238,16 @@ async function drawQualifying(view: RaceResultsView, session: ResultSessionView,
 }
 
 /** Drivers' or constructors' championship of a league's current season (or the given one). */
+/** Latest season of the league with a published race result (for test graphics before the first race). */
+export async function latestSeasonWithResults(leagueId: number) {
+  const session = await getPrismaClient().raceResultSession.findFirst({
+    where: { leagueId, session: "RACE", publicationStatus: "PUBLISHED" },
+    orderBy: { race: { scheduledAt: "desc" } },
+    select: { race: { select: { seasonId: true } } },
+  });
+  return session?.race.seasonId ?? undefined;
+}
+
 export async function renderFrlStandings(input: { leagueId: number; kind: "drivers" | "teams"; seasonId?: number }): Promise<RltRenderedGraphic> {
   const page = await getChampionshipPageData({ q: "", leagueId: input.leagueId, seasonId: input.seasonId, table: input.kind });
   const season = page.selectedSeason;
@@ -210,6 +266,7 @@ export async function renderFrlStandings(input: { leagueId: number; kind: "drive
     ...page.drivers.flatMap((standing) => standing.driver.team ? [[standing.driver.team.id, standing.driver.team.name] as [number, string]] : []),
     ...page.teams.map((standing) => [standing.team.id, standing.team.name] as [number, string]),
   ]);
+  await addDarkLogos(assets, theme, teamNames, year, leagueAccentColor(season.league));
   const refs = assetRefs(assets, theme, teamNames, year);
   const Standings = frlStandingsData({ drivers: page.drivers, teams: page.teams, events, year, assets: refs });
   const Season = frlSeasonObject({ leagueCode: season.league.code, seasonName: season.name, year, round: last?.round ?? 0 }, leagueAccentColor(season.league), refs.frlLogo, refs.leagueLogo);
@@ -295,7 +352,8 @@ export async function renderFrlDemoClassification(input: { leagueId: number; kin
       gapToWinnerMs: !qualifying && index ? index * 2_843 + (index % 3) * 417 : null, gapToPreviousMs: null,
       lapsBehind: !qualifying && drivers.length > 12 && position === drivers.length - 2 ? 1 : 0,
       totalTimeMs: qualifying || index ? null : 3_412_587, adjustedTimeMs: qualifying || index ? null : 3_412_587,
-      fastestLapMs: qualifying ? qualifyingTimeMs : 103_412 + ((index * 389) % 2_100), fastestLap: !qualifying && index === fastestIndex,
+      // The fastest-lap holder really has the quickest lap, so the purple time and the FASTEST line agree.
+      fastestLapMs: qualifying ? qualifyingTimeMs : index === fastestIndex ? 103_187 : 103_412 + ((index * 389) % 2_100), fastestLap: !qualifying && index === fastestIndex,
       qualifyingTimeMs: qualifying ? qualifyingTimeMs : null, qualifyingLaps: qualifying ? 8 + (index % 5) : null,
       q1TimeMs: null, q1Laps: null, q2TimeMs: null, q2Laps: null, q3TimeMs: null, q3Laps: null,
       tireCompound: qualifying ? "SOFT" : null, polePosition: qualifying && index === 0, lapsCompleted: qualifying ? 8 + (index % 5) : dnf ? 18 : 33, classifiedPercentage: null,
@@ -308,14 +366,14 @@ export async function renderFrlDemoClassification(input: { leagueId: number; kin
   });
   const view = {
     race: {
-      id: 0, name: "Testergebnis", circuit: "Baku City Circuit", countryCode: "AZ", round: 0, leagueScheduleId: 0,
+      id: 0, name: "Testergebnis", circuit: "Baku City Circuit", countryCode: "AZ", round: 1, leagueScheduleId: 0,
       scheduledAt: new Date().toISOString(), timezone: "Europe/Berlin", sprint: false, doublePoints: false, mystery: false,
       status: "COMPLETED", revealMystery: true,
       season: { id: season.id, name: season.name, archived: false, league: season.league },
     },
     sessions: [],
   } as unknown as RaceResultsView;
-  const label = `${season.league.code} TESTERGEBNIS`;
+  const label = "TESTERGEBNIS";
   if (kind === "race") {
     const session = { id: 0, session: "RACE", publicationStatus: "PUBLISHED", results } as unknown as ResultSessionView;
     return drawRace(view, session, label);
