@@ -403,22 +403,67 @@ function replaceHeaderText(template: unknown, header: string): unknown {
   return copy;
 }
 
+type VirtualColumn = { def: RawBlock; multi: { index: number; header: unknown } | null };
+
+function sliceRange(items: unknown[], def: RawBlock, scope: Scope, prefix: string) {
+  const num = (name: string) => {
+    const value = getProp(def, prefix + name);
+    return value === undefined ? null : toNumber(evaluate(value, scope));
+  };
+  const start = num("IndexStart");
+  const end = num("IndexEnd");
+  let out = items.slice(Math.max(0, start ?? 0), end !== null ? end + 1 : undefined);
+  const limit = num("Limit");
+  if (limit !== null && limit >= 0) out = out.slice(0, limit);
+  return { items: out, offset: Math.max(0, start ?? 0) };
+}
+
+/**
+ * Tables: one row per item, one cell per column. A column with
+ * MultiColumnHeadersSource expands into one column per header item (e.g. one per
+ * event); its cells take `Item` from MultiColumnItemsSource of the row.
+ */
 function buildTable(block: RawBlock, scope: Scope, build: BuildContext): TableModel {
   const options = getOptions(block, "TableOptions") ?? {};
   const items = selectItems(options, scope, "ItemsSource");
-  const columns = arrayOf(getProp(options, "Columns")).filter(isRecord).filter((column) => {
+  const defs = arrayOf(getProp(options, "Columns")).filter(isRecord).filter((column) => {
     const renderIf = getProp(column, "RenderIf");
     return renderIf === undefined || toBool(evaluate(renderIf, scope));
   });
+  const columns: VirtualColumn[] = [];
+  for (const def of defs) {
+    const headers = getProp(def, "MultiColumnHeadersSource");
+    if (headers === undefined) { columns.push({ def, multi: null }); continue; }
+    const list = evaluate(headers, scope);
+    const range = sliceRange(Array.isArray(list) ? list : [], def, scope, "MultiColumn");
+    range.items.forEach((header, index) => columns.push({ def, multi: { index: range.offset + index, header } }));
+  }
   const num = (name: string) => {
     const value = getProp(options, name);
     return value === undefined ? null : toNumber(evaluate(value, scope));
   };
-  const rows = items.map((item, rowIndex) => columns.map((column, columnIndex) =>
-    buildNode(deepClone(getProp(column, "Template")), scope.child({ roots: itemRoots(scope, item, rowIndex, { ColumnIndex: columnIndex }) }), build)));
+  const rows = items.map((item, rowIndex) => {
+    const rowScope = scope.child({ roots: itemRoots(scope, item, rowIndex) });
+    return columns.map((column, columnIndex) => {
+      if (!column.multi) {
+        return buildNode(deepClone(getProp(column.def, "Template")), scope.child({ roots: itemRoots(scope, item, rowIndex, { ColumnIndex: columnIndex }) }), build);
+      }
+      const source = evaluate(getProp(column.def, "MultiColumnItemsSource"), rowScope);
+      const cellItem = Array.isArray(source) ? source[column.multi.index] ?? null : null;
+      const roots = { Item: cellItem, ItemIndex: column.multi.index, ParentItem: item, ParentItemIndex: rowIndex, ColumnIndex: columnIndex };
+      return buildNode(deepClone(getProp(column.def, "Template")), scope.child({ roots }), build);
+    });
+  });
   const headerTemplate = getProp(options, "HeaderTemplate");
-  let header: Array<LNode | null> | null = headerTemplate
-    ? columns.map((column, columnIndex) => buildNode(replaceHeaderText(headerTemplate, toText(getProp(column, "Header"))), scope.child({ roots: { ColumnIndex: columnIndex } }), build))
+  const hasHeader = headerTemplate !== undefined || columns.some((column) => column.multi && getProp(column.def, "MultiColumnHeaderTemplate") !== undefined);
+  let header: Array<LNode | null> | null = hasHeader
+    ? columns.map((column, columnIndex) => {
+      if (column.multi) {
+        const template = getProp(column.def, "MultiColumnHeaderTemplate");
+        return template === undefined ? null : buildNode(deepClone(template), scope.child({ roots: { Item: column.multi.header, ItemIndex: column.multi.index, ColumnIndex: columnIndex } }), build);
+      }
+      return headerTemplate === undefined ? null : buildNode(replaceHeaderText(headerTemplate, toText(getProp(column.def, "Header"))), scope.child({ roots: { ColumnIndex: columnIndex } }), build);
+    })
     : null;
   // A column whose template renders for no row disappears with its header.
   const visible = columns.map((_, index) => !rows.length || rows.some((row) => row[index] !== null));
@@ -428,10 +473,10 @@ function buildTable(block: RawBlock, scope: Scope, build: BuildContext): TableMo
     header,
     rows: rows.map(keep),
     columnWidths: keep(columns.map((column) => {
-      const width = getProp(column, "Width");
+      const width = getProp(column.def, "Width");
       return width === undefined ? null : toNumber(evaluate(width, scope)) || null;
     })),
-    columnStretch: keep(columns.map((column) => toBool(evaluate(getProp(column, "WidthStretch"), scope)))),
+    columnStretch: keep(columns.map((column) => toBool(evaluate(getProp(column.def, "WidthStretch"), scope)))),
     rowHeight: num("RowHeight"), headerHeight: num("HeaderHeight"),
     rowSpacing: num("RowSpacing") ?? 0, colSpacing: num("ColSpacing") ?? 0,
     measuredCols: [], measuredRows: [], measuredHeader: 0,

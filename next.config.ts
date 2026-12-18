@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": ["./assets/graphics/fonts/**/*"],
     // RLT-theme graphics read the theme folder, flags and the FRL logo from disk.
-    "/api/admin/results/rlt": ["./assets/rlt-themes/**/*", "./assets/rlt-fonts/**/*", "./public/flags/**/*", "./public/images/frl-logo.png"],
+    "/api/admin/results/rlt": ["./assets/rlt-themes/**/*", "./assets/rlt-fonts/**/*", "./assets/rlt-league-logos/**/*", "./public/flags/**/*"],
   },
   logging: {
     incomingRequests: {

@@ -51,6 +51,8 @@ export type RltTheme = {
   fonts: Record<string, RltFontSubstitute>;
   /** Folder holding the substitute font files. */
   fontFilesDir: string;
+  /** Draw with the font files inside the theme folder when present. */
+  useOriginalFonts: boolean;
 };
 
 function readJson(file: string): unknown {
@@ -152,7 +154,7 @@ function fontMap(file: string): Record<string, RltFontSubstitute> {
  * Loads (and caches) a theme folder in the RLT format. Fonts come from the theme's own
  * `fonts.json`, or from `<fontMapsDir>/<ThemeId>.json` for themes uploaded as they are.
  */
-export function loadRltTheme(dir: string, options: { fontMapsDir?: string } = {}): RltTheme {
+export function loadRltTheme(dir: string, options: { fontMapsDir?: string; useOriginalFonts?: boolean } = {}): RltTheme {
   const cached = themes.get(dir);
   if (cached) return cached;
   const description = readJson(path.join(dir, "theme_description.json")) as Record<string, unknown>;
@@ -192,6 +194,7 @@ export function loadRltTheme(dir: string, options: { fontMapsDir?: string } = {}
     layouts,
     fonts: existsSync(ownFonts) ? fontMap(ownFonts) : useShared ? fontMap(sharedFonts!) : {},
     fontFilesDir: useShared ? options.fontMapsDir! : path.join(dir, "fonts"),
+    useOriginalFonts: options.useOriginalFonts ?? false,
   };
   themes.set(dir, theme);
   return theme;

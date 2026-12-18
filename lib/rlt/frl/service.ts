@@ -1,5 +1,6 @@
 import "server-only";
 
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
@@ -10,7 +11,9 @@ import { leagueAccentColor } from "@/lib/championship/league-colors";
 import { safeGraphicAssetDataUrl } from "@/lib/graphics/result-graphic-storage";
 import { renderRltLayout } from "../render";
 import { findLayout, loadRltTheme } from "../theme";
-import { frlRaceSessionData } from "./race-session";
+import { frlRaceSessionData, frlSeasonObject, rltTeamUniqueId } from "./race-session";
+import { frlQualifyingSessionData, frlStandingsData, type SeasonEvent, type SeasonRow } from "./season-data";
+import { getPrismaClient } from "@/lib/db/prisma";
 import { activeUploadedThemeDir, type ActiveRltTheme } from "./theme-store";
 
 /** The RLT theme the league uses (Dark373 "F1 2024 Theme", GPL-3.0, see NOTICE.md in the folder). */
@@ -19,18 +22,34 @@ const FALLBACK_FONT = path.join(process.cwd(), "assets", "graphics", "fonts", "N
 const FONT_MAPS = path.join(process.cwd(), "assets", "rlt-fonts");
 
 /** Per theme: which layout draws the race classification, the language and the options FRL uses. */
-const THEME_PRESETS: Record<string, { raceVersion: number; localizationId: string; properties: Record<string, unknown> }> = {
+export type FrlGraphicKind = "race" | "qualifying" | "pole" | "top3" | "drivers" | "teams";
+const LAYOUTS: Record<FrlGraphicKind, { renderType: string; versions: number[] }> = {
+  race: { renderType: "RaceResults", versions: [1] },
+  qualifying: { renderType: "QualResults", versions: [1] },
+  pole: { renderType: "QualResults", versions: [3, 2] },
+  top3: { renderType: "QualResults", versions: [5] },
+  drivers: { renderType: "DriverStandings", versions: [1, 2] },
+  teams: { renderType: "TeamStandings", versions: [1, 2] },
+};
+
+/** Per theme: language and the options FRL uses (same columns as in RLT). */
+const THEME_PRESETS: Record<string, { localizationId: string; properties: Record<string, unknown> }> = {
   "dark373.f1_2026_theme": {
-    raceVersion: 1,
     localizationId: "en-GB",
     properties: {
       RaceStops: false, RaceKPH: false, RaceOvertakes: false, RacePosLoss: false, RaceLeadLaps: false,
       RaceLeadDistance: false, RaceDistancePct: false, RaceStints: false, RaceDOTD: false, RaceMostLapsLed: false, RaceBestMoment: false,
       TeamNameColour: true, RacePenalty: "Do Not Render",
+      // FRL and F-logos keep their own colours.
+      LeagueLogoColorised: false,
+      QualSector: false, QualKPH: false,
+      // Data the app does not record (overtakes, lead laps, top speed, driver of the day) stays out of the standings.
+      StandingsDOTD: false, StandingsTopSpeed: false, StandingsOvertakes: false, StandingsAvgOvt: false, StandingsPosLost: false,
+      StandingsAvgLost: false, StandingsLeadLaps: false, StandingsLeadDist: false,
     },
   },
 };
-const DEFAULT_PRESET = { raceVersion: 1, localizationId: "de-DE", properties: {} as Record<string, unknown> };
+const DEFAULT_PRESET = { localizationId: "de-DE", properties: {} as Record<string, unknown> };
 
 /** The uploaded licensed theme when one is active, otherwise the bundled F1 2024 theme. */
 export async function activeRltTheme(): Promise<{ theme: ReturnType<typeof loadRltTheme>; uploaded: ActiveRltTheme | null }> {
@@ -38,7 +57,7 @@ export async function activeRltTheme(): Promise<{ theme: ReturnType<typeof loadR
     console.error("[rlt-graphics] Uploaded theme unavailable, using the bundled theme.", { code: error instanceof Error ? error.message : "UnknownError" });
     return null;
   });
-  if (uploaded) return { theme: loadRltTheme(uploaded.dir, { fontMapsDir: FONT_MAPS }), uploaded: uploaded.meta };
+  if (uploaded) return { theme: loadRltTheme(uploaded.dir, { fontMapsDir: FONT_MAPS, useOriginalFonts: true }), uploaded: uploaded.meta };
   return { theme: loadRltTheme(FRL_RLT_THEME_DIR, { fontMapsDir: FONT_MAPS }), uploaded: null };
 }
 
@@ -73,7 +92,9 @@ export type RltRenderedGraphic = { png: Buffer; width: number; height: number };
 
 type AssetRow = { teamId: number; logoUrl: string | null; flag: string };
 
-async function loadAssets(rows: AssetRow[]) {
+const LEAGUE_LOGOS = path.join(process.cwd(), "assets", "rlt-league-logos");
+
+async function loadAssets(rows: AssetRow[], leagueCode?: string) {
   const assets = new Map<string, Buffer>();
   const teams = new Map(rows.map((row) => [row.teamId, row.logoUrl]));
   await Promise.all([...teams].map(async ([teamId, url]) => {
@@ -88,31 +109,139 @@ async function loadAssets(rows: AssetRow[]) {
     const png = await flagPng(code);
     if (png) assets.set(`flag:${code}`, png);
   }));
-  const frlLogo = await readFile(path.join(process.cwd(), "public", "images", "frl-logo.png")).catch(() => null);
+  const frlLogo = await readFile(path.join(LEAGUE_LOGOS, "frl.png")).catch(() => null);
   if (frlLogo) assets.set("frl", frlLogo);
+  if (leagueCode && /^[a-z0-9]+$/i.test(leagueCode)) {
+    const leagueLogo = await readFile(path.join(LEAGUE_LOGOS, `${leagueCode.toLowerCase()}.png`)).catch(() => null);
+    if (leagueLogo) assets.set("league", leagueLogo);
+  }
   return assets;
 }
 
-async function drawRace(view: RaceResultsView, session: ResultSessionView, seasonLabel?: string): Promise<RltRenderedGraphic> {
-  const assets = await loadAssets(session.results.map((row) => ({ teamId: row.representedTeam.id, logoUrl: row.representedTeam.logoUrl, flag: row.driver.flag })));
-  const league = view.race.season.league;
-  const data = frlRaceSessionData(view, session, {
-    teamLogo: (teamId) => assets.has(`team:${teamId}`) ? `asset:team:${teamId}` : null,
-    teamDarkLogo: (teamId) => assets.has(`team-dark:${teamId}`) ? `asset:team-dark:${teamId}` : null,
-    flag: (value) => {
-      const code = countryCodeFromLegacyFlag(value);
+type ActiveTheme = Awaited<ReturnType<typeof activeRltTheme>>["theme"];
+
+/** Team logo shipped with the theme ("logotypes/teams/mclaren.2026__dark.png"), if there is one. */
+function themeTeamLogo(theme: ActiveTheme, teamName: string | undefined, year: number, variant: "plain" | "dark") {
+  if (!teamName) return null;
+  const id = rltTeamUniqueId(teamName, year);
+  const suffixes = variant === "dark" ? ["__dark"] : ["", "__light"];
+  for (const suffix of suffixes) {
+    const relative = `logotypes/teams/${id}${suffix}.png`;
+    if (existsSync(path.join(theme.dir, "images", relative))) return relative;
+  }
+  return null;
+}
+
+/**
+ * Image references for the data adapters: the theme's own team logos where it has them,
+ * otherwise the app's logos; FRL and league logos from assets/rlt-league-logos.
+ */
+function assetRefs(assets: Map<string, Buffer>, theme: ActiveTheme, teamNames: Map<number, string>, year: number) {
+  return {
+    teamLogo: (teamId: number) => themeTeamLogo(theme, teamNames.get(teamId), year, "plain") ?? (assets.has(`team:${teamId}`) ? `asset:team:${teamId}` : null),
+    teamDarkLogo: (teamId: number) => themeTeamLogo(theme, teamNames.get(teamId), year, "dark") ?? (assets.has(`team-dark:${teamId}`) ? `asset:team-dark:${teamId}` : null),
+    flag: (value: string) => {
+      const code = countryCodeFromLegacyFlag(value) ?? (/^[a-z]{2}$/i.test(value) ? value.toLowerCase() : null);
       return code && assets.has(`flag:${code}`) ? `asset:flag:${code}` : null;
     },
     driverImage: () => null,
     frlLogo: assets.has("frl") ? "asset:frl" : null,
-  }, leagueAccentColor(league));
-  if (seasonLabel) data.Season.Name = seasonLabel;
-  const { theme } = await activeRltTheme();
+    leagueLogo: assets.has("league") ? "asset:league" : null,
+  };
+}
+
+async function drawWithTheme(theme: ActiveTheme, kind: FrlGraphicKind, data: Record<string, unknown>, assets: Map<string, Buffer>): Promise<RltRenderedGraphic> {
   const preset = THEME_PRESETS[theme.id] ?? DEFAULT_PRESET;
-  const layout = findLayout(theme, "RaceResults", preset.raceVersion) ?? findLayout(theme, "RaceResults", 1);
+  const spec = LAYOUTS[kind];
+  const layout = spec.versions.map((version) => findLayout(theme, spec.renderType, version)).find(Boolean) ?? null;
   if (!layout) throw new Error("RLT_LAYOUT_MISSING");
   const result = await renderRltLayout({ theme, layout, data, assets, localizationId: preset.localizationId, properties: preset.properties, fallbackFontFile: FALLBACK_FONT });
   return { png: result.png, width: result.width, height: result.height };
+}
+
+async function drawRace(view: RaceResultsView, session: ResultSessionView, seasonLabel?: string): Promise<RltRenderedGraphic> {
+  const { theme } = await activeRltTheme();
+  const assets = await loadAssets(session.results.map((row) => ({ teamId: row.representedTeam.id, logoUrl: row.representedTeam.logoUrl, flag: row.driver.flag })), view.race.season.league.code);
+  const teamNames = new Map(session.results.map((row) => [row.representedTeam.id, row.representedTeam.name]));
+  const refs = assetRefs(assets, theme, teamNames, new Date(view.race.scheduledAt).getUTCFullYear());
+  const data = frlRaceSessionData(view, session, refs, leagueAccentColor(view.race.season.league));
+  if (seasonLabel) data.Season.Name = seasonLabel;
+  return drawWithTheme(theme, "race", data, assets);
+}
+
+/** Qualifying classification, pole card or fastest three of one league. */
+export async function renderFrlQualifying(input: { raceId: number; leagueId: number; kind: "qualifying" | "pole" | "top3" }): Promise<RltRenderedGraphic> {
+  const view = await getRaceResults(input.raceId, input.leagueId, false);
+  if (!view) throw new Error("RLT_RACE_NOT_FOUND");
+  const session = view.sessions.find((value) => value.session === "QUALIFYING" && value.publicationStatus === "PUBLISHED");
+  if (!session) throw new Error("RLT_SESSION_NOT_PUBLISHED");
+  if (!session.results.length) throw new Error("RLT_NO_RESULTS");
+  const { theme } = await activeRltTheme();
+  const assets = await loadAssets(session.results.map((row) => ({ teamId: row.representedTeam.id, logoUrl: row.representedTeam.logoUrl, flag: row.driver.flag })), view.race.season.league.code);
+  const teamNames = new Map(session.results.map((row) => [row.representedTeam.id, row.representedTeam.name]));
+  const refs = assetRefs(assets, theme, teamNames, new Date(view.race.scheduledAt).getUTCFullYear());
+  const race = frlRaceSessionData(view, { ...session, results: [] }, refs, leagueAccentColor(view.race.season.league));
+  const Session = frlQualifyingSessionData(view, session, refs, false);
+  const Event = { ...race.Event, Position: view.race.round, IsChampionshipStatus: true };
+  return drawWithTheme(theme, input.kind, { Session, Season: race.Season, Event }, assets);
+}
+
+/** Drivers' or constructors' championship of a league's current season (or the given one). */
+export async function renderFrlStandings(input: { leagueId: number; kind: "drivers" | "teams"; seasonId?: number }): Promise<RltRenderedGraphic> {
+  const page = await getChampionshipPageData({ q: "", leagueId: input.leagueId, seasonId: input.seasonId, table: input.kind });
+  const season = page.selectedSeason;
+  if (!season) throw new Error("RLT_NO_SEASON");
+  if (!page.drivers.length && !page.teams.length) throw new Error("RLT_NO_STANDINGS");
+  const events = await loadSeasonEvents(season.id, input.leagueId);
+  const { theme } = await activeRltTheme();
+  const assets = await loadAssets([
+    ...page.drivers.map((standing) => ({ teamId: standing.driver.team?.id ?? 0, logoUrl: standing.driver.team?.logoUrl ?? null, flag: standing.driver.flag })),
+    ...page.teams.map((standing) => ({ teamId: standing.team.id, logoUrl: standing.team.logoUrl, flag: "" })),
+    ...events.map((event) => ({ teamId: 0, logoUrl: null, flag: (event.countryCode ?? "").toLowerCase() })),
+  ].filter((row) => row.teamId || row.flag), season.league.code);
+  const last = [...events].reverse().find((event) => event.race?.length) ?? events[0];
+  const year = new Date(last?.scheduledAt ?? Date.now()).getUTCFullYear();
+  const teamNames = new Map<number, string>([
+    ...page.drivers.flatMap((standing) => standing.driver.team ? [[standing.driver.team.id, standing.driver.team.name] as [number, string]] : []),
+    ...page.teams.map((standing) => [standing.team.id, standing.team.name] as [number, string]),
+  ]);
+  const refs = assetRefs(assets, theme, teamNames, year);
+  const Standings = frlStandingsData({ drivers: page.drivers, teams: page.teams, events, year, assets: refs });
+  const Season = frlSeasonObject({ leagueCode: season.league.code, seasonName: season.name, year, round: last?.round ?? 0 }, leagueAccentColor(season.league), refs.frlLogo, refs.leagueLogo);
+  return drawWithTheme(theme, input.kind, { Standings, Season }, assets);
+}
+
+/** Every race of the season scheduled for the league, with its published sessions. */
+async function loadSeasonEvents(seasonId: number, leagueId: number): Promise<SeasonEvent[]> {
+  const prisma = getPrismaClient();
+  const races = await prisma.race.findMany({
+    where: { seasonId, OR: [{ leagueSchedules: { some: { leagueId } } }, { resultSessions: { some: { leagueId } } }] },
+    orderBy: { round: "asc" },
+    select: {
+      id: true, round: true, name: true, circuit: true, countryCode: true, scheduledAt: true,
+      resultSessions: {
+        where: { leagueId, publicationStatus: "PUBLISHED" },
+        select: {
+          session: true,
+          results: { select: {
+            driverId: true, representedTeamId: true, position: true, finalPosition: true, status: true, startingPosition: true,
+            fastestLap: true, polePosition: true, racePoints: true, bonusPoints: true, lapsCompleted: true, effectivePenaltyMs: true, licensePoints: true,
+          } },
+        },
+      },
+    },
+  });
+  const rows = (session: (typeof races)[number]["resultSessions"][number] | undefined): SeasonRow[] | null => session ? session.results.map((row) => ({
+    driverId: row.driverId, teamId: row.representedTeamId, position: row.finalPosition ?? row.position, status: row.status,
+    startingPosition: row.startingPosition, fastestLap: row.fastestLap, polePosition: row.polePosition,
+    points: row.racePoints + row.bonusPoints, lapsCompleted: row.lapsCompleted, penaltyMs: row.effectivePenaltyMs, licensePoints: row.licensePoints,
+  })) : null;
+  return races.map((race) => ({
+    raceId: race.id, round: race.round, name: race.name, circuit: race.circuit, countryCode: race.countryCode, scheduledAt: race.scheduledAt.toISOString(),
+    race: rows(race.resultSessions.find((session) => session.session === "RACE")),
+    sprint: rows(race.resultSessions.find((session) => session.session === "SPRINT")),
+    qualifying: rows(race.resultSessions.find((session) => session.session === "QUALIFYING")),
+  }));
 }
 
 /** Race (or sprint) classification of one league, drawn with the league's RLT theme. */

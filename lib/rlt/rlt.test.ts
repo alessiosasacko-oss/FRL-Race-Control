@@ -162,3 +162,14 @@ test("theme archives: deflated entries, theme root and unsafe paths", async () =
   assert.equal(themeRoot(entries), "Theme 1");
   assert.throws(() => readZip(build([["../evil.json", "x"]])), /RLT_ZIP_UNSAFE_PATH/);
 });
+
+test("tables expand multi-columns: one column per header item, cells from the row's list", () => {
+  const s = new Scope(context({ Standings: { Events: [{ Code: "BH" }, { Code: "SA" }, { Code: "AU" }], Drivers: [{ Name: "A", Events: [{ P: "1" }, { P: "DNF" }, { P: "3" }] }] } }));
+  const table = buildNode({ BlockType: "table", TableOptions: { ItemsSource: "{Standings.Drivers}", Columns: [
+    { Template: { BlockType: "text", Source: "{Item.Name}" } },
+    { MultiColumnHeadersSource: "{Standings.Events}", MultiColumnItemsSource: "{Item.Events}", MultiColumnLimit: 2,
+      MultiColumnHeaderTemplate: { BlockType: "text", Source: "{Item.Code}" }, Template: { BlockType: "text", Source: "{Item.P}/{ParentItem.Name}" } },
+  ] } }, s, { text: fixedText, dirs: [] })!;
+  assert.deepEqual(table.table!.header!.map((cell) => cell?.text ?? null), [null, "BH", "SA"]);
+  assert.deepEqual(table.table!.rows[0].map((cell) => cell?.text), ["A", "1/A", "DNF/A"]);
+});
