@@ -47,7 +47,7 @@ export default function RltPreviewTests({ leagues }: { leagues: League[] }) {
         ))}
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Rennergebnis, Qualifying, Pole und Schnellste Drei sind erfundene Testergebnisse mit den Fahrern der Liga. Die WM-Tabellen zeigen den echten Stand.
+        Rennergebnis, Qualifying, Pole und Schnellste Drei sind erfundene Testergebnisse mit den Fahrern der Liga. Die WM-Tabellen zeigen den echten Stand der letzten Saison mit veröffentlichten Rennergebnissen.
         Nichts wird gespeichert oder gepostet.
       </p>
       {current && (

@@ -5,7 +5,7 @@ import { evaluate, evaluateText, type ExpressionScope } from "./expressions";
 import { Scope, resolveBlock, substituteComponentVars, type RenderContext } from "./blocks";
 import { arrange, buildNode, collectDrawOps, measure, parseColor, type TextMeasurer } from "./layout";
 import { emptyResources } from "./theme";
-import { pointsValue, rltCircuit, rltTiming } from "./frl/race-session";
+import { pointsValue, rltCircuit, rltTeamUniqueId, rltTiming } from "./frl/race-session";
 
 function scope(vars: Record<string, unknown>, data: Record<string, unknown> = {}, strings: Record<string, string> = {}): ExpressionScope {
   return {
@@ -172,4 +172,25 @@ test("tables expand multi-columns: one column per header item, cells from the ro
   ] } }, s, { text: fixedText, dirs: [] })!;
   assert.deepEqual(table.table!.header!.map((cell) => cell?.text ?? null), [null, "BH", "SA"]);
   assert.deepEqual(table.table!.rows[0].map((cell) => cell?.text), ["A", "1/A", "DNF/A"]);
+});
+
+test("rotated text keeps its layout size and is drawn rotated into its top-left corner", () => {
+  const s = new Scope(context({}));
+  const node = buildNode({ BlockType: "canvas", Width: 300, Height: 300, Items: [
+    { BlockType: "text", Source: "abcd", FontSize: 20, TextOptions: { Rotation: -90 } },
+  ] }, s, { text: fixedText, dirs: [] })!;
+  measure(node, noImages);
+  arrange(node, 0, 0, 300, 300);
+  const text = collectDrawOps(node, noImages).find((op) => op.kind === "text");
+  assert.ok(text && text.kind === "text");
+  assert.equal(node.children[0].desiredW, 40);
+  assert.deepEqual([text.x, text.y, Math.round(text.w), Math.round(text.h)], [0, 0, Math.round(node.children[0].desiredH), 40]);
+  assert.match(text.transform ?? "", /rotate\(-90,0,0\)/);
+});
+
+test("team ids: team names win over engine names, always the 2026 grid", () => {
+  assert.equal(rltTeamUniqueId("Cadillac Ferrari"), "cadillac.2026");
+  assert.equal(rltTeamUniqueId("Haas Ferrari"), "haas.2026");
+  assert.equal(rltTeamUniqueId("Williams Mercedes"), "williams.2026");
+  assert.equal(rltTeamUniqueId("Scuderia Ferrari"), "ferrari.2026");
 });

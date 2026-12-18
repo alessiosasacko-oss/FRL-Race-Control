@@ -45,6 +45,8 @@ export type LNode = {
   vertical: boolean; spacing: number; reverse: boolean;
   // text
   text: string; font: string; fontSize: number; color: string; textAlign: Align;
+  /** TextOptions.Rotation in degrees; drawn rotated, the layout keeps the unrotated size. */
+  textRotation: number; textRotateAroundCenter: boolean;
   metrics: TextMetrics | null;
   // image
   image: ImageRef | null; imageAlign: [Align, Align]; imageColorize: Colorize | null; imageRotation: number;
@@ -197,7 +199,7 @@ function baseNode(kind: LNode["kind"], block: RawBlock, scope: Scope, dirs: stri
     positionX: number("PositionX", 0), positionY: number("PositionY", 0),
     children: [],
     vertical: false, spacing: 0, reverse: false,
-    text: "", font: "", fontSize: 0, color: "", textAlign: null, metrics: null,
+    text: "", font: "", fontSize: 0, color: "", textAlign: null, textRotation: 0, textRotateAroundCenter: false, metrics: null,
     image: null, imageAlign: [null, null], imageColorize: null, imageRotation: 0, fillParent: false,
     shape: "", fill: null, stroke: null,
     table: null,
@@ -329,6 +331,8 @@ export function buildNode(raw: unknown, scope: Scope, build: BuildContext): LNod
       node.color = parseColor(prop(block, "Foreground", ["TextOptions"], s)) ?? parseColor(s.variable("ForegroundDefault").value) ?? "rgba(255,255,255,1)";
       const textOptions = getOptions(block, "TextOptions");
       node.textAlign = parseAlign(evaluate(getProp(textOptions, "TextAlignment") ?? getProp(textOptions, "HorizontalAlignment"), s));
+      node.textRotation = toNumber(evaluate(getProp(textOptions, "Rotation"), s)) || 0;
+      node.textRotateAroundCenter = toBool(evaluate(getProp(textOptions, "RotateAroundCenter"), s));
       node.metrics = build.text.measure(node.font, node.fontSize, node.text);
       return node;
     }
@@ -696,7 +700,9 @@ export type DrawOp =
   | { kind: "rect"; x: number; y: number; w: number; h: number; color: string; radius: [number, number, number, number]; opacity: number; clip: Rect | null }
   | { kind: "ellipse"; x: number; y: number; w: number; h: number; color: string | null; stroke: { color: string; thickness: number } | null; opacity: number; clip: Rect | null }
   | { kind: "image"; x: number; y: number; w: number; h: number; image: ImageRef; fit: string; align: [Align, Align]; colorize: Colorize | null; opacity: number; radius: [number, number, number, number]; clip: Rect | null; rotation?: number }
-  | { kind: "text"; x: number; y: number; w: number; h: number; baseline: number; text: string; font: string; size: number; color: string; opacity: number; clip: Rect | null };
+  | { kind: "text"; x: number; y: number; w: number; h: number; baseline: number; text: string; font: string; size: number; color: string; opacity: number; clip: Rect | null;
+      /** SVG transform for rotated text; x/y/w/h then hold the rotated bounds and x0 the unrotated x. */
+      transform?: string; x0?: number };
 
 function intersect(a: Rect | null, b: Rect): Rect {
   if (!a) return b;
@@ -710,6 +716,29 @@ function intersect(a: Rect | null, b: Rect): Rect {
  * (negative padding, oversized avatars) is cut at the block's edges. Every draw
  * operation therefore carries the intersection of its ancestors' boxes.
  */
+/**
+ * Rotated text: around the box centre with RotateAroundCenter, otherwise the rotated text is
+ * placed at the top-left of its unrotated box (the layout itself does not change).
+ */
+function rotatedText(x: number, y: number, w: number, h: number, degrees: number, aroundCenter: boolean) {
+  const angle = (degrees * Math.PI) / 180;
+  const pivotX = aroundCenter ? x + w / 2 : x;
+  const pivotY = aroundCenter ? y + h / 2 : y;
+  const corners = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([px, py]) => [
+    pivotX + (px - pivotX) * Math.cos(angle) - (py - pivotY) * Math.sin(angle),
+    pivotY + (px - pivotX) * Math.sin(angle) + (py - pivotY) * Math.cos(angle),
+  ]);
+  const minX = Math.min(...corners.map((c) => c[0])), maxX = Math.max(...corners.map((c) => c[0]));
+  const minY = Math.min(...corners.map((c) => c[1])), maxY = Math.max(...corners.map((c) => c[1]));
+  const dx = aroundCenter ? 0 : x - minX;
+  const dy = aroundCenter ? 0 : y - minY;
+  const r = (value: number) => Math.round(value * 100) / 100;
+  return {
+    transform: `translate(${r(dx)},${r(dy)}) rotate(${r(degrees)},${r(pivotX)},${r(pivotY)})`,
+    x0: x, x: minX + dx, y: minY + dy, w: maxX - minX, h: maxY - minY,
+  };
+}
+
 export function collectDrawOps(node: LNode, images: ImageSizes, out: DrawOp[] = [], inherited = 1, parentClip: Rect | null = null): DrawOp[] {
   const opacity = inherited * node.opacity;
   if (opacity <= 0.001) return out;
@@ -740,7 +769,10 @@ export function collectDrawOps(node: LNode, images: ImageSizes, out: DrawOp[] = 
       const x = align === "center" ? cx + (cw - textW) / 2 : align === "end" ? cx + cw - textW : cx;
       const lineH = node.metrics.ascent + node.metrics.descent;
       const top = node.vAlign === "center" ? cy + (ch - lineH) / 2 : node.vAlign === "end" ? cy + ch - lineH : cy;
-      out.push({ kind: "text", x, y: top, w: textW, h: lineH, baseline: top + node.metrics.baseline, text: node.text, font: node.font, size: node.fontSize, color: node.color, opacity, clip });
+      const op: DrawOp = { kind: "text", x, y: top, w: textW, h: lineH, baseline: top + node.metrics.baseline, text: node.text, font: node.font, size: node.fontSize, color: node.color, opacity, clip };
+      // Rotated text leaves its own box, so only the parent's clip applies.
+      if (node.textRotation % 360 !== 0) Object.assign(op, rotatedText(x, top, textW, lineH, node.textRotation, node.textRotateAroundCenter), { clip: parentClip });
+      out.push(op);
       break;
     }
     case "image": {

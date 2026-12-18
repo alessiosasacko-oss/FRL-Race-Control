@@ -1,7 +1,7 @@
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
-import { renderFrlDemoClassification, renderFrlQualifying, renderFrlRaceClassification, renderFrlStandings } from "@/lib/rlt/frl/service";
+import { latestSeasonWithResults, renderFrlDemoClassification, renderFrlQualifying, renderFrlRaceClassification, renderFrlStandings } from "@/lib/rlt/frl/service";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
   try {
     const graphic = demo
       ? standings
-        ? await renderFrlStandings({ leagueId, kind: type })
+        ? await renderFrlStandings({ leagueId, kind: type, seasonId: await latestSeasonWithResults(leagueId) })
         : await renderFrlDemoClassification({ leagueId, kind: type })
       : type === "drivers" || type === "teams"
         ? await renderFrlStandings({ leagueId, kind: type })
