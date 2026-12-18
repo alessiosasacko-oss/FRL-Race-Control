@@ -202,3 +202,15 @@ test("text colour on team colours: black or white by contrast", () => {
   assert.equal(readableOn("#0A1E3C"), "#FFFFFF");
   assert.equal(readableOn("kein"), "#FFFFFF");
 });
+
+test("PositionZ orders siblings: a negative Z is painted behind", () => {
+  const s = new Scope(context({}));
+  const node = buildNode({ BlockType: "canvas", Width: 200, Height: 100, Items: [
+    { BlockType: "text", Source: "Signature", FontSize: 20 },
+    { BlockType: "text", Source: "SURNAME", FontSize: 40, PositionY: 20, PositionZ: -1 },
+  ] }, s, { text: fixedText, dirs: [] })!;
+  measure(node, noImages);
+  arrange(node, 0, 0, 200, 100);
+  const texts = collectDrawOps(node, noImages).flatMap((op) => op.kind === "text" ? [op.text] : []);
+  assert.deepEqual(texts, ["SURNAME", "Signature"]);
+});

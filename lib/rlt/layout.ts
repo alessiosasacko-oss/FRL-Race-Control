@@ -40,6 +40,8 @@ export type LNode = {
   radius: [number, number, number, number];
   rotation: number;
   positionX: number; positionY: number;
+  /** PositionZ: drawing order among siblings (lower is painted first, i.e. further back). */
+  positionZ: number;
   children: LNode[];
   // panels
   vertical: boolean; spacing: number; reverse: boolean;
@@ -198,7 +200,7 @@ function baseNode(kind: LNode["kind"], block: RawBlock, scope: Scope, dirs: stri
     backgroundColorize: colorizeOptions(getProp(block, "ColorizeBackground"), scope, dirs),
     radius,
     rotation: 0,
-    positionX: number("PositionX", 0), positionY: number("PositionY", 0),
+    positionX: number("PositionX", 0), positionY: number("PositionY", 0), positionZ: number("PositionZ", 0),
     children: [],
     vertical: false, spacing: 0, reverse: false,
     text: "", font: "", fontSize: 0, color: "", textAlign: null, textRotation: 0, textRotateAroundCenter: false, metrics: null,
@@ -799,7 +801,11 @@ export function collectDrawOps(node: LNode, images: ImageSizes, out: DrawOp[] = 
     }
     default: break;
   }
-  for (const child of node.children) collectDrawOps(child, images, out, opacity, clip);
+  // Siblings are painted by PositionZ (stable): the theme puts e.g. the surname behind the signature.
+  const ordered = node.children.some((child) => child.positionZ !== 0)
+    ? node.children.map((child, index) => ({ child, index })).sort((a, b) => a.child.positionZ - b.child.positionZ || a.index - b.index).map((entry) => entry.child)
+    : node.children;
+  for (const child of ordered) collectDrawOps(child, images, out, opacity, clip);
   return out;
 }
 
