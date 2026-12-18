@@ -101,6 +101,8 @@ export type FrlRltAssets = {
   flag(driverFlag: string): string | null;
   driverImage(driverId: number): string | null;
   frlLogo: string | null;
+  /** Logo of the league's championship (F1 … F6); falls back to the FRL logo. */
+  leagueLogo?: string | null;
 };
 
 function rowPosition(row: ResultRowView) {
@@ -224,13 +226,13 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
     IsHaveRacingClass: false,
     RacingClass: null,
   };
-  const Season = frlSeasonObject({ leagueCode: league.code, seasonName: race.season.name, year: date.getUTCFullYear(), round: race.round }, accentColor, assets.frlLogo);
+  const Season = frlSeasonObject({ leagueCode: league.code, seasonName: race.season.name, year: date.getUTCFullYear(), round: race.round }, accentColor, assets.frlLogo, assets.leagueLogo ?? null);
   const Event = { Name: race.name, Track: Session.Track, Date: race.scheduledAt, DateLocal: race.scheduledAt, RoundNumber: race.round, Position: race.round, IsChampionshipStatus: true };
   return { Session, Season, Event };
 }
 
-/** RLT `Season`: names, league colours and the FRL logo in place of championship logos. */
-export function frlSeasonObject(input: { leagueCode: string; seasonName: string; year: number; round: number }, accentColor: string, frlLogo: string | null) {
+/** RLT `Season`: names, league colours, the FRL logo as championship and the league's F-logo as league logo. */
+export function frlSeasonObject(input: { leagueCode: string; seasonName: string; year: number; round: number }, accentColor: string, frlLogo: string | null, leagueLogo: string | null = null) {
   return {
     Name: `${input.leagueCode} ${input.seasonName}`.trim(),
     FullName: input.seasonName,
@@ -240,7 +242,8 @@ export function frlSeasonObject(input: { leagueCode: string; seasonName: string;
     SecondaryColor: accentColor,
     TertiaryColor: "#000000",
     Championship: { Name: input.leagueCode, LogotypePath: frlLogo, DarkLogotypePath: frlLogo, LightLogotypePath: frlLogo },
-    LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: frlLogo },
+    // The theme draws the league logo in its header slot: the league's own F-logo, else the FRL logo.
+    LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: leagueLogo ?? frlLogo },
     MainLeagueCategory: { Name: input.leagueCode, ShortName: input.leagueCode, Color: accentColor, SecondaryColor: "#FFFFFF" },
     SeasonCurrentNumberEventExcludingNonChampionship: input.round,
   };

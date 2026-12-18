@@ -77,20 +77,36 @@ export class RltTextEngine implements TextMeasurer {
   }
 
   /**
-   * Only free substitute fonts are drawn. Original faces shipped inside a theme are
-   * never loaded; names without a substitute use the fallback font.
+   * The theme's own font file is used when the theme ships it (with the calibrated box
+   * metrics from the font map, if any); otherwise the free substitute, else the fallback.
    */
   private face(name: string): Face {
     const cached = this.faces.get(name);
     if (cached) return cached;
     const substitute = this.theme.fonts[name] ?? null;
     let face = this.fallback;
-    if (substitute) {
+    const original = this.theme.useOriginalFonts ? this.originalFont(name) : null;
+    if (original) {
+      face = faceFor(original, null);
+      if (substitute) {
+        const em = substitute.unitsPerEm || 1000;
+        face = { ...face, ascender: substitute.ascender / em, descender: Math.abs(substitute.descender) / em, baseline: (substitute.baseline ?? substitute.ascender) / em };
+      }
+    } else if (substitute) {
       const font = loadFontFile(path.join(this.theme.fontFilesDir, substitute.file));
       if (font) face = faceFor(font, substitute);
     }
     this.faces.set(name, face);
     return face;
+  }
+
+  private originalFont(name: string): Font | null {
+    const dir = path.join(this.theme.dir, "fonts");
+    for (const extension of [".ttf", ".otf", ".TTF", ".OTF"]) {
+      const file = path.join(dir, name + extension);
+      if (existsSync(file)) return loadFontFile(file);
+    }
+    return null;
   }
 
   /** Splits text into runs that the face can draw, using the fallback for missing glyphs. */
