@@ -176,14 +176,19 @@ export async function renderFrlQualifying(input: { raceId: number; leagueId: num
   const session = view.sessions.find((value) => value.session === "QUALIFYING" && value.publicationStatus === "PUBLISHED");
   if (!session) throw new Error("RLT_SESSION_NOT_PUBLISHED");
   if (!session.results.length) throw new Error("RLT_NO_RESULTS");
+  return drawQualifying(view, session, input.kind);
+}
+
+async function drawQualifying(view: RaceResultsView, session: ResultSessionView, kind: "qualifying" | "pole" | "top3", seasonLabel?: string) {
   const { theme } = await activeRltTheme();
   const assets = await loadAssets(session.results.map((row) => ({ teamId: row.representedTeam.id, logoUrl: row.representedTeam.logoUrl, flag: row.driver.flag })), view.race.season.league.code);
   const teamNames = new Map(session.results.map((row) => [row.representedTeam.id, row.representedTeam.name]));
   const refs = assetRefs(assets, theme, teamNames, new Date(view.race.scheduledAt).getUTCFullYear());
   const race = frlRaceSessionData(view, { ...session, results: [] }, refs, leagueAccentColor(view.race.season.league));
+  if (seasonLabel) race.Season.Name = seasonLabel;
   const Session = frlQualifyingSessionData(view, session, refs, false);
   const Event = { ...race.Event, Position: view.race.round, IsChampionshipStatus: true };
-  return drawWithTheme(theme, input.kind, { Session, Season: race.Season, Event }, assets);
+  return drawWithTheme(theme, kind, { Session, Season: race.Season, Event }, assets);
 }
 
 /** Drivers' or constructors' championship of a league's current season (or the given one). */
@@ -259,13 +264,21 @@ export async function renderFrlRaceClassification(input: { raceId: number; leagu
  * Invented race with the league's real drivers, teams, logos and flags – only drawn,
  * never stored. The header says "TESTERGEBNIS" so the picture cannot pass as real.
  */
-export async function renderFrlDemoClassification(input: { leagueId: number }): Promise<RltRenderedGraphic> {
+export type FrlDemoKind = "race" | "qualifying" | "pole" | "top3";
+
+/**
+ * Test graphic with the league's current drivers and an invented result, so every layout can be
+ * checked before a real session exists. Nothing is stored.
+ */
+export async function renderFrlDemoClassification(input: { leagueId: number; kind?: FrlDemoKind }): Promise<RltRenderedGraphic> {
+  const kind = input.kind ?? "race";
   const page = await getChampionshipPageData({ q: "", leagueId: input.leagueId, table: "drivers" });
   const season = page.selectedSeason;
   if (!season) throw new Error("RLT_NO_SEASON");
   const drivers = page.drivers.filter((standing) => standing.driver.team).slice(0, 20);
   if (!drivers.length) throw new Error("RLT_NO_DRIVERS");
-  const order = demoOrder(drivers.length);
+  const qualifying = kind !== "race";
+  const order = demoOrder(drivers.length, qualifying ? 11 : 7);
   const grid = demoOrder(drivers.length, 11).map((value) => value + 1);
   const points = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
   const fastestIndex = Math.min(3, drivers.length - 1);
@@ -273,19 +286,21 @@ export async function renderFrlDemoClassification(input: { leagueId: number }): 
     const standing = drivers[driverIndex];
     const team = standing.driver.team!;
     const position = index + 1;
-    const dnf = drivers.length > 12 && position === drivers.length - 1;
+    const dnf = !qualifying && drivers.length > 12 && position === drivers.length - 1;
+    const qualifyingTimeMs = 101_874 + index * 163 + (index % 4) * 37;
     return {
       id: -position, driverId: standing.driver.id, representedTeamId: team.id, expectedDriverId: null,
-      position, finalPosition: position, startingPosition: grid[index],
+      position, finalPosition: position, startingPosition: qualifying ? position : grid[index],
       baseStatus: "FINISHED", status: dnf ? "DNF" : "FINISHED",
-      gapToWinnerMs: index ? index * 2_843 + (index % 3) * 417 : null, gapToPreviousMs: null,
-      lapsBehind: drivers.length > 12 && position === drivers.length - 2 ? 1 : 0,
-      totalTimeMs: index ? null : 3_412_587, adjustedTimeMs: index ? null : 3_412_587,
-      fastestLapMs: 103_412 + ((index * 389) % 2_100), fastestLap: index === fastestIndex,
-      qualifyingTimeMs: null, qualifyingLaps: null, q1TimeMs: null, q1Laps: null, q2TimeMs: null, q2Laps: null, q3TimeMs: null, q3Laps: null,
-      tireCompound: null, polePosition: false, lapsCompleted: dnf ? 18 : 33, classifiedPercentage: null,
+      gapToWinnerMs: !qualifying && index ? index * 2_843 + (index % 3) * 417 : null, gapToPreviousMs: null,
+      lapsBehind: !qualifying && drivers.length > 12 && position === drivers.length - 2 ? 1 : 0,
+      totalTimeMs: qualifying || index ? null : 3_412_587, adjustedTimeMs: qualifying || index ? null : 3_412_587,
+      fastestLapMs: qualifying ? qualifyingTimeMs : 103_412 + ((index * 389) % 2_100), fastestLap: !qualifying && index === fastestIndex,
+      qualifyingTimeMs: qualifying ? qualifyingTimeMs : null, qualifyingLaps: qualifying ? 8 + (index % 5) : null,
+      q1TimeMs: null, q1Laps: null, q2TimeMs: null, q2Laps: null, q3TimeMs: null, q3Laps: null,
+      tireCompound: qualifying ? "SOFT" : null, polePosition: qualifying && index === 0, lapsCompleted: qualifying ? 8 + (index % 5) : dnf ? 18 : 33, classifiedPercentage: null,
       penaltySeconds: 0, licensePoints: 0, gridPenalty: 0, effectivePenaltyMs: 0, notes: null, substitute: false,
-      racePoints: points[index] ?? 0, bonusPoints: index === fastestIndex && index < 10 ? 1 : 0, teamPoints: 0,
+      racePoints: qualifying ? 0 : points[index] ?? 0, bonusPoints: !qualifying && index === fastestIndex && index < 10 ? 1 : 0, teamPoints: 0,
       driver: { id: standing.driver.id, name: standing.driver.name, number: standing.driver.number, flag: standing.driver.flag, imageUrl: standing.driver.imageUrl },
       representedTeam: { id: team.id, name: team.name, shortName: team.shortName, color: team.color, logoUrl: team.logoUrl },
       expectedDriver: null, penaltyApplications: [],
@@ -300,8 +315,13 @@ export async function renderFrlDemoClassification(input: { leagueId: number }): 
     },
     sessions: [],
   } as unknown as RaceResultsView;
-  const session = { id: 0, session: "RACE", publicationStatus: "PUBLISHED", results } as unknown as ResultSessionView;
-  return drawRace(view, session, `${season.league.code} TESTERGEBNIS`);
+  const label = `${season.league.code} TESTERGEBNIS`;
+  if (kind === "race") {
+    const session = { id: 0, session: "RACE", publicationStatus: "PUBLISHED", results } as unknown as ResultSessionView;
+    return drawRace(view, session, label);
+  }
+  const session = { id: 0, session: "QUALIFYING", publicationStatus: "PUBLISHED", results } as unknown as ResultSessionView;
+  return drawQualifying(view, session, kind, label);
 }
 
 /** A fixed shuffle so the test picture is the same every time. */
