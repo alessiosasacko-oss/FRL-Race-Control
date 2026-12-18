@@ -174,8 +174,8 @@ function buildStaffGuide(roles: readonly Role[]): GuideStep[] {
   steps.push({
     id: "results-event",
     icon: "calendar",
-    title: "1. Event wählen",
-    text: "Saison und Rennwochenende auswählen, dann „Event öffnen“.",
+    title: "1. Rennen wählen",
+    text: "Alle Rennwochenenden der aktiven Saison stehen als Karten da. Das Rennen antippen, das eingetragen werden soll – das fällige ist hervorgehoben.",
     points: [],
     route: "/admin/results",
     target: "results-event",
@@ -184,8 +184,8 @@ function buildStaffGuide(roles: readonly Role[]): GuideStep[] {
   steps.push({
     id: "results-sessions",
     icon: "flag",
-    title: "2. Liga & Session antippen",
-    text: "Jede Liga (F1 bis F6) hat ihre Kacheln für Qualifying und Rennen. Der Punkt zeigt den Stand: offen, Entwurf oder veröffentlicht.",
+    title: "2. Liga wählen",
+    text: "Danach die Liga (F1 bis F7) antippen. Oben wechselst du dann mit zwei Knöpfen zwischen Qualifying und Rennen. Der Punkt zeigt den Stand: offen, Entwurf oder veröffentlicht.",
     points: [],
     route: "/admin/results",
     target: "results-sessions",
