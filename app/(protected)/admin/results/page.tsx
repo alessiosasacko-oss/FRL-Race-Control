@@ -292,7 +292,7 @@ function LeaguePicker({ race, leagueHref }: { race: ResultCenterRace; leagueHref
   );
 }
 
-/** Step 3: one league of one weekend – session switch on top, the editor across the full width. */
+/** Step 3: one league of one weekend – the race card on top with the session switch in it, the editor across the full width. */
 async function ResultWorkspace({ race, league, seasonId, session: requested, importStamp, leagueHref }: {
   race: ResultCenterRace;
   league: ResultCenterLeague;
@@ -308,7 +308,7 @@ async function ResultWorkspace({ race, league, seasonId, session: requested, imp
   const index = Math.max(0, data.weekendLeagueResults.findIndex((entry) => entry.league.id === league.id));
   const accent = leagueAccentColor(league, index);
   const sessionSwitch = (
-      <nav aria-label="Session wählen" className="grid min-w-0 gap-1.5 rounded-2xl border border-slate-800 bg-[var(--color-card)] p-1.5 lg:max-w-3xl" style={{ gridTemplateColumns: `repeat(${league.sessions.length}, minmax(0, 1fr))` }}>
+      <nav aria-label="Session wählen" className="grid min-h-16 min-w-0 items-stretch gap-1.5 rounded-xl border border-slate-800 bg-black/25 p-1.5" style={{ gridTemplateColumns: `repeat(${league.sessions.length}, minmax(0, 1fr))` }}>
         {league.sessions.map((entry) => {
           const current = entry.session === session;
           return (

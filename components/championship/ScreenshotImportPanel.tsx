@@ -190,8 +190,8 @@ export default function ScreenshotImportPanel({
     readFilesRef.current = readFiles;
   });
 
-  // Unless opened or closed by hand, it stays open while there are read images or a summary.
-  const expanded = dragging || creating || (open ?? (shots.length > 0 || Boolean(result)));
+  // A thin bar until tapped (or images are dropped / pasted); stays open while images are read here.
+  const expanded = dragging || creating || (open ?? shots.length > 0);
 
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
@@ -205,7 +205,7 @@ export default function ScreenshotImportPanel({
       onDragOver={(event) => { if (visionReady && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={onDrop}
-      className={`relative overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-card)] transition ${expanded ? "p-4 sm:p-5" : "px-3 py-1.5"} ${dragging ? "border-[var(--league-color)] ring-2 ring-[var(--league-color)]/40" : "border-slate-800"}`}
+      className={`relative overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-card)] transition ${expanded ? "p-4 sm:p-5" : "px-3 py-0.5"} ${dragging ? "border-[var(--league-color)] ring-2 ring-[var(--league-color)]/40" : "border-slate-800"}`}
       style={{ "--league-color": accent } as AccentStyle}
     >
       {dragging ? (
@@ -223,7 +223,7 @@ export default function ScreenshotImportPanel({
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--league-color)_18%,transparent)] text-[var(--league-color)]"><ScanText size={18} /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-black uppercase tracking-[0.04em] text-white">Screenshots einlesen · {leagueLabel}</span>
-          {expanded ? null : <span className="block truncate text-xs text-slate-400">Antippen oder Bilder hierher ziehen</span>}
+          {expanded ? null : <span className="block truncate text-xs text-slate-400">{result ? `${result.message} · ` : ""}Antippen oder Bilder hierher ziehen</span>}
         </span>
         <ChevronDown size={18} className={`shrink-0 text-slate-400 transition ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>

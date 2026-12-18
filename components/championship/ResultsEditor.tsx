@@ -24,6 +24,8 @@ import {
   Trash2,
   Undo2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   QualifyingFormat,
@@ -86,7 +88,7 @@ type ResultsEditorProps = {
   session: ResultSession;
   /** "Screenshots einlesen" – shown right below the league / session card */
   importPanel?: ReactNode;
-  /** Qualifying / Sprint / Rennen switch, shown right under the race header. */
+  /** Qualifying / Sprint / Rennen switch, shown in the race header in place of the session tile. */
   sessionSwitch?: ReactNode;
 };
 
@@ -130,6 +132,9 @@ type HistoricalPenaltySummary = {
 
 type EditorViewport = "desktop" | "mobile" | null;
 const desktopEditorQuery = "(min-width: 1024px)";
+/** Zoom steps for the driver table: smaller shows more rows at once. */
+const TABLE_ZOOMS = [0.6, 0.7, 0.8, 0.9, 1] as const;
+const TABLE_ZOOM_KEY = "frl.results.tableZoom";
 
 function subscribeEditorViewport(onStoreChange: () => void): () => void {
   const media = window.matchMedia(desktopEditorQuery);
@@ -418,6 +423,26 @@ export default function ResultsEditor({
   const [confirmLockedEdit, setConfirmLockedEdit] = useState(false);
   const rowDragRef = useRef<{ source: string; target: string } | null>(null);
   const [rowDrag, setRowDrag] = useState<{ source: string; target: string } | null>(null);
+  // Table zoom, remembered on this device.
+  const [tableZoom, setTableZoom] = useState<number>(1);
+  useEffect(() => {
+    try {
+      const stored = Number(window.localStorage.getItem(TABLE_ZOOM_KEY));
+      if ((TABLE_ZOOMS as readonly number[]).includes(stored)) setTableZoom(stored);
+    } catch {
+      // Storage unavailable: 100 %.
+    }
+  }, []);
+  const changeTableZoom = (step: number) => {
+    const index = Math.max(0, Math.min(TABLE_ZOOMS.length - 1, (TABLE_ZOOMS as readonly number[]).indexOf(tableZoom) + step));
+    const next = TABLE_ZOOMS[index];
+    setTableZoom(next);
+    try {
+      window.localStorage.setItem(TABLE_ZOOM_KEY, String(next));
+    } catch {
+      // Not remembered – still applied.
+    }
+  };
   const [removedRow, setRemovedRow] = useState<{
     row: RowState;
     index: number;
@@ -916,7 +941,7 @@ export default function ResultsEditor({
 
   return (
     <div className="space-y-6">
-      <ResultsContextHeader race={data.selected.race} session={session} raceDate={raceDate} published={published} dirty={dirty} pending={pending} lastSavedLabel={lastSavedLabel} actions={<>
+      <ResultsContextHeader race={data.selected.race} session={session} raceDate={raceDate} published={published} dirty={dirty} pending={pending} lastSavedLabel={lastSavedLabel} sessionSwitch={sessionSwitch} actions={<>
             <button
               form="result-editor-form"
               name="intent"
@@ -936,8 +961,6 @@ export default function ResultsEditor({
               {publishLabel}
             </button>
           </>} />
-
-      {sessionSwitch}
 
       {importPanel}
 
@@ -1050,11 +1073,20 @@ export default function ResultsEditor({
           Veröffentlichen
         </button>
 
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-bold text-slate-300">{rows.length} Fahrer</p>
+          <div role="group" aria-label="Tabellengröße" className="flex items-center gap-1 rounded-xl border border-slate-800 bg-black/20 p-1">
+            <button type="button" onClick={() => changeTableZoom(-1)} disabled={tableZoom === TABLE_ZOOMS[0]} aria-label="Verkleinern – mehr Fahrer auf einmal sehen" className="grid size-11 place-items-center rounded-lg text-slate-200 hover:bg-white/5 disabled:opacity-30"><ZoomOut size={18} /></button>
+            <span className="w-14 text-center text-sm font-black tabular-nums text-white" aria-live="polite">{Math.round(tableZoom * 100)} %</span>
+            <button type="button" onClick={() => changeTableZoom(1)} disabled={tableZoom === TABLE_ZOOMS[TABLE_ZOOMS.length - 1]} aria-label="Vergrößern" className="grid size-11 place-items-center rounded-lg text-slate-200 hover:bg-white/5 disabled:opacity-30"><ZoomIn size={18} /></button>
+          </div>
+        </div>
+
         {editorViewport !== "mobile" ? <div
-          className="hidden max-h-[68vh] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-background-elevated)] shadow-[var(--shadow-card)] lg:block"
+          className="hidden max-h-[calc(100dvh-5rem)] overflow-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-background-elevated)] shadow-[var(--shadow-card)] lg:block"
           onKeyDown={handleTableKeyDown}
         >
-          <table className="min-w-[980px] w-full border-collapse text-sm">
+          <table className="min-w-[980px] w-full border-collapse text-sm" style={{ zoom: tableZoom }}>
             <thead className="sticky top-0 z-20 bg-[var(--color-background-elevated)] text-left text-[0.68rem] uppercase tracking-[0.13em] text-[var(--color-text-muted)] shadow-lg">
               <tr>
                 <th className="sticky left-0 z-30 w-20 bg-[var(--color-background-elevated)] px-3 py-3">
@@ -1108,7 +1140,7 @@ export default function ResultsEditor({
           </table>
         </div> : null}
 
-        {editorViewport !== "desktop" ? <div className="space-y-4 lg:hidden">
+        {editorViewport !== "desktop" ? <div className="space-y-4 lg:hidden" style={{ zoom: tableZoom }}>
           {rows.map((row, index) => (
               <MobileRow
                 key={row.key}
