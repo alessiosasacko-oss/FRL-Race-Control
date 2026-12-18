@@ -86,6 +86,8 @@ type ResultsEditorProps = {
   session: ResultSession;
   /** "Screenshots einlesen" – shown right below the league / session card */
   importPanel?: ReactNode;
+  /** Qualifying / Sprint / Rennen switch, shown right under the race header. */
+  sessionSwitch?: ReactNode;
 };
 
 type RowState = {
@@ -380,6 +382,7 @@ export default function ResultsEditor({
   data,
   session,
   importPanel,
+  sessionSwitch,
 }: ResultsEditorProps) {
   const existingSession = data.selected?.sessions.find(
     (item) => item.session === session,
@@ -933,6 +936,8 @@ export default function ResultsEditor({
               {publishLabel}
             </button>
           </>} />
+
+      {sessionSwitch}
 
       {importPanel}
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Flag, Trophy } from "lucide-react";
+import { CheckCircle2, ChevronRight, Flag, Trophy } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import ResultsEditor from "@/components/championship/ResultsEditor";
 import ScreenshotImportPanel from "@/components/championship/ScreenshotImportPanel";
@@ -90,17 +90,20 @@ export default async function ResultsAdminPage({ searchParams }: ResultsAdminPag
   return (
     <AppLayout>
       <div className="page-stack page-accent-results min-w-0">
-        <PageHeader
-          title="Ergebnis-Center"
-          eyebrow={season ? `${season.name}${season.archived ? " · Archiv" : " · aktive Saison"}` : "Timing & classification"}
-          subtitle={race ? undefined : "Rennen wählen, dann die Liga, dann Qualifying und Rennen eintragen. Fahrer-WM, Team-WM und Gesamt-Team-WM rechnen sich danach automatisch neu."}
-          icon={Flag}
-        >
-          <Link href="/championship" className="wizard-secondary-button">
-            <Trophy size={17} />
-            WM ansehen
-          </Link>
-        </PageHeader>
+        {/* Only on the race overview: once a race is open the steps and the race itself are the header. */}
+        {race ? null : (
+          <PageHeader
+            title="Ergebnis-Center"
+            eyebrow={season ? `${season.name}${season.archived ? " · Archiv" : " · aktive Saison"}` : "Timing & classification"}
+            subtitle={race ? undefined : "Rennen wählen, dann die Liga, dann Qualifying und Rennen eintragen. Fahrer-WM, Team-WM und Gesamt-Team-WM rechnen sich danach automatisch neu."}
+            icon={Flag}
+          >
+            <Link href="/championship" className="wizard-secondary-button">
+              <Trophy size={17} />
+              WM ansehen
+            </Link>
+          </PageHeader>
+        )}
 
         <Steps race={race} league={league} base={`${base}${seasonParam ? `?${seasonParam.slice(0, -1)}` : ""}`} raceHref={raceHref} />
 
@@ -120,7 +123,6 @@ export default async function ResultsAdminPage({ searchParams }: ResultsAdminPag
             session={resultSessionInputSchema.catch(ResultSession.Qualifying).parse(first(params.session))}
             importStamp={/^\d{1,15}$/.test(first(params.import) ?? "") ? first(params.import)! : ""}
             leagueHref={leagueHref}
-            backHref={raceHref(race.id)}
           />
         )}
       </div>
@@ -291,14 +293,13 @@ function LeaguePicker({ race, leagueHref }: { race: ResultCenterRace; leagueHref
 }
 
 /** Step 3: one league of one weekend – session switch on top, the editor across the full width. */
-async function ResultWorkspace({ race, league, seasonId, session: requested, importStamp, leagueHref, backHref }: {
+async function ResultWorkspace({ race, league, seasonId, session: requested, importStamp, leagueHref }: {
   race: ResultCenterRace;
   league: ResultCenterLeague;
   seasonId: number;
   session: ResultSession;
   importStamp: string;
   leagueHref: (raceId: number, leagueId: number, session: ResultSession) => string;
-  backHref: string;
 }) {
   const session = league.sessions.some((entry) => entry.session === requested) ? requested : ResultSession.Qualifying;
   const data = await getResultAdminData(race.id, league.id, seasonId);
@@ -306,49 +307,34 @@ async function ResultWorkspace({ race, league, seasonId, session: requested, imp
   if (!selected) notFound();
   const index = Math.max(0, data.weekendLeagueResults.findIndex((entry) => entry.league.id === league.id));
   const accent = leagueAccentColor(league, index);
+  const sessionSwitch = (
+      <nav aria-label="Session wählen" className="grid min-w-0 gap-1.5 rounded-2xl border border-slate-800 bg-[var(--color-card)] p-1.5 lg:max-w-3xl" style={{ gridTemplateColumns: `repeat(${league.sessions.length}, minmax(0, 1fr))` }}>
+        {league.sessions.map((entry) => {
+          const current = entry.session === session;
+          return (
+            <Link
+              key={entry.session}
+              href={leagueHref(race.id, league.id, entry.session)}
+              aria-current={current ? "page" : undefined}
+              className={`flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl px-2 text-center transition ${current ? "bg-[var(--league-color)] text-black shadow" : "text-slate-200 hover:bg-white/5"}`}
+            >
+              <span className="max-w-full truncate text-sm font-black">{sessionShort[entry.session]}</span>
+              <span className={`flex items-center gap-1 text-[0.68rem] font-semibold ${current ? "text-black/70" : "text-slate-400"}`}>
+                {current ? null : <span className="status-dot" data-state={statusDot[entry.status]} />}
+                {statusLabels[entry.status]}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+  );
   return (
     <section className="min-w-0" style={{ "--league-color": accent } as AccentStyle}>
-      <div className="surface-panel mb-5 grid min-w-0 gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href={backHref} aria-label="Zurück zur Ligawahl" className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-700 text-slate-200 hover:bg-white/5">
-            <ArrowLeft size={18} />
-          </Link>
-          <span className="grid h-11 min-w-14 shrink-0 place-items-center rounded-xl bg-[var(--league-color)] px-2 text-lg font-black text-black">
-            {leagueShortLabel(league.code)}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-black text-white">{roundLabel(race.round)} · {race.name}</p>
-            <p className="flex min-w-0 items-center gap-1.5 truncate text-xs text-slate-400">
-              <CalendarDays size={13} className="shrink-0" aria-hidden="true" />
-              <span className="truncate">{raceDate(race)}</span>
-            </p>
-          </div>
-        </div>
-        <nav aria-label="Session wählen" className="grid min-w-0 gap-1.5 rounded-2xl border border-slate-800 bg-black/20 p-1.5" style={{ gridTemplateColumns: `repeat(${league.sessions.length}, minmax(0, 1fr))` }}>
-          {league.sessions.map((entry) => {
-            const current = entry.session === session;
-            return (
-              <Link
-                key={entry.session}
-                href={leagueHref(race.id, league.id, entry.session)}
-                aria-current={current ? "page" : undefined}
-                className={`flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl px-2 text-center transition ${current ? "bg-[var(--league-color)] text-black shadow" : "text-slate-200 hover:bg-white/5"}`}
-              >
-                <span className="max-w-full truncate text-sm font-black">{sessionShort[entry.session]}</span>
-                <span className={`flex items-center gap-1 text-[0.68rem] font-semibold ${current ? "text-black/70" : "text-slate-400"}`}>
-                  {current ? null : <span className="status-dot" data-state={statusDot[entry.status]} />}
-                  {statusLabels[entry.status]}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-
       <ResultsEditor
         key={`${race.id}:${league.id}:${session}:${importStamp}`}
         data={data}
         session={session}
+        sessionSwitch={sessionSwitch}
         importPanel={
           <ScreenshotImportPanel
             raceId={race.id}
