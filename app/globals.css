@@ -198,6 +198,36 @@ body::before {
   padding-inline: 0.75rem;
 }
 
+/* Sidebar list: a slim scrollbar instead of the wide Windows one with arrows; none when collapsed
+   (the wheel and touchpad still scroll). Scoped to the desktop sidebar only. */
+.app-sidebar .sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-text-muted) 35%, transparent) transparent;
+}
+
+.app-sidebar .sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.app-sidebar .sidebar-nav::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-muted) 35%, transparent);
+}
+
+.app-sidebar .sidebar-nav::-webkit-scrollbar-track,
+.app-sidebar .sidebar-nav::-webkit-scrollbar-button {
+  display: none;
+  background: transparent;
+}
+
+.app-sidebar[data-collapsed="true"] .sidebar-nav {
+  scrollbar-width: none;
+}
+
+.app-sidebar[data-collapsed="true"] .sidebar-nav::-webkit-scrollbar {
+  display: none;
+}
+
 .theme-root[data-navigation-groups="compact"] .sidebar-group-label {
   display: none;
 }
