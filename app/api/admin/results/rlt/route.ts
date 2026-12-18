@@ -21,7 +21,7 @@ const TYPES = ["race", "qualifying", "pole", "top3", "drivers", "teams"] as cons
  * Test view of the RLT-theme graphics: /api/admin/results/rlt?raceId=56&league=F2
  * (optionally &sprint=1), &type=qualifying|pole|top3 for qualifying graphics,
  * ?type=drivers|teams&league=F2 for the championship, or an invented race with the league's drivers:
- * /api/admin/results/rlt?demo=1&league=F2. Returns the PNG inline; nothing is stored or posted.
+ * /api/admin/results/rlt?demo=1&league=F2 (with &type=qualifying|pole|top3 for qualifying tests). Returns the PNG inline; nothing is stored or posted.
  */
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -43,7 +43,9 @@ export async function GET(request: Request) {
   if (!Number.isSafeInteger(leagueId) || leagueId <= 0) return Response.json({ message: "Ungültige Liga." }, { status: 400 });
   try {
     const graphic = demo
-      ? await renderFrlDemoClassification({ leagueId })
+      ? standings
+        ? await renderFrlStandings({ leagueId, kind: type })
+        : await renderFrlDemoClassification({ leagueId, kind: type })
       : type === "drivers" || type === "teams"
         ? await renderFrlStandings({ leagueId, kind: type })
         : type === "race"

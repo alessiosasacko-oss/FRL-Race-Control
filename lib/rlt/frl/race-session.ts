@@ -231,8 +231,9 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
   return { Session, Season, Event };
 }
 
-/** RLT `Season`: names, league colours, the FRL logo as championship and the league's F-logo as league logo. */
+/** RLT `Season`: names, league colours and the league's F-logo (else the FRL logo) as championship logo. */
 export function frlSeasonObject(input: { leagueCode: string; seasonName: string; year: number; round: number }, accentColor: string, frlLogo: string | null, leagueLogo: string | null = null) {
+  const championship = leagueLogo ?? frlLogo;
   return {
     Name: `${input.leagueCode} ${input.seasonName}`.trim(),
     FullName: input.seasonName,
@@ -241,9 +242,10 @@ export function frlSeasonObject(input: { leagueCode: string; seasonName: string;
     Color: accentColor,
     SecondaryColor: accentColor,
     TertiaryColor: "#000000",
-    Championship: { Name: input.leagueCode, LogotypePath: frlLogo, DarkLogotypePath: frlLogo, LightLogotypePath: frlLogo },
-    // The theme draws the league logo in its header slot: the league's own F-logo, else the FRL logo.
-    LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: leagueLogo ?? frlLogo },
+    // Championship logo = the league's own F-logo (FRL logo as fallback). Each layout sizes this slot itself;
+    // LeagueInfo.LeagueLogo would force one fixed height on every layout, so it stays empty.
+    Championship: { Name: input.leagueCode, LogotypePath: championship, DarkLogotypePath: championship, LightLogotypePath: championship },
+    LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: null },
     MainLeagueCategory: { Name: input.leagueCode, ShortName: input.leagueCode, Color: accentColor, SecondaryColor: "#FFFFFF" },
     SeasonCurrentNumberEventExcludingNonChampionship: input.round,
   };

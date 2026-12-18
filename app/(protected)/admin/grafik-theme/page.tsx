@@ -1,24 +1,23 @@
-import { ExternalLink, ImageIcon, ShieldCheck } from "lucide-react";
+import { ImageIcon, ShieldCheck } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
+import RltPreviewTests from "@/components/admin/RltPreviewTests";
 import RltThemeUpload from "@/components/admin/RltThemeUpload";
 import PageHeader from "@/components/ui/PageHeader";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
+import { getPrismaClient } from "@/lib/db/prisma";
 import { getActiveThemeMeta } from "@/lib/rlt/frl/theme-store";
 
 export const dynamic = "force-dynamic";
-
-const PREVIEWS = [
-  { label: "Testergebnis F2", href: "/api/admin/results/rlt?demo=1&league=F2" },
-  { label: "Fahrer-WM F2", href: "/api/admin/results/rlt?type=drivers&league=F2" },
-  { label: "Team-WM F2", href: "/api/admin/results/rlt?type=teams&league=F2" },
-];
 
 const BUNDLED = { name: "F1 2024 Theme", author: "Dark373", version: "1.5.1", credit: "Grafik-Theme „F1 2024 Theme“ von Dark373 (GPL-3.0)." };
 
 export default async function GraphicThemePage() {
   await requirePermission(Permission.ManageResults);
-  const uploaded = await getActiveThemeMeta();
+  const [uploaded, leagues] = await Promise.all([
+    getActiveThemeMeta(),
+    getPrismaClient().league.findMany({ where: { active: true }, orderBy: [{ displayOrder: "asc" }, { code: "asc" }], select: { id: true, code: true, name: true } }),
+  ]);
   const active = uploaded ?? BUNDLED;
   const date = uploaded ? new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(uploaded.uploadedAt)) : null;
   return (
@@ -38,26 +37,20 @@ export default async function GraphicThemePage() {
               <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-300" />
               <span className="min-w-0">{active.credit} Dieser Hinweis steht in der App neben den Grafiken.</span>
             </p>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {PREVIEWS.map((preview) => (
-                <a key={preview.href} href={preview.href} target="_blank" rel="noreferrer"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 text-center font-bold text-slate-200 hover:bg-slate-800">
-                  <ExternalLink size={18} className="shrink-0" /> {preview.label}
-                </a>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-slate-500">
-              Quali, Pole und die schnellsten drei eines Rennens: <code className="break-all">/api/admin/results/rlt?raceId=…&amp;league=F2&amp;type=qualifying</code> (oder <code>pole</code>, <code>top3</code>).
-            </p>
           </section>
           <section className="master-card min-w-0">
             <h2 className="text-lg font-black text-white">Theme hochladen</h2>
             <p className="mt-1 text-sm text-slate-400">
               Zip aus Racing League Tools (Ordner <code className="break-all">user/themes</code>), höchstens 50 MB. Die Datei liegt danach in einem privaten
-              Speicher, nur der Server kann sie lesen – sie wird nicht veröffentlicht und nicht weitergegeben. Original-Schriften aus dem Theme werden nicht
-              verwendet; die App zeichnet mit freien Ersatzschriften gleicher Maße.
+              Speicher, nur der Server kann sie lesen – sie wird nicht veröffentlicht und nicht weitergegeben. Die Schriften aus dem Theme werden
+              verwendet, wenn sie im Paket liegen; fehlt eine, nimmt die App eine freie Ersatzschrift gleicher Maße.
             </p>
             <div className="mt-4"><RltThemeUpload hasUploadedTheme={Boolean(uploaded)} /></div>
+          </section>
+          <section className="master-card min-w-0 lg:col-span-2">
+            <h2 className="text-lg font-black text-white">Grafiken testen</h2>
+            <p className="mt-1 text-sm text-slate-400">Liga wählen und eine Grafik antippen – sie wird mit dem aktiven Theme gezeichnet und hier angezeigt.</p>
+            <div className="mt-4"><RltPreviewTests leagues={leagues} /></div>
           </section>
         </div>
       </div>
