@@ -42,13 +42,14 @@ export default function Sidebar({ user, settings, teamChannels = [] }: SidebarPr
 
   return (
     <aside data-collapsed={collapsed ? "true" : "false"} className="app-sidebar sticky top-0 hidden h-dvh w-[16rem] shrink-0 flex-col border-r transition-[width] lg:flex">
-      <div className="px-4 pb-4 pt-5">
-        <div className="flex items-center gap-3">
+      <div className={collapsed ? "px-2 pb-3 pt-4" : "px-4 pb-4 pt-5"}>
+        {/* Collapsed (76 px) the logo and the open button sit on top of each other, so the button stays visible. */}
+        <div className={collapsed ? "flex flex-col items-center gap-2" : "flex items-center gap-3"}>
           <Image
             src="/images/frl-logo.png"
             alt="FRL"
-            width={settings.logoSize === "SMALL" ? 34 : settings.logoSize === "LARGE" ? 50 : 42}
-            height={settings.logoSize === "SMALL" ? 34 : settings.logoSize === "LARGE" ? 50 : 42}
+            width={collapsed ? 34 : settings.logoSize === "SMALL" ? 34 : settings.logoSize === "LARGE" ? 50 : 42}
+            height={collapsed ? 34 : settings.logoSize === "SMALL" ? 34 : settings.logoSize === "LARGE" ? 50 : 42}
             className="rounded-md"
           />
           <p className="sidebar-copy flex min-w-0 items-center gap-2 whitespace-nowrap text-[0.82rem] font-black uppercase leading-none tracking-[0.12em] text-white">
@@ -56,14 +57,14 @@ export default function Sidebar({ user, settings, teamChannels = [] }: SidebarPr
             Race Control
           </p>
           {settings.collapsible ? (
-            <button type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? "Sidebar ausklappen" : "Sidebar einklappen"} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-md text-[var(--color-text-muted)] transition hover:bg-white/5 hover:text-[var(--color-text)]">
+            <button type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? "Sidebar ausklappen" : "Sidebar einklappen"} title={collapsed ? "Sidebar ausklappen" : "Sidebar einklappen"} className={`flex size-11 shrink-0 items-center justify-center rounded-md transition hover:bg-white/5 hover:text-[var(--color-text)] ${collapsed ? "border border-white/10 bg-white/[0.04] text-[var(--color-text)]" : "ml-auto text-[var(--color-text-muted)]"}`}>
               {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>
           ) : null}
         </div>
       </div>
 
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-5 pt-2">
+      <nav className="sidebar-nav flex-1 space-y-6 overflow-y-auto px-3 pb-5 pt-2">
         <SidebarGroup pathname={pathname} label="Rennbetrieb" items={driverNavigationItems.filter((item) => hasPermission(user.roles, item.permission))} />
         {teamChannels.length ? (
           <SidebarGroup
