@@ -650,7 +650,7 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type DrawOp =
   | { kind: "rect"; x: number; y: number; w: number; h: number; color: string; radius: [number, number, number, number]; opacity: number; clip: Rect | null }
   | { kind: "ellipse"; x: number; y: number; w: number; h: number; color: string | null; stroke: { color: string; thickness: number } | null; opacity: number; clip: Rect | null }
-  | { kind: "image"; x: number; y: number; w: number; h: number; image: ImageRef; fit: string; align: [Align, Align]; colorize: Colorize | null; opacity: number; radius: [number, number, number, number]; clip: Rect | null }
+  | { kind: "image"; x: number; y: number; w: number; h: number; image: ImageRef; fit: string; align: [Align, Align]; colorize: Colorize | null; opacity: number; radius: [number, number, number, number]; clip: Rect | null; rotation?: number }
   | { kind: "text"; x: number; y: number; w: number; h: number; baseline: number; text: string; font: string; size: number; color: string; opacity: number; clip: Rect | null };
 
 function intersect(a: Rect | null, b: Rect): Rect {
@@ -702,7 +702,7 @@ export function collectDrawOps(node: LNode, images: ImageSizes, out: DrawOp[] = 
       if (!node.image || cw <= 0 || ch <= 0) break;
       const natural = images.size(node.image);
       if (!natural) break;
-      out.push({ kind: "image", x: cx, y: cy, w: cw, h: ch, image: node.image, fit: node.fillParent ? "crop" : "uniform", align: [node.imageAlign[0] ?? "center", node.imageAlign[1] ?? "center"], colorize: node.imageColorize, opacity, radius: node.radius, clip });
+      out.push({ kind: "image", x: cx, y: cy, w: cw, h: ch, image: node.image, fit: node.fillParent ? "crop" : "uniform", align: [node.imageAlign[0] ?? "center", node.imageAlign[1] ?? "center"], colorize: node.imageColorize, opacity, radius: node.radius, clip, rotation: node.imageRotation });
       break;
     }
     case "shape": {

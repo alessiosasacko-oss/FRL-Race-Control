@@ -48,6 +48,17 @@ function dataUrlBuffer(value: string | null) {
   return comma < 0 ? null : Buffer.from(value.slice(comma + 1), "base64");
 }
 
+/** Themes use a dark logo on light rows (P1/P2); the app keeps one logo, so a black silhouette stands in. */
+async function darkLogo(buffer: Buffer) {
+  try {
+    const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let index = 0; index < data.length; index += 4) { data[index] = 17; data[index + 1] = 17; data[index + 2] = 17; }
+    return await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+  } catch {
+    return null;
+  }
+}
+
 async function flagPng(code: string) {
   try {
     const svg = await readFile(path.join(process.cwd(), "public", "flags", `${code.toLowerCase()}.svg`));
@@ -67,7 +78,10 @@ async function loadAssets(rows: AssetRow[]) {
   const teams = new Map(rows.map((row) => [row.teamId, row.logoUrl]));
   await Promise.all([...teams].map(async ([teamId, url]) => {
     const buffer = dataUrlBuffer(await safeGraphicAssetDataUrl(url).catch(() => null));
-    if (buffer) assets.set(`team:${teamId}`, buffer);
+    if (!buffer) return;
+    assets.set(`team:${teamId}`, buffer);
+    const dark = await darkLogo(buffer);
+    if (dark) assets.set(`team-dark:${teamId}`, dark);
   }));
   const flags = new Set(rows.map((row) => countryCodeFromLegacyFlag(row.flag)).filter((code): code is string => Boolean(code)));
   await Promise.all([...flags].map(async (code) => {
@@ -84,6 +98,7 @@ async function drawRace(view: RaceResultsView, session: ResultSessionView, seaso
   const league = view.race.season.league;
   const data = frlRaceSessionData(view, session, {
     teamLogo: (teamId) => assets.has(`team:${teamId}`) ? `asset:team:${teamId}` : null,
+    teamDarkLogo: (teamId) => assets.has(`team-dark:${teamId}`) ? `asset:team-dark:${teamId}` : null,
     flag: (value) => {
       const code = countryCodeFromLegacyFlag(value);
       return code && assets.has(`flag:${code}`) ? `asset:flag:${code}` : null;
@@ -122,6 +137,7 @@ export async function renderFrlDemoClassification(input: { leagueId: number }): 
   const drivers = page.drivers.filter((standing) => standing.driver.team).slice(0, 20);
   if (!drivers.length) throw new Error("RLT_NO_DRIVERS");
   const order = demoOrder(drivers.length);
+  const grid = demoOrder(drivers.length, 11).map((value) => value + 1);
   const points = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
   const fastestIndex = Math.min(3, drivers.length - 1);
   const results = order.map((driverIndex, index) => {
@@ -131,7 +147,7 @@ export async function renderFrlDemoClassification(input: { leagueId: number }): 
     const dnf = drivers.length > 12 && position === drivers.length - 1;
     return {
       id: -position, driverId: standing.driver.id, representedTeamId: team.id, expectedDriverId: null,
-      position, finalPosition: position, startingPosition: ((index * 7) % drivers.length) + 1,
+      position, finalPosition: position, startingPosition: grid[index],
       baseStatus: "FINISHED", status: dnf ? "DNF" : "FINISHED",
       gapToWinnerMs: index ? index * 2_843 + (index % 3) * 417 : null, gapToPreviousMs: null,
       lapsBehind: drivers.length > 12 && position === drivers.length - 2 ? 1 : 0,
@@ -160,9 +176,9 @@ export async function renderFrlDemoClassification(input: { leagueId: number }): 
 }
 
 /** A fixed shuffle so the test picture is the same every time. */
-function demoOrder(count: number) {
+function demoOrder(count: number, start = 7) {
   const order = Array.from({ length: count }, (_, index) => index);
-  let seed = 7;
+  let seed = start;
   for (let index = count - 1; index > 0; index--) {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     const other = seed % (index + 1);
