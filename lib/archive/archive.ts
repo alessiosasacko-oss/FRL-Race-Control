@@ -174,6 +174,36 @@ export async function importArchiveRaces(races: readonly ArchiveRace[], countryO
   return outcome;
 }
 
+export type ArchiveRaceRow = {
+  position: number | null; status: string; driverName: string; driverKey: string;
+  team: string | null; pole: boolean; fastestLap: boolean; points: number;
+};
+
+/**
+ * Replaces the results of one archived race (edited in the season archive). Season, league and
+ * round stay as they are; names keep their driver link and nation like in an import.
+ */
+export async function replaceArchiveRaceResults(raceId: number, rows: readonly ArchiveRaceRow[]) {
+  const prisma = getPrismaClient();
+  const keys = [...new Set(rows.map((row) => row.driverKey))];
+  const [linked, appDrivers, countries] = await Promise.all([linkedDriverIdsByKey(keys), appDriverIdsByKey(), countriesByKey(keys)]);
+  const driverIdFor = (key: string) => linked.get(key) ?? appDrivers.get(key) ?? null;
+  return prisma.$transaction(async (tx) => {
+    const previous = await tx.archiveResult.findMany({ where: { raceId, driverId: { not: null } }, select: { driverId: true } });
+    await tx.archiveResult.deleteMany({ where: { raceId } });
+    const data = rows.map((row) => ({
+      raceId, position: row.position, status: row.status, driverName: row.driverName, driverKey: row.driverKey,
+      driverId: driverIdFor(row.driverKey), teamName: row.team, countryCode: countries.get(row.driverKey) ?? null,
+      pole: row.pole, fastestLap: row.fastestLap, points: row.points,
+    }));
+    if (data.length) await tx.archiveResult.createMany({ data });
+    return {
+      results: data.length,
+      affectedDriverIds: [...new Set([...previous.map((row) => row.driverId as number), ...data.flatMap((row) => (row.driverId ? [row.driverId] : []))])],
+    };
+  }, { timeout: 30_000, maxWait: 10_000 });
+}
+
 /** Links every archived result of one name to an app driver (or removes the link) and sets its nation. */
 export async function linkArchiveDriver(driverKey: string, driverId: number | null, countryCode: string | null = null) {
   const prisma = getPrismaClient();

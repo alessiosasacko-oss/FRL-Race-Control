@@ -6,13 +6,15 @@ import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { reconcileDriverCareerStatsMany } from "@/lib/drivers/career-stats";
 import { refreshStatsCache } from "@/lib/stats/cache";
-import { claimArchiveResults, deleteArchiveSeason, ensureArchiveDriverForUser, importArchiveRaces, linkArchiveDriver } from "./archive";
+import { claimArchiveResults, deleteArchiveSeason, ensureArchiveDriverForUser, importArchiveRaces, linkArchiveDriver, replaceArchiveRaceResults } from "./archive";
+import { getPrismaClient } from "@/lib/db/prisma";
 import { ARCHIVE_LIMITS, archiveDriverKey, validateArchiveRows, type ArchiveRowDraft } from "./rows";
 
 export type ArchiveActionState = { status: "idle" | "success" | "error"; message: string };
 
 function refresh() {
   revalidatePath("/admin/archiv");
+  revalidatePath("/saisonarchiv", "layout");
   revalidatePath("/statistiken");
   revalidatePath("/drivers", "layout");
   refreshStatsCache();
@@ -133,5 +135,35 @@ export async function deleteArchiveSeasonAction(_previous: ArchiveActionState, f
     return { status: "success", message: "Saison aus dem Archiv gelöscht." };
   } catch {
     return { status: "error", message: "Die Saison konnte nicht gelöscht werden." };
+  }
+}
+
+/**
+ * Saves one archived race edited in the season archive (Qualifying = pole, Rennen = classification).
+ * The rows are checked like an import; season, league and round of the race do not change.
+ */
+export async function saveArchiveRaceAction(_previous: ArchiveActionState, formData: FormData): Promise<ArchiveActionState> {
+  await requirePermission(Permission.ManageResults);
+  const rawRace = formData.get("raceId");
+  const raceId = typeof rawRace === "string" && /^\d+$/.test(rawRace) ? Number(rawRace) : 0;
+  const drafts = draftsFrom(formData.get("rows"));
+  if (!raceId || !drafts) return { status: "error", message: "Das Ergebnis konnte nicht gelesen werden." };
+  const race = await getPrismaClient().archiveRace.findUnique({ where: { id: raceId }, select: { round: true, name: true, season: { select: { name: true, leagueCode: true } } } });
+  if (!race) return { status: "error", message: "Rennen nicht gefunden." };
+  // Season, league and round only serve the checks; the race itself stays where it is.
+  const { races, errors } = validateArchiveRows(drafts.map((draft) => ({ ...draft, season: race.season.name, league: race.season.leagueCode, round: String(race.round), race: race.name })));
+  if (errors.length) return { status: "error", message: errors.slice(0, 3).map((error) => (error.row ? `Zeile ${error.row}: ${error.message}` : error.message)).join(" · ") };
+  const rows = (races[0]?.results ?? []).map((result) => ({
+    position: result.position, status: result.status, driverName: result.driverName, driverKey: result.driverKey,
+    team: result.team, pole: result.pole, fastestLap: result.fastestLap, points: result.points,
+  }));
+  try {
+    const result = await replaceArchiveRaceResults(raceId, rows);
+    await reconcileDriverCareerStatsMany(result.affectedDriverIds);
+    refresh();
+    return { status: "success", message: `Gespeichert: ${result.results} Ergebnisse.` };
+  } catch (error: unknown) {
+    console.error("[archive] Saving a race failed.", { raceId, error: error instanceof Error ? error.message : "unknown" });
+    return { status: "error", message: "Das Ergebnis konnte nicht gespeichert werden. Es wurde nichts geändert." };
   }
 }

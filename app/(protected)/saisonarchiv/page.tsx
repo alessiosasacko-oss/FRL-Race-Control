@@ -1,13 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Archive, CalendarDays, ChevronDown, Crown, Flag, Gauge, Sparkles, Timer, Trophy, Users } from "lucide-react";
+import { Archive, CalendarDays, ChevronDown, Crown, Flag, Gauge, PencilLine, Sparkles, Timer, Trophy, Users } from "lucide-react";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import AppLayout from "@/components/layout/AppLayout";
 import CountryFlag from "@/components/ui/CountryFlag";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import { getArchiveSeasonDetail, getTeamBranding, listArchiveSeasons, type SeasonArchiveSeason, type SeasonArchiveStanding, type TeamBranding } from "@/lib/archive/seasons";
-import { Permission } from "@/lib/auth/permissions";
+import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { archiveTrack } from "@/lib/wrapped/archive";
 
@@ -74,7 +74,8 @@ function groupSeasons(seasons: readonly SeasonArchiveSeason[]): SeasonGroup[] {
 }
 
 export default async function SeasonArchivePage({ searchParams }: Props) {
-  await requirePermission(Permission.ViewChampionship);
+  const user = await requirePermission(Permission.ViewChampionship);
+  const canEdit = hasPermission(user.roles, Permission.ManageResults);
   const params = await searchParams;
   const [seasons, branding] = await Promise.all([listArchiveSeasons(), getTeamBranding()]);
 
@@ -134,7 +135,14 @@ export default async function SeasonArchivePage({ searchParams }: Props) {
   return (
     <AppLayout>
       <div className="page-stack min-w-0">
-        <PageHeader title="Saisonarchiv" eyebrow="Frühere Saisons" subtitle="Jede vergangene Saison: Champions, Endstand, Teams und alle Rennen." icon={Archive} />
+        <PageHeader title="Saisonarchiv" eyebrow="Frühere Saisons" subtitle="Jede vergangene Saison: Champions, Endstand, Teams und alle Rennen." icon={Archive}>
+          {canEdit ? (
+            <Link href={`/saisonarchiv/bearbeiten?s=${group.number}`} className="wizard-secondary-button">
+              <PencilLine size={17} />
+              Ergebnisse bearbeiten
+            </Link>
+          ) : null}
+        </PageHeader>
 
         {/* 1. Season, 2. league */}
         <nav aria-label="Saison wählen" className="scroll-strip -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
@@ -336,6 +344,11 @@ export default async function SeasonArchivePage({ searchParams }: Props) {
                         <span className="text-[var(--color-text-muted)]">R{race.round}</span> {track.name}
                       </p>
                       <span className="shrink-0 text-xs font-semibold text-[var(--color-text-muted)]">{day(race.date)}</span>
+                      {canEdit ? (
+                        <Link href={`/saisonarchiv/bearbeiten?s=${group.number}&runde=${race.round}&liga=${encodeURIComponent(season.leagueCode)}`} aria-label={`R${race.round} ${track.name} bearbeiten`} className="-my-2 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-[var(--color-text-muted)] hover:bg-white/5 hover:text-[var(--color-text)]">
+                          <PencilLine size={16} />
+                        </Link>
+                      ) : null}
                     </div>
                     {race.winner ? (
                       <div className="mt-3 flex min-w-0 items-center gap-2.5">
