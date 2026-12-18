@@ -15,6 +15,7 @@ import { frlRaceSessionData, frlSeasonObject, rltTeamUniqueId } from "./race-ses
 import { frlQualifyingSessionData, frlStandingsData, type SeasonEvent, type SeasonRow } from "./season-data";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { activeUploadedThemeDir, type ActiveRltTheme } from "./theme-store";
+import { logoColour, normalizeTeamLogo } from "./logos";
 
 /** The RLT theme the league uses (Dark373 "F1 2024 Theme", GPL-3.0, see NOTICE.md in the folder). */
 export const FRL_RLT_THEME_DIR = path.join(process.cwd(), "assets", "rlt-themes", "dark373-f1-2024");
@@ -72,20 +73,6 @@ function dataUrlBuffer(value: string | null) {
   return comma < 0 ? null : Buffer.from(value.slice(comma + 1), "base64");
 }
 
-/** Average colour of a logo's visible pixels, and whether it has a transparent background at all. */
-async function logoColour(buffer: Buffer) {
-  const { data } = await sharp(buffer).ensureAlpha().resize(64, 64, { fit: "inside" }).raw().toBuffer({ resolveWithObject: true });
-  let transparent = 0, visible = 0, r = 0, g = 0, b = 0;
-  for (let index = 0; index < data.length; index += 4) {
-    const alpha = data[index + 3];
-    if (alpha < 16) { transparent++; continue; }
-    if (alpha < 128) continue;
-    visible++; r += data[index]; g += data[index + 1]; b += data[index + 2];
-  }
-  if (!visible) return null;
-  return { transparent: transparent / (data.length / 4), r: r / visible, g: g / visible, b: b / visible };
-}
-
 async function silhouette(buffer: Buffer) {
   try {
     const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -118,7 +105,7 @@ async function loadAssets(rows: AssetRow[], leagueCode?: string) {
   await Promise.all([...teams].map(async ([teamId, url]) => {
     const buffer = dataUrlBuffer(await safeGraphicAssetDataUrl(url).catch(() => null));
     if (!buffer) return;
-    assets.set(`team:${teamId}`, buffer);
+    assets.set(`team:${teamId}`, (await normalizeTeamLogo(buffer)) ?? buffer);
   }));
   const flags = new Set(rows.map((row) => countryCodeFromLegacyFlag(row.flag)).filter((code): code is string => Boolean(code)));
   await Promise.all([...flags].map(async (code) => {
@@ -160,8 +147,10 @@ async function addDarkLogos(assets: Map<string, Buffer>, theme: ActiveTheme, tea
     if (!buffer) return;
     const colour = await logoColour(buffer).catch(() => null);
     if (!colour || colour.transparent < 0.05) return;
-    const white = Math.min(colour.r, colour.g, colour.b) > 200;
-    const likeRow = row ? Math.hypot(colour.r - row.r, colour.g - row.g, colour.b - row.b) < 90 : false;
+    const white = Math.min(colour.r, colour.g, colour.b) > 200 && colour.uniform > 0.75;
+    // Only a one-colour logo in the row's colour vanishes (McLaren swoosh); a multicoloured one
+    // such as the Ferrari shield stays readable and keeps its colours, as in RLT.
+    const likeRow = row ? colour.uniform > 0.75 && Math.hypot(colour.r - row.r, colour.g - row.g, colour.b - row.b) < 90 : false;
     if (!white && !likeRow) return;
     const dark = await silhouette(buffer);
     if (dark) assets.set(`team-dark:${teamId}`, dark);
@@ -241,10 +230,13 @@ async function drawQualifying(view: RaceResultsView, session: ResultSessionView,
 }
 
 /** Drivers' or constructors' championship of a league's current season (or the given one). */
-/** Latest season of the league with a published race result (for test graphics before the first race). */
+/**
+ * Latest season of the league with a published race that actually awarded points (for test
+ * graphics before the first race – an empty or zero-point session does not count).
+ */
 export async function latestSeasonWithResults(leagueId: number) {
   const session = await getPrismaClient().raceResultSession.findFirst({
-    where: { leagueId, session: "RACE", publicationStatus: "PUBLISHED" },
+    where: { leagueId, session: "RACE", publicationStatus: "PUBLISHED", results: { some: { racePoints: { gt: 0 } } } },
     orderBy: { race: { scheduledAt: "desc" } },
     select: { race: { select: { seasonId: true } } },
   });
