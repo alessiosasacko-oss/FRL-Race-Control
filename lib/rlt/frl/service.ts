@@ -22,11 +22,14 @@ const FALLBACK_FONT = path.join(process.cwd(), "assets", "graphics", "fonts", "N
 const FONT_MAPS = path.join(process.cwd(), "assets", "rlt-fonts");
 
 /** Per theme: which layout draws the race classification, the language and the options FRL uses. */
-export type FrlGraphicKind = "race" | "qualifying" | "pole" | "top3" | "drivers" | "teams";
-const LAYOUTS: Record<FrlGraphicKind, { renderType: string; versions: number[] }> = {
+export type FrlGraphicKind = "race" | "qualifying" | "pole" | "frontrow" | "top3" | "drivers" | "teams";
+type QualifyingKind = "qualifying" | "pole" | "frontrow" | "top3";
+const LAYOUTS: Record<FrlGraphicKind, { renderType: string; versions: number[]; properties?: Record<string, unknown> }> = {
   race: { renderType: "RaceResults", versions: [1] },
   qualifying: { renderType: "QualResults", versions: [1] },
-  pole: { renderType: "QualResults", versions: [3, 2] },
+  // Pole in the pole-sitter's team colour, as FRL sets it in RLT.
+  pole: { renderType: "QualResults", versions: [3, 2], properties: { BackgroundColour: "Custom Colour" } },
+  frontrow: { renderType: "QualResults", versions: [4] },
   top3: { renderType: "QualResults", versions: [5] },
   drivers: { renderType: "DriverStandings", versions: [1, 2] },
   teams: { renderType: "TeamStandings", versions: [1, 2] },
@@ -199,7 +202,7 @@ async function drawWithTheme(theme: ActiveTheme, kind: FrlGraphicKind, data: Rec
   const spec = LAYOUTS[kind];
   const layout = spec.versions.map((version) => findLayout(theme, spec.renderType, version)).find(Boolean) ?? null;
   if (!layout) throw new Error("RLT_LAYOUT_MISSING");
-  const result = await renderRltLayout({ theme, layout, data, assets, localizationId: preset.localizationId, properties: preset.properties, fallbackFontFile: FALLBACK_FONT });
+  const result = await renderRltLayout({ theme, layout, data, assets, localizationId: preset.localizationId, properties: { ...preset.properties, ...spec.properties }, fallbackFontFile: FALLBACK_FONT });
   return { png: result.png, width: result.width, height: result.height };
 }
 
@@ -215,7 +218,7 @@ async function drawRace(view: RaceResultsView, session: ResultSessionView, seaso
 }
 
 /** Qualifying classification, pole card or fastest three of one league. */
-export async function renderFrlQualifying(input: { raceId: number; leagueId: number; kind: "qualifying" | "pole" | "top3" }): Promise<RltRenderedGraphic> {
+export async function renderFrlQualifying(input: { raceId: number; leagueId: number; kind: QualifyingKind }): Promise<RltRenderedGraphic> {
   const view = await getRaceResults(input.raceId, input.leagueId, false);
   if (!view) throw new Error("RLT_RACE_NOT_FOUND");
   const session = view.sessions.find((value) => value.session === "QUALIFYING" && value.publicationStatus === "PUBLISHED");
@@ -224,7 +227,7 @@ export async function renderFrlQualifying(input: { raceId: number; leagueId: num
   return drawQualifying(view, session, input.kind);
 }
 
-async function drawQualifying(view: RaceResultsView, session: ResultSessionView, kind: "qualifying" | "pole" | "top3", seasonLabel?: string) {
+async function drawQualifying(view: RaceResultsView, session: ResultSessionView, kind: QualifyingKind, seasonLabel?: string) {
   const { theme } = await activeRltTheme();
   const assets = await loadAssets(session.results.map((row) => ({ teamId: row.representedTeam.id, logoUrl: row.representedTeam.logoUrl, flag: row.driver.flag })), view.race.season.league.code);
   const teamNames = new Map(session.results.map((row) => [row.representedTeam.id, row.representedTeam.name]));
@@ -321,7 +324,7 @@ export async function renderFrlRaceClassification(input: { raceId: number; leagu
  * Invented race with the league's real drivers, teams, logos and flags – only drawn,
  * never stored. The header says "TESTERGEBNIS" so the picture cannot pass as real.
  */
-export type FrlDemoKind = "race" | "qualifying" | "pole" | "top3";
+export type FrlDemoKind = "race" | QualifyingKind;
 
 /**
  * Test graphic with the league's current drivers and an invented result, so every layout can be

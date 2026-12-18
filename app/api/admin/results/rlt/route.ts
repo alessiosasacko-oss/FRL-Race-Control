@@ -15,13 +15,13 @@ const MESSAGES: Record<string, string> = {
   RLT_NO_STANDINGS: "Für diese Liga gibt es noch keine Wertung.",
   RLT_LAYOUT_MISSING: "Das aktive Theme hat für diese Grafik kein Layout.",
 };
-const TYPES = ["race", "qualifying", "pole", "top3", "drivers", "teams"] as const;
+const TYPES = ["race", "qualifying", "pole", "frontrow", "top3", "drivers", "teams"] as const;
 
 /**
  * Test view of the RLT-theme graphics: /api/admin/results/rlt?raceId=56&league=F2
- * (optionally &sprint=1), &type=qualifying|pole|top3 for qualifying graphics,
+ * (optionally &sprint=1), &type=qualifying|pole|frontrow|top3 for qualifying graphics,
  * ?type=drivers|teams&league=F2 for the championship, or an invented race with the league's drivers:
- * /api/admin/results/rlt?demo=1&league=F2 (with &type=qualifying|pole|top3 for qualifying tests). Returns the PNG inline; nothing is stored or posted.
+ * /api/admin/results/rlt?demo=1&league=F2 (with &type=qualifying|pole|frontrow|top3 for qualifying tests). Returns the PNG inline; nothing is stored or posted.
  */
 export async function GET(request: Request) {
   const user = await getCurrentUser();

@@ -68,6 +68,59 @@ export function rltCircuit(countryCode: string | null | undefined, ...names: Arr
   return CIRCUITS_BY_COUNTRY[code] ?? { circuit: names.find(Boolean) ?? "", country: "" };
 }
 
+/** Black or white, whichever reads better on the colour (WCAG contrast); RLT's "tertiary" text colour. */
+export function readableOn(color: string | null | undefined): "#000000" | "#FFFFFF" {
+  const match = /^#?([0-9a-f]{6})$/i.exec((color ?? "").trim());
+  if (!match) return "#FFFFFF";
+  const value = parseInt(match[1], 16);
+  const channel = (byte: number) => { const c = byte / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const l = 0.2126 * channel((value >> 16) & 255) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255);
+  return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "#000000" : "#FFFFFF";
+}
+
+/**
+ * Text colour on a team's colour, the way RLT's team data has it: black on bright and warm
+ * colours (Ferrari red, McLaren orange, Mercedes turquoise, Haas grey), white on dark and blue
+ * ones (Red Bull, Alpine, Audi). Black wins as soon as it reads well (contrast ≥ 4).
+ */
+export function teamTextColour(color: string | null | undefined): "#000000" | "#FFFFFF" {
+  const match = /^#?([0-9a-f]{6})$/i.exec((color ?? "").trim());
+  if (!match) return "#FFFFFF";
+  const value = parseInt(match[1], 16);
+  const r = (value >> 16) & 255, g = (value >> 8) & 255, b = value & 255;
+  const channel = (byte: number) => { const c = byte / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const l = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const blue = b > r && b > g;
+  if (blue && l < 0.3) return "#FFFFFF";
+  return (l + 0.05) / 0.05 >= 4 ? "#000000" : "#FFFFFF";
+}
+
+/**
+ * Second team colour for the theme's stripes and gradients (pole background). RLT's team data has
+ * one per team (Ferrari: yellow on red); the app keeps only one colour, so Ferrari gets its yellow
+ * and every other team a brighter shade of its colour turned slightly towards yellow.
+ */
+export function teamSecondaryColour(color: string | null | undefined, teamName = ""): string {
+  if (rltTeamUniqueId(teamName).startsWith("ferrari.")) return "#FFC800";
+  const match = /^#?([0-9a-f]{6})$/i.exec((color ?? "").trim());
+  if (!match) return color ?? "#FFFFFF";
+  const value = parseInt(match[1], 16);
+  const r = ((value >> 16) & 255) / 255, g = ((value >> 8) & 255) / 255, b = (value & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  let h = 0;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  // Towards yellow (60°) by up to 15°, and 15 % lighter.
+  const delta = ((60 - h + 540) % 360) - 180;
+  const hue = (h + Math.max(-15, Math.min(15, delta)) + 360) % 360;
+  const light = Math.min(0.85, l + 0.15);
+  const c = (1 - Math.abs(2 * light - 1)) * sat, x = c * (1 - Math.abs(((hue / 60) % 2) - 1)), m = light - c / 2;
+  const [r1, g1, b1] = hue < 60 ? [c, x, 0] : hue < 120 ? [x, c, 0] : hue < 180 ? [0, c, x] : hue < 240 ? [0, x, c] : hue < 300 ? [x, 0, c] : [c, 0, x];
+  const hex = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return `#${hex(r1)}${hex(g1)}${hex(b1)}`.toUpperCase();
+}
+
 /**
  * RLT team ids of the F1 2026 grid; themes key avatars and logos by them ("mclaren.2026"). The year
  * is the grid's, not the season's: FRL drives the 2026 cars whatever year a season runs in.
@@ -176,8 +229,8 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
         FullName: row.representedTeam.name,
         Abbreviation: row.representedTeam.shortName,
         Color: row.representedTeam.color,
-        SecondaryColor: row.representedTeam.color,
-        TertiaryColor: "#FFFFFF",
+        SecondaryColor: teamSecondaryColour(row.representedTeam.color, row.representedTeam.name),
+        TertiaryColor: teamTextColour(row.representedTeam.color),
         LogotypePath: logo, LightLogotypePath: assets.teamLightLogo?.(row.representedTeam.id) ?? logo, DarkLogotypePath: darkLogo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
       },
       SeatPosition: seat,
@@ -248,7 +301,7 @@ export function frlSeasonObject(input: { leagueCode: string; seasonName: string;
     LineupsBasedType: "Teams",
     Color: accentColor,
     SecondaryColor: accentColor,
-    TertiaryColor: "#000000",
+    TertiaryColor: readableOn(accentColor),
     // Championship logo = the league's own F-logo (FRL logo as fallback). Each layout sizes this slot itself;
     // LeagueInfo.LeagueLogo would force one fixed height on every layout, so it stays empty.
     Championship: { Name: input.leagueCode, LogotypePath: championship, DarkLogotypePath: championship, LightLogotypePath: championship },

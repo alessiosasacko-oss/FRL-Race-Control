@@ -4,7 +4,7 @@
  */
 import type { DriverStandingView, RaceResultsView, ResultRowView, ResultSessionView, TeamStandingView } from "@/lib/championship/types";
 import { displayDriverName } from "@/lib/archive/rows";
-import { displayNameParts, pointsValue, rltCircuit, rltTeamUniqueId, rltTiming, type FrlRltAssets } from "./race-session";
+import { displayNameParts, pointsValue, teamSecondaryColour, teamTextColour, rltCircuit, rltTeamUniqueId, rltTiming, type FrlRltAssets } from "./race-session";
 
 export type SeasonRow = {
   driverId: number; teamId: number; position: number | null; status: string; startingPosition: number | null;
@@ -110,7 +110,7 @@ export function frlStandingsData(input: StandingsInput) {
         Nationality: { Code: standing.driver.flag, LogotypePath: assets.flag(standing.driver.flag) },
       },
       Team: team ? {
-        Name: team.name, Color: team.color, UniqueId: rltTeamUniqueId(team.name),
+        Name: team.name, Color: team.color, SecondaryColor: teamSecondaryColour(team.color, team.name), TertiaryColor: teamTextColour(team.color), UniqueId: rltTeamUniqueId(team.name),
         LogotypePath: assets.teamLogo(team.id), DarkLogotypePath: assets.teamDarkLogo?.(team.id) ?? assets.teamLogo(team.id), LightLogotypePath: assets.teamLightLogo?.(team.id) ?? assets.teamLogo(team.id),
       } : { Name: "", Color: "", UniqueId: "" },
       CountP1: count(1), CountP2: racePositions.filter((position) => position === 2).length, CountP3: racePositions.filter((position) => position === 3).length,
@@ -175,7 +175,7 @@ export function frlStandingsData(input: StandingsInput) {
       PointsToAboveDiff: gapValue(above ? above.points - standing.points : null),
       PositionJump: (previousTeams.get(id) ?? standing.position) - standing.position,
       Team: {
-        Name: standing.team.name, Color: standing.team.color, UniqueId: rltTeamUniqueId(standing.team.name),
+        Name: standing.team.name, Color: standing.team.color, SecondaryColor: teamSecondaryColour(standing.team.color, standing.team.name), TertiaryColor: teamTextColour(standing.team.color), UniqueId: rltTeamUniqueId(standing.team.name),
         LogotypePath: assets.teamLogo(id), DarkLogotypePath: assets.teamDarkLogo?.(id) ?? assets.teamLogo(id), LightLogotypePath: assets.teamLightLogo?.(id) ?? assets.teamLogo(id),
       },
       Driver0: teamDrivers[0] ? { Driver: teamDrivers[0].Driver, SeatPosition: teamDrivers[0].SeatPosition } : null,
@@ -236,7 +236,7 @@ export function frlQualifyingSessionData(view: RaceResultsView, session: ResultS
         Nationality: { Code: row.driver.flag, LogotypePath: assets.flag(row.driver.flag) },
       },
       Team: {
-        Name: row.representedTeam.name, Color: row.representedTeam.color, SecondaryColor: row.representedTeam.color, TertiaryColor: "#FFFFFF",
+        Name: row.representedTeam.name, Color: row.representedTeam.color, SecondaryColor: teamSecondaryColour(row.representedTeam.color, row.representedTeam.name), TertiaryColor: teamTextColour(row.representedTeam.color),
         UniqueId: rltTeamUniqueId(row.representedTeam.name),
         LogotypePath: logo, LightLogotypePath: assets.teamLightLogo?.(row.representedTeam.id) ?? logo, DarkLogotypePath: assets.teamDarkLogo?.(row.representedTeam.id) ?? logo,
       },

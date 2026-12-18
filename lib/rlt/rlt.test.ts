@@ -5,7 +5,7 @@ import { evaluate, evaluateText, type ExpressionScope } from "./expressions";
 import { Scope, resolveBlock, substituteComponentVars, type RenderContext } from "./blocks";
 import { arrange, buildNode, collectDrawOps, measure, parseColor, type TextMeasurer } from "./layout";
 import { emptyResources } from "./theme";
-import { pointsValue, rltCircuit, rltTeamUniqueId, rltTiming } from "./frl/race-session";
+import { pointsValue, readableOn, teamSecondaryColour, teamTextColour, rltCircuit, rltTeamUniqueId, rltTiming } from "./frl/race-session";
 
 function scope(vars: Record<string, unknown>, data: Record<string, unknown> = {}, strings: Record<string, string> = {}): ExpressionScope {
   return {
@@ -193,4 +193,40 @@ test("team ids: team names win over engine names, always the 2026 grid", () => {
   assert.equal(rltTeamUniqueId("Haas Ferrari"), "haas.2026");
   assert.equal(rltTeamUniqueId("Williams Mercedes"), "williams.2026");
   assert.equal(rltTeamUniqueId("Scuderia Ferrari"), "ferrari.2026");
+});
+
+test("text colour on team colours: black or white by contrast", () => {
+  assert.equal(readableOn("#FF8000"), "#000000");
+  assert.equal(readableOn("#27F4D2"), "#000000");
+  assert.equal(readableOn("#1E41FF"), "#FFFFFF");
+  assert.equal(readableOn("#0A1E3C"), "#FFFFFF");
+  assert.equal(readableOn("kein"), "#FFFFFF");
+});
+
+test("PositionZ orders siblings: a negative Z is painted behind", () => {
+  const s = new Scope(context({}));
+  const node = buildNode({ BlockType: "canvas", Width: 200, Height: 100, Items: [
+    { BlockType: "text", Source: "Signature", FontSize: 20 },
+    { BlockType: "text", Source: "SURNAME", FontSize: 40, PositionY: 20, PositionZ: -1 },
+  ] }, s, { text: fixedText, dirs: [] })!;
+  measure(node, noImages);
+  arrange(node, 0, 0, 200, 100);
+  const texts = collectDrawOps(node, noImages).flatMap((op) => op.kind === "text" ? [op.text] : []);
+  assert.deepEqual(texts, ["SURNAME", "Signature"]);
+});
+
+test("team text colour like RLT: black on Ferrari/McLaren/Mercedes, white on Red Bull/Alpine/Audi", () => {
+  assert.equal(teamTextColour("#E8002D"), "#000000");
+  assert.equal(teamTextColour("#FF8000"), "#000000");
+  assert.equal(teamTextColour("#27F4D2"), "#000000");
+  assert.equal(teamTextColour("#B6BABD"), "#000000");
+  assert.equal(teamTextColour("#3671C6"), "#FFFFFF");
+  assert.equal(teamTextColour("#0093CC"), "#FFFFFF");
+  assert.equal(teamTextColour("#BB0A30"), "#FFFFFF");
+});
+
+test("second team colour: Ferrari yellow, others a brighter, warmer shade", () => {
+  assert.equal(teamSecondaryColour("#E8002D", "Scuderia Ferrari"), "#FFC800");
+  assert.equal(teamSecondaryColour("#FF8000", "McLaren"), "#FFD34D");
+  assert.equal(teamSecondaryColour("kein", "Team"), "kein");
 });
