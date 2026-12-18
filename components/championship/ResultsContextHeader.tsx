@@ -15,6 +15,8 @@ type ResultsContextHeaderProps = {
   pending: boolean;
   lastSavedLabel: string;
   actions?: ReactNode;
+  /** Qualifying / Sprint / Rennen switch; takes the place of the session tile. */
+  sessionSwitch?: ReactNode;
 };
 
 const sessionTone: Record<ResultSession, string> = {
@@ -23,13 +25,13 @@ const sessionTone: Record<ResultSession, string> = {
   [ResultSession.Race]: "border-red-400/40 bg-red-500/10 text-red-100",
 };
 
-export default function ResultsContextHeader({ race, session, raceDate, published, dirty, pending, lastSavedLabel, actions }: ResultsContextHeaderProps) {
+export default function ResultsContextHeader({ race, session, raceDate, published, dirty, pending, lastSavedLabel, actions, sessionSwitch }: ResultsContextHeaderProps) {
   const round = String(race.round).padStart(2, "0");
   return (
     <section aria-label="Aktueller Ergebniskontext" className="overflow-hidden rounded-2xl border border-[color-mix(in_srgb,var(--page-accent)_34%,transparent)] bg-[color-mix(in_srgb,var(--color-background-elevated)_96%,transparent)] shadow-[var(--shadow-card)] backdrop-blur-xl">
-      <div className="grid min-w-0 gap-3 p-3 sm:p-4 lg:grid-cols-[8rem_minmax(0,1fr)_13rem] lg:items-stretch">
+      <div className={`grid min-w-0 gap-3 p-3 sm:p-4 lg:items-stretch ${sessionSwitch ? "lg:grid-cols-[8rem_minmax(0,1fr)_minmax(18rem,24rem)]" : "lg:grid-cols-[8rem_minmax(0,1fr)_13rem]"}`}>
         <div className="grid grid-cols-[1fr_auto] gap-2 lg:grid-cols-1">
-          <div className="grid min-h-16 place-items-center rounded-xl border border-white/15 bg-[linear-gradient(145deg,var(--color-primary),color-mix(in_srgb,var(--color-primary)_55%,black))] px-3 text-center shadow-lg shadow-black/40 lg:min-h-20">
+          <div className="grid min-h-16 place-items-center rounded-xl border border-white/15 bg-[linear-gradient(145deg,var(--league-color,var(--color-primary)),color-mix(in_srgb,var(--league-color,var(--color-primary))_55%,black))] px-3 text-center shadow-lg shadow-black/40 lg:min-h-20">
             <span><span className="block text-[.62rem] font-bold uppercase tracking-[.2em] text-blue-100/75">Liga</span><span className="mt-0.5 block text-2xl font-black tracking-tight text-white sm:text-3xl">FRL {race.season.league.code}</span></span>
           </div>
           <div className="grid min-h-16 place-items-center rounded-xl border border-white/10 bg-slate-950/55 px-3 text-center lg:min-h-14">
@@ -54,10 +56,12 @@ export default function ResultsContextHeader({ race, session, raceDate, publishe
           </div>
         </div>
 
-        <div className={`flex min-h-16 items-center justify-between gap-3 rounded-xl border px-4 py-3 lg:flex-col lg:items-start lg:justify-center ${sessionTone[session]}`}>
-          <span><span className="block text-[.62rem] font-bold uppercase tracking-[.22em] opacity-65">Session</span><span className="mt-1 block text-xl font-black uppercase tracking-[.08em] sm:text-2xl">{resultSessionLabels[session]}</span></span>
-          <Radio aria-hidden="true" className="shrink-0 opacity-70" size={24} />
-        </div>
+        {sessionSwitch ?? (
+          <div className={`flex min-h-16 items-center justify-between gap-3 rounded-xl border px-4 py-3 lg:flex-col lg:items-start lg:justify-center ${sessionTone[session]}`}>
+            <span><span className="block text-[.62rem] font-bold uppercase tracking-[.22em] opacity-65">Session</span><span className="mt-1 block text-xl font-black uppercase tracking-[.08em] sm:text-2xl">{resultSessionLabels[session]}</span></span>
+            <Radio aria-hidden="true" className="shrink-0 opacity-70" size={24} />
+          </div>
+        )}
       </div>
       {actions ? <div data-tour="results-publish" className="hidden items-center justify-end gap-2 border-t border-white/10 px-4 py-3 lg:flex">{actions}</div> : null}
       <div className="border-t border-white/10 px-4 py-2 text-center text-[.68rem] font-bold uppercase tracking-[.12em] text-slate-400 lg:hidden">FRL {race.season.league.code} · {race.revealMystery ? race.circuit : "Mystery Track"} · Round {round} · {resultSessionLabels[session]}</div>

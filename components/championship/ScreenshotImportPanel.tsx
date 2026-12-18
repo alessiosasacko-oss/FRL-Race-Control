@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ImagePlus, Loader2, RefreshCw, ScanText, TriangleAlert, UserX, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ImagePlus, Loader2, RefreshCw, ScanText, TriangleAlert, UserX, X } from "lucide-react";
 import { ResultSession, resultSessionLabels } from "@/domain";
 import { shrinkImage } from "@/lib/archive/shrink-image";
 import { applyScreenshotResultsAction, type ScreenshotApplyResult } from "@/lib/championship/screenshot-actions";
@@ -54,6 +54,8 @@ export default function ScreenshotImportPanel({
   const [creating, setCreating] = useState(false);
   const [result, setResult] = useState<ScreenshotApplyResult | null>(null);
   const [changedKinds, setChangedKinds] = useState(false);
+  // Folded into a thin bar until opened; it opens by itself when images are dropped, pasted or read.
+  const [open, setOpen] = useState<boolean | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const shotsRef = useRef<Shot[]>([]);
   useEffect(() => {
@@ -105,6 +107,7 @@ export default function ScreenshotImportPanel({
   const readFiles = async (files: File[]) => {
     const images = files.filter((file) => /^image\/(jpeg|png|webp)$/.test(file.type)).slice(0, 12);
     if (!images.length) return;
+    setOpen(true);
     setResult(null);
     const added = images.map((file, index) => ({ id: `${Date.now()}-${index}`, name: file.name, preview: URL.createObjectURL(file), state: "reading" as const, kind: "other" as ScreenshotKind, reading: null, note: "" }));
     setShots((current) => [...current, ...added]);
@@ -187,6 +190,9 @@ export default function ScreenshotImportPanel({
     readFilesRef.current = readFiles;
   });
 
+  // A thin bar until tapped (or images are dropped / pasted); stays open while images are read here.
+  const expanded = dragging || creating || (open ?? shots.length > 0);
+
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragging(false);
@@ -199,7 +205,7 @@ export default function ScreenshotImportPanel({
       onDragOver={(event) => { if (visionReady && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={onDrop}
-      className={`relative overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-card)] p-4 transition sm:p-5 ${dragging ? "border-[var(--league-color)] ring-2 ring-[var(--league-color)]/40" : "border-slate-800"}`}
+      className={`relative overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-card)] transition ${expanded ? "p-4 sm:p-5" : "px-3 py-0.5"} ${dragging ? "border-[var(--league-color)] ring-2 ring-[var(--league-color)]/40" : "border-slate-800"}`}
       style={{ "--league-color": accent } as AccentStyle}
     >
       {dragging ? (
@@ -208,15 +214,22 @@ export default function ScreenshotImportPanel({
         </div>
       ) : null}
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-[var(--league-color)]" />
-      <div className="flex items-start gap-3 pl-1">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--league-color)_18%,transparent)] text-[var(--league-color)]"><ScanText size={22} /></span>
-        <div className="min-w-0">
-          <h2 className="text-lg font-black uppercase tracking-[0.02em] text-white">Screenshots einlesen · {leagueLabel}</h2>
-          <p className="mt-1 text-sm text-slate-400">Ergebnisbildschirme aus dem Spiel hochladen – die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und trägt alles direkt unten ein. Danach prüfen, anpassen und wie gewohnt veröffentlichen.</p>
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen(!expanded)}
+        aria-expanded={expanded}
+        className="flex min-h-11 w-full min-w-0 items-center gap-3 pl-1 text-left"
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--league-color)_18%,transparent)] text-[var(--league-color)]"><ScanText size={18} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-black uppercase tracking-[0.04em] text-white">Screenshots einlesen · {leagueLabel}</span>
+          {expanded ? null : <span className="block truncate text-xs text-slate-400">{result ? `${result.message} · ` : ""}Antippen oder Bilder hierher ziehen</span>}
+        </span>
+        <ChevronDown size={18} className={`shrink-0 text-slate-400 transition ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      {expanded ? <p className="mt-2 pl-1 text-sm text-slate-400">Ergebnisbildschirme aus dem Spiel hochladen – die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und trägt alles direkt unten ein. Danach prüfen, anpassen und wie gewohnt veröffentlichen.</p> : null}
 
-      {!visionReady ? (
+      {!expanded ? null : !visionReady ? (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"><TriangleAlert size={18} className="mt-0.5 shrink-0" />Die Bilderkennung ist nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).</p>
       ) : (
         <div className="mt-4 rounded-xl border-2 border-dashed border-slate-700 p-4 text-center">

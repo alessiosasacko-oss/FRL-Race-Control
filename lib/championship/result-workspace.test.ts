@@ -166,7 +166,8 @@ test("publication confirmation names league and race", () => {
 });
 
 test("the overview groups league states by race weekend", () => {
-  assert.match(pageSource, /Liga & Session wählen/);
+  assert.match(pageSource, /Rennen wählen/);
+  assert.match(pageSource, /Liga wählen/);
   assert.match(pageSource, /weekendLeagueResults/);
   assert.match(pageSource, /Ligen komplett/);
 });
