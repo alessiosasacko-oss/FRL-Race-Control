@@ -168,6 +168,8 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
         FullName: row.representedTeam.name,
         Abbreviation: row.representedTeam.shortName,
         Color: row.representedTeam.color,
+        SecondaryColor: row.representedTeam.color,
+        TertiaryColor: "#FFFFFF",
         LogotypePath: logo, LightLogotypePath: logo, DarkLogotypePath: darkLogo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
       },
       SeatPosition: seat,
@@ -222,19 +224,24 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
     IsHaveRacingClass: false,
     RacingClass: null,
   };
-  const Season = {
-    Name: `${league.code} ${race.season.name}`.trim(),
-    FullName: race.season.name,
-    Year: date.getUTCFullYear(),
+  const Season = frlSeasonObject({ leagueCode: league.code, seasonName: race.season.name, year: date.getUTCFullYear(), round: race.round }, accentColor, assets.frlLogo);
+  const Event = { Name: race.name, Track: Session.Track, Date: race.scheduledAt, DateLocal: race.scheduledAt, RoundNumber: race.round, Position: race.round, IsChampionshipStatus: true };
+  return { Session, Season, Event };
+}
+
+/** RLT `Season`: names, league colours and the FRL logo in place of championship logos. */
+export function frlSeasonObject(input: { leagueCode: string; seasonName: string; year: number; round: number }, accentColor: string, frlLogo: string | null) {
+  return {
+    Name: `${input.leagueCode} ${input.seasonName}`.trim(),
+    FullName: input.seasonName,
+    Year: input.year,
     LineupsBasedType: "Teams",
     Color: accentColor,
     SecondaryColor: accentColor,
     TertiaryColor: "#000000",
-    Championship: { Name: league.code, LogotypePath: assets.frlLogo, DarkLogotypePath: assets.frlLogo, LightLogotypePath: assets.frlLogo },
-    LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: assets.frlLogo },
-    MainLeagueCategory: { Name: league.code, ShortName: league.code, Color: accentColor, SecondaryColor: "#FFFFFF" },
-    SeasonCurrentNumberEventExcludingNonChampionship: race.round,
+    Championship: { Name: input.leagueCode, LogotypePath: frlLogo, DarkLogotypePath: frlLogo, LightLogotypePath: frlLogo },
+    LeagueInfo: { LeagueName: "Formula Racing League", LeagueShortName: "FRL", LeagueLogo: frlLogo },
+    MainLeagueCategory: { Name: input.leagueCode, ShortName: input.leagueCode, Color: accentColor, SecondaryColor: "#FFFFFF" },
+    SeasonCurrentNumberEventExcludingNonChampionship: input.round,
   };
-  const Event = { Name: race.name, Track: Session.Track, Date: race.scheduledAt, DateLocal: race.scheduledAt, RoundNumber: race.round };
-  return { Session, Season, Event };
 }

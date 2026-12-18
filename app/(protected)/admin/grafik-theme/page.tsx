@@ -8,6 +8,12 @@ import { getActiveThemeMeta } from "@/lib/rlt/frl/theme-store";
 
 export const dynamic = "force-dynamic";
 
+const PREVIEWS = [
+  { label: "Testergebnis F2", href: "/api/admin/results/rlt?demo=1&league=F2" },
+  { label: "Fahrer-WM F2", href: "/api/admin/results/rlt?type=drivers&league=F2" },
+  { label: "Team-WM F2", href: "/api/admin/results/rlt?type=teams&league=F2" },
+];
+
 const BUNDLED = { name: "F1 2024 Theme", author: "Dark373", version: "1.5.1", credit: "Grafik-Theme „F1 2024 Theme“ von Dark373 (GPL-3.0)." };
 
 export default async function GraphicThemePage() {
@@ -32,10 +38,17 @@ export default async function GraphicThemePage() {
               <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-300" />
               <span className="min-w-0">{active.credit} Dieser Hinweis steht in der App neben den Grafiken.</span>
             </p>
-            <a href="/api/admin/results/rlt?demo=1&league=F2" target="_blank" rel="noreferrer"
-              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 font-bold text-slate-200 hover:bg-slate-800">
-              <ExternalLink size={18} /> Testergebnis F2 ansehen
-            </a>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {PREVIEWS.map((preview) => (
+                <a key={preview.href} href={preview.href} target="_blank" rel="noreferrer"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 text-center font-bold text-slate-200 hover:bg-slate-800">
+                  <ExternalLink size={18} className="shrink-0" /> {preview.label}
+                </a>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-slate-500">
+              Quali, Pole und die schnellsten drei eines Rennens: <code className="break-all">/api/admin/results/rlt?raceId=…&amp;league=F2&amp;type=qualifying</code> (oder <code>pole</code>, <code>top3</code>).
+            </p>
           </section>
           <section className="master-card min-w-0">
             <h2 className="text-lg font-black text-white">Theme hochladen</h2>
