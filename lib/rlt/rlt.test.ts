@@ -5,6 +5,8 @@ import { evaluate, evaluateText, type ExpressionScope } from "./expressions";
 import { Scope, resolveBlock, substituteComponentVars, type RenderContext } from "./blocks";
 import { arrange, buildNode, collectDrawOps, measure, parseColor, type TextMeasurer } from "./layout";
 import { emptyResources } from "./theme";
+import sharp from "sharp";
+import { logoColour, normalizeTeamLogo } from "./frl/logos";
 import { pointsValue, readableOn, teamSecondaryColour, teamTextColour, rltCircuit, rltTeamUniqueId, rltTiming } from "./frl/race-session";
 
 function scope(vars: Record<string, unknown>, data: Record<string, unknown> = {}, strings: Record<string, string> = {}): ExpressionScope {
@@ -229,4 +231,30 @@ test("second team colour: Ferrari yellow, others a brighter, warmer shade", () =
   assert.equal(teamSecondaryColour("#E8002D", "Scuderia Ferrari"), "#FFC800");
   assert.equal(teamSecondaryColour("#FF8000", "McLaren"), "#FFD34D");
   assert.equal(teamSecondaryColour("kein", "Team"), "kein");
+});
+
+test("team logos: wide logos fit a square canvas, solid backgrounds are cut away", async () => {
+  const alphaBox = async (png: Buffer) => {
+    const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let minX = info.width, minY = info.height, maxX = -1, maxY = -1;
+    for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) if (data[(y * info.width + x) * 4 + 3] > 20) {
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    return { width: info.width, height: info.height, w: maxX - minX + 1, h: maxY - minY + 1 };
+  };
+  // A wide orange swoosh with empty margins.
+  const wide = await sharp({ create: { width: 600, height: 200, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: await sharp({ create: { width: 400, height: 100, channels: 4, background: { r: 255, g: 128, b: 0, alpha: 1 } } }).png().toBuffer(), left: 100, top: 50 }])
+    .png().toBuffer();
+  const a = await alphaBox((await normalizeTeamLogo(wide))!);
+  assert.deepEqual([a.width, a.height, a.w], [512, 512, 461]);
+  // A white emblem on a black square.
+  const boxed = await sharp({ create: { width: 300, height: 300, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } } })
+    .composite([{ input: await sharp({ create: { width: 100, height: 100, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } }).png().toBuffer(), left: 100, top: 100 }])
+    .png().toBuffer();
+  const normalised = (await normalizeTeamLogo(boxed))!;
+  const b = await alphaBox(normalised);
+  assert.ok(b.w === b.h && b.h <= Math.round(512 * 0.82) + 1, `square emblem, got ${b.w}×${b.h}`);
+  const colour = await logoColour(normalised);
+  assert.ok(colour && colour.r > 240 && colour.uniform > 0.9 && colour.transparent > 0.2);
 });
