@@ -5,7 +5,7 @@ import { evaluate, evaluateText, type ExpressionScope } from "./expressions";
 import { Scope, resolveBlock, substituteComponentVars, type RenderContext } from "./blocks";
 import { arrange, buildNode, collectDrawOps, measure, parseColor, type TextMeasurer } from "./layout";
 import { emptyResources } from "./theme";
-import { pointsValue, rltCircuit, rltTeamUniqueId, rltTiming } from "./frl/race-session";
+import { pointsValue, readableOn, rltCircuit, rltTeamUniqueId, rltTiming } from "./frl/race-session";
 
 function scope(vars: Record<string, unknown>, data: Record<string, unknown> = {}, strings: Record<string, string> = {}): ExpressionScope {
   return {
@@ -193,4 +193,12 @@ test("team ids: team names win over engine names, always the 2026 grid", () => {
   assert.equal(rltTeamUniqueId("Haas Ferrari"), "haas.2026");
   assert.equal(rltTeamUniqueId("Williams Mercedes"), "williams.2026");
   assert.equal(rltTeamUniqueId("Scuderia Ferrari"), "ferrari.2026");
+});
+
+test("text colour on team colours: black or white by contrast", () => {
+  assert.equal(readableOn("#FF8000"), "#000000");
+  assert.equal(readableOn("#27F4D2"), "#000000");
+  assert.equal(readableOn("#1E41FF"), "#FFFFFF");
+  assert.equal(readableOn("#0A1E3C"), "#FFFFFF");
+  assert.equal(readableOn("kein"), "#FFFFFF");
 });

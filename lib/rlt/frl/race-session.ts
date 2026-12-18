@@ -68,6 +68,16 @@ export function rltCircuit(countryCode: string | null | undefined, ...names: Arr
   return CIRCUITS_BY_COUNTRY[code] ?? { circuit: names.find(Boolean) ?? "", country: "" };
 }
 
+/** Black or white, whichever reads better on the colour (WCAG contrast); RLT's "tertiary" text colour. */
+export function readableOn(color: string | null | undefined): "#000000" | "#FFFFFF" {
+  const match = /^#?([0-9a-f]{6})$/i.exec((color ?? "").trim());
+  if (!match) return "#FFFFFF";
+  const value = parseInt(match[1], 16);
+  const channel = (byte: number) => { const c = byte / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const l = 0.2126 * channel((value >> 16) & 255) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255);
+  return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "#000000" : "#FFFFFF";
+}
+
 /**
  * RLT team ids of the F1 2026 grid; themes key avatars and logos by them ("mclaren.2026"). The year
  * is the grid's, not the season's: FRL drives the 2026 cars whatever year a season runs in.
@@ -177,7 +187,7 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
         Abbreviation: row.representedTeam.shortName,
         Color: row.representedTeam.color,
         SecondaryColor: row.representedTeam.color,
-        TertiaryColor: "#FFFFFF",
+        TertiaryColor: readableOn(row.representedTeam.color),
         LogotypePath: logo, LightLogotypePath: assets.teamLightLogo?.(row.representedTeam.id) ?? logo, DarkLogotypePath: darkLogo, AlternativeLogotypePath: logo, DefaultLogotypePath: logo,
       },
       SeatPosition: seat,
@@ -248,7 +258,7 @@ export function frlSeasonObject(input: { leagueCode: string; seasonName: string;
     LineupsBasedType: "Teams",
     Color: accentColor,
     SecondaryColor: accentColor,
-    TertiaryColor: "#000000",
+    TertiaryColor: readableOn(accentColor),
     // Championship logo = the league's own F-logo (FRL logo as fallback). Each layout sizes this slot itself;
     // LeagueInfo.LeagueLogo would force one fixed height on every layout, so it stays empty.
     Championship: { Name: input.leagueCode, LogotypePath: championship, DarkLogotypePath: championship, LightLogotypePath: championship },

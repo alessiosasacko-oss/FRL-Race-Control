@@ -50,6 +50,8 @@ export type LNode = {
   metrics: TextMetrics | null;
   // image
   image: ImageRef | null; imageAlign: [Align, Align]; imageColorize: Colorize | null; imageRotation: number;
+  /** Sized in both directions without an alignment of its own: drawn stretched (gradients, bars). */
+  imageStretch: boolean;
   /** Background-layer image: fills the final picture, cropped (or scaled up when smaller). */
   fillParent: boolean;
   // shape
@@ -200,7 +202,7 @@ function baseNode(kind: LNode["kind"], block: RawBlock, scope: Scope, dirs: stri
     children: [],
     vertical: false, spacing: 0, reverse: false,
     text: "", font: "", fontSize: 0, color: "", textAlign: null, textRotation: 0, textRotateAroundCenter: false, metrics: null,
-    image: null, imageAlign: [null, null], imageColorize: null, imageRotation: 0, fillParent: false,
+    image: null, imageAlign: [null, null], imageColorize: null, imageRotation: 0, imageStretch: false, fillParent: false,
     shape: "", fill: null, stroke: null,
     table: null,
     desiredW: 0, desiredH: 0, x: 0, y: 0, w: 0, h: 0,
@@ -347,6 +349,9 @@ export function buildNode(raw: unknown, scope: Scope, build: BuildContext): LNod
       const fallbackRef = fallback !== undefined ? evaluateText(fallback, s) : "";
       if (fallbackRef && node.image) node.image = { ref, dirs: [...dirs, `fallback:${fallbackRef}`] };
       node.imageAlign = [parseAlign(evaluate(getProp(options, "HorizontalAlignment"), s)), parseAlign(evaluate(getProp(options, "VerticalAlignment"), s))];
+      // RLT stretches an image given both a width and a height (the theme's gradients and bars rely on
+      // it); logos and flags that bring their own alignment keep their proportions.
+      node.imageStretch = typeof node.width === "number" && typeof node.height === "number" && !node.imageAlign[0] && !node.imageAlign[1];
       node.imageColorize = colorizeOptions(getProp(block, "Colorize"), s, dirs);
       node.imageRotation = toNumber(evaluate(getProp(options, "Rotation"), s));
       return node;
@@ -779,7 +784,7 @@ export function collectDrawOps(node: LNode, images: ImageSizes, out: DrawOp[] = 
       if (!node.image || cw <= 0 || ch <= 0) break;
       const natural = images.size(node.image);
       if (!natural) break;
-      out.push({ kind: "image", x: cx, y: cy, w: cw, h: ch, image: node.image, fit: node.fillParent ? "crop" : "uniform", align: [node.imageAlign[0] ?? "center", node.imageAlign[1] ?? "center"], colorize: node.imageColorize, opacity, radius: node.radius, clip, rotation: node.imageRotation });
+      out.push({ kind: "image", x: cx, y: cy, w: cw, h: ch, image: node.image, fit: node.fillParent ? "crop" : node.imageStretch ? "stretch" : "uniform", align: [node.imageAlign[0] ?? "center", node.imageAlign[1] ?? "center"], colorize: node.imageColorize, opacity, radius: node.radius, clip, rotation: node.imageRotation });
       break;
     }
     case "shape": {
