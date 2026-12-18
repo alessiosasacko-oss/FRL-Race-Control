@@ -75,7 +75,11 @@ function backgroundAt(ops: DrawOp[], index: number, x: number, y: number): Rgba 
   return null;
 }
 
-/** Keeps the designed colour unless it melts into its background; then black or white, whichever reads better. */
+/**
+ * Keeps the designed colour unless it melts into its background; then black or white, whichever
+ * reads better – but not the colour of a text lying across it (the handwritten first name over the
+ * surname), or the two would melt into each other instead.
+ */
 function readableTextColour(ops: DrawOp[], index: number): string | null {
   const op = ops[index];
   if (op.kind !== "text") return null;
@@ -83,8 +87,17 @@ function readableTextColour(ops: DrawOp[], index: number): string | null {
   if (!fg || fg.a * op.opacity < 0.5) return null;
   const bg = backgroundAt(ops, index, op.x + op.w / 2, op.y + op.h / 2);
   if (!bg || contrastRatio(fg, bg) >= MIN_TEXT_CONTRAST) return null;
-  const black = { r: 0, g: 0, b: 0, a: 1 }, white = { r: 255, g: 255, b: 255, a: 1 };
-  return contrastRatio(black, bg) >= contrastRatio(white, bg) ? "rgba(0,0,0,1)" : "rgba(255,255,255,1)";
+  const crossing = ops.flatMap((other, otherIndex) => {
+    if (otherIndex === index || other.kind !== "text") return [];
+    const overlaps = other.x < op.x + op.w && other.x + other.w > op.x && other.y < op.y + op.h && other.y + other.h > op.y;
+    const colour = overlaps ? rgba(other.color) : null;
+    return colour ? [colour] : [];
+  });
+  const candidates = [{ r: 0, g: 0, b: 0, a: 1 }, { r: 255, g: 255, b: 255, a: 1 }]
+    .sort((a, b) => contrastRatio(b, bg) - contrastRatio(a, bg));
+  const free = candidates.find((candidate) => contrastRatio(candidate, bg) >= MIN_TEXT_CONTRAST && crossing.every((other) => contrastRatio(candidate, other) >= MIN_TEXT_CONTRAST));
+  const pick = free ?? candidates[0];
+  return `rgba(${pick.r},${pick.g},${pick.b},1)`;
 }
 
 async function paint(ops: DrawOp[], width: number, height: number, images: RltImages, text: RltTextEngine) {
