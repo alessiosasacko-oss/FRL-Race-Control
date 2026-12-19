@@ -796,7 +796,7 @@ export default function ResultsEditor({
   }, []);
 
   function clearTable(): void {
-    if (!window.confirm(`Alle Fahrer aus dieser Tabelle entfernen und ${EMPTY_GRID_SIZE} freie Plätze anlegen? Gespeichert ist es erst mit „Entwurf speichern“ oder „Veröffentlichen“.`)) return;
+    if (!window.confirm(`Alle Fahrer aus dieser Tabelle entfernen und ${EMPTY_GRID_SIZE} freie Plätze anlegen? Gespeichert ist es erst mit „Speichern“ oder „Veröffentlichen“.`)) return;
     setClearedRows(rowsRef.current);
     setRemovedRow(null);
     setDirty(true);
@@ -918,9 +918,9 @@ export default function ResultsEditor({
     hasIncompleteDriverRow ||
     missingQualifyingFormat ||
     Boolean(normalizedGaps.error);
-  // In the active season every driver has to be registered before publishing (old seasons may keep guests).
+  // Every driver has to be registered and chosen in the row before publishing; saving works anyway.
   const guestNames = rows.filter(isGuestRow).map((row) => row.driverQuery.trim());
-  const guestsBlockPublishing = guestNames.length > 0 && !data.selected.race.season.archived;
+  const guestsBlockPublishing = guestNames.length > 0;
   const publishDisabled =
     validationDisabled || selectedDriverIds.length === 0 || guestsBlockPublishing;
   const raceDate = new Intl.DateTimeFormat("de-DE", {
@@ -950,11 +950,8 @@ export default function ResultsEditor({
     driverIds: selectedDriverIds,
     fastestDriverNames,
   });
-  const publishLabel = session === ResultSession.Qualifying
-    ? "Qualifying veröffentlichen"
-    : session === ResultSession.Race
-      ? "Rennen veröffentlichen"
-      : "Sprint veröffentlichen";
+  // "Veröffentlichen F6": the session is chosen with the switch above, the league is what matters here.
+  const publishLabel = `Veröffentlichen ${data.selected.race.season.league.code}`;
   const contextualState = state.status === "success" && state.persisted
     ? {
         ...state,
@@ -973,7 +970,7 @@ export default function ResultsEditor({
               className="wizard-secondary-button min-h-11 justify-center"
             >
               <Save size={17} />
-              Entwurf speichern
+              Speichern
             </button>
             <button
               type="button"
@@ -1099,7 +1096,7 @@ export default function ResultsEditor({
         {guestsBlockPublishing ? (
           <p role="status" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">
             <strong className="font-black">{guestNames.length} {guestNames.length === 1 ? "Fahrer ist" : "Fahrer sind"} nicht registriert</strong> ({guestNames.slice(0, 4).join(", ")}{guestNames.length > 4 ? " …" : ""}).
-            {" "}Als Entwurf speichern geht – veröffentlichen erst, wenn alle registriert und in der Zeile ausgewählt sind.
+            {" "}Speichern geht – veröffentlichen erst, wenn alle registriert und in der Zeile ausgewählt sind.
           </p>
         ) : null}
 

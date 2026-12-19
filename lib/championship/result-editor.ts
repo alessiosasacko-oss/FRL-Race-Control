@@ -179,6 +179,9 @@ export function resultRowsForIntent(
     }
 
     const value = row as Record<string, unknown>;
+    // A row with a lobby name is a driver (not yet registered), never an empty row: publishing
+    // must see it instead of silently dropping it.
+    if (typeof value.guestName === "string" && value.guestName.trim()) return true;
     return !(
       value.representedTeamId === null &&
       value.expectedDriverId === null &&
