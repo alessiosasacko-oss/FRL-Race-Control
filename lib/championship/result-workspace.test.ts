@@ -189,7 +189,7 @@ test("result context uses the shared country flag and protects mystery metadata"
 
 test("the simplified editor keeps a single responsive save action set", () => {
   assert.doesNotMatch(editorSource, /ResultsSaveContext/);
-  assert.match(editorSource, /Entwurf speichern/);
+  assert.match(editorSource, />\s*Speichern\s*</);
   assert.match(editorSource, /Veröffentlichen/);
   assert.match(editorSource, /erfolgreich gespeichert/);
   assert.match(editorSource, /erfolgreich veröffentlicht/);

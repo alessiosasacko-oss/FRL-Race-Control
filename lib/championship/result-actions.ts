@@ -177,16 +177,11 @@ export async function saveResultsAction(
     return errorState("Ergebnisdaten sind ungültig.");
   }
 
-  // Publishing needs every driver registered in the active season; guests (lobby name only) may
-  // be saved as a draft. Old (archived) seasons may still be published with guests.
+  // Publishing needs every driver registered and chosen; rows with only a lobby name may be saved.
   if (typeof input === "object" && input !== null && "results" in input && Array.isArray(input.results) && "intent" in input && input.intent === "PUBLISH") {
     const guests = [...new Set(input.results.map(guestNameOf).filter((name): name is string => Boolean(name)))];
-    const raceId = "raceId" in input ? Number(input.raceId) : 0;
-    if (guests.length && Number.isInteger(raceId) && raceId > 0) {
-      const race = await getPrismaClient().race.findUnique({ where: { id: raceId }, select: { season: { select: { archivedAt: true } } } });
-      if (race && !race.season.archivedAt) {
-        return errorState(`Nicht registriert: ${guests.slice(0, 5).join(", ")}${guests.length > 5 ? " …" : ""}. Veröffentlichen geht erst, wenn alle Fahrer registriert und zugeordnet sind – als Entwurf speichern geht.`);
-      }
+    if (guests.length) {
+      return errorState(`Nicht registriert: ${guests.slice(0, 5).join(", ")}${guests.length > 5 ? " …" : ""}. Veröffentlichen geht erst, wenn alle Fahrer registriert und in der Zeile ausgewählt sind – speichern geht.`);
     }
   }
 
@@ -469,10 +464,10 @@ export async function saveResultsAction(
     drivers.map((driver) => [driver.id, driver]),
   );
   // Guests taken over from a draft (created under their lobby name: no account, inactive, #0).
-  if (parsed.data.intent === "PUBLISH" && !race.season.archivedAt) {
+  if (parsed.data.intent === "PUBLISH") {
     const guests = drivers.filter((driver) => !driver.userId && !driver.active && driver.number === 0);
     if (guests.length) {
-      return errorState(`Nicht registriert: ${guests.slice(0, 5).map((driver) => driver.name).join(", ")}${guests.length > 5 ? " …" : ""}. Veröffentlichen geht erst, wenn alle Fahrer registriert und zugeordnet sind – als Entwurf speichern geht.`);
+      return errorState(`Nicht registriert: ${guests.slice(0, 5).map((driver) => driver.name).join(", ")}${guests.length > 5 ? " …" : ""}. Veröffentlichen geht erst, wenn alle Fahrer registriert und in der Zeile ausgewählt sind – speichern geht.`);
     }
   }
   for (const result of parsed.data.results) {
