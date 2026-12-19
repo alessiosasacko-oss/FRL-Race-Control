@@ -918,8 +918,11 @@ export default function ResultsEditor({
     hasIncompleteDriverRow ||
     missingQualifyingFormat ||
     Boolean(normalizedGaps.error);
+  // In the active season every driver has to be registered before publishing (old seasons may keep guests).
+  const guestNames = rows.filter(isGuestRow).map((row) => row.driverQuery.trim());
+  const guestsBlockPublishing = guestNames.length > 0 && !data.selected.race.season.archived;
   const publishDisabled =
-    validationDisabled || selectedDriverIds.length === 0;
+    validationDisabled || selectedDriverIds.length === 0 || guestsBlockPublishing;
   const raceDate = new Intl.DateTimeFormat("de-DE", {
     weekday: "short",
     day: "2-digit",
@@ -1092,6 +1095,13 @@ export default function ResultsEditor({
         >
           Veröffentlichen
         </button>
+
+        {guestsBlockPublishing ? (
+          <p role="status" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">
+            <strong className="font-black">{guestNames.length} {guestNames.length === 1 ? "Fahrer ist" : "Fahrer sind"} nicht registriert</strong> ({guestNames.slice(0, 4).join(", ")}{guestNames.length > 4 ? " …" : ""}).
+            {" "}Als Entwurf speichern geht – veröffentlichen erst, wenn alle registriert und in der Zeile ausgewählt sind.
+          </p>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
