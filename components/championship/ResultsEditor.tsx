@@ -594,8 +594,10 @@ export default function ResultsEditor({
   const selectedDriverSignature = selectedDriverIds.join(",");
   const hasDuplicateDriver =
     new Set(selectedDriverIds).size !== selectedDriverIds.length;
+  // A not registered driver (lobby name only) is complete once a team is chosen; then it is
+  // saved and published under that name.
   const hasIncompleteDriverRow = rows.some(
-    (row) => !row.driverId && isPopulatedResultRow(row),
+    (row) => !row.driverId && isPopulatedResultRow(row) && !(isGuestRow(row) && row.representedTeamId),
   );
   const normalizedGaps = useMemo(() => normalizeGaps(rows.map(
     (row, index) => session === ResultSession.Qualifying
@@ -918,11 +920,11 @@ export default function ResultsEditor({
     hasIncompleteDriverRow ||
     missingQualifyingFormat ||
     Boolean(normalizedGaps.error);
-  // Every driver has to be registered and chosen in the row before publishing; saving works anyway.
+  // Not registered drivers are only a reminder: they are saved and published under their lobby name.
   const guestNames = rows.filter(isGuestRow).map((row) => row.driverQuery.trim());
-  const guestsBlockPublishing = guestNames.length > 0;
+  const guestsWithoutTeam = rows.filter((row) => isGuestRow(row) && !row.representedTeamId).length;
   const publishDisabled =
-    validationDisabled || selectedDriverIds.length === 0 || guestsBlockPublishing;
+    validationDisabled || selectedDriverIds.length === 0;
   const raceDate = new Intl.DateTimeFormat("de-DE", {
     weekday: "short",
     day: "2-digit",
@@ -1093,10 +1095,11 @@ export default function ResultsEditor({
           Veröffentlichen
         </button>
 
-        {guestsBlockPublishing ? (
+        {guestNames.length ? (
           <p role="status" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">
-            <strong className="font-black">{guestNames.length} {guestNames.length === 1 ? "Fahrer ist" : "Fahrer sind"} nicht registriert</strong> ({guestNames.slice(0, 4).join(", ")}{guestNames.length > 4 ? " …" : ""}).
-            {" "}Speichern geht – veröffentlichen erst, wenn alle registriert und in der Zeile ausgewählt sind.
+            <strong className="font-black">Erinnerung: {guestNames.length} {guestNames.length === 1 ? "Fahrer ist" : "Fahrer sind"} nicht registriert</strong> ({guestNames.slice(0, 4).join(", ")}{guestNames.length > 4 ? " …" : ""}).
+            {" "}Sie werden mit ihrem Lobbynamen gespeichert und veröffentlicht.
+            {guestsWithoutTeam ? <> Bei {guestsWithoutTeam} {guestsWithoutTeam === 1 ? "fehlt" : "fehlen"} noch das Team – in der Zeile wählen.</> : null}
           </p>
         ) : null}
 
