@@ -112,8 +112,9 @@ export default function ScreenshotImportPanel({
     const added = images.map((file, index) => ({ id: `${Date.now()}-${index}`, name: file.name, preview: URL.createObjectURL(file), state: "reading" as const, kind: "other" as ScreenshotKind, reading: null, note: "" }));
     setShots((current) => [...current, ...added]);
     const finished: Shot[] = [];
-    // One after another: the free AI tier only allows a few images per minute.
-    for (const [index, file] of images.entries()) {
+    // Two images at a time: about twice as fast, still within the free AI tier's per-minute limit.
+    const readOne = async (index: number) => {
+      const file = images[index];
       const shot = added[index];
       try {
         const image = await shrinkImage(file);
@@ -144,7 +145,14 @@ export default function ScreenshotImportPanel({
       } catch (error: unknown) {
         patch(shot.id, { state: "error", note: error instanceof Error ? error.message : "Fehler beim Lesen." });
       }
-    }
+    };
+    let next = 0;
+    const worker = async () => {
+      while (next < images.length) await readOne(next++);
+    };
+    await Promise.all(Array.from({ length: Math.min(2, images.length) }, worker));
+    // Keep the order of the chosen files (page 1 before page 2), whatever finished first.
+    finished.sort((a, b) => added.findIndex((shot) => shot.id === a.id) - added.findIndex((shot) => shot.id === b.id));
     if (fileInput.current) fileInput.current.value = "";
     // Only this batch: an earlier filled session (maybe already edited) is left alone.
     await fillEditor(finished);

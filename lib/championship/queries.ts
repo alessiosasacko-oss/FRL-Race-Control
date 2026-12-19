@@ -681,14 +681,16 @@ export async function getResultAdminData(
     };
   }
   const existingDriverIds = new Set(
-    selected.sessions.flatMap((resultSession) =>
-      resultSession.results.flatMap((result) => [
+    selected.sessions.flatMap((resultSession) => [
+      ...resultSession.results.flatMap((result) => [
         result.driverId,
         ...(result.expectedDriverId
           ? [result.expectedDriverId]
           : []),
       ]),
-    ),
+      // Drafts too: guests (inactive drivers without an account) are only listed through their results.
+      ...(resultSession.draftPayload?.results ?? []).flatMap((result) => (typeof result.driverId === "number" ? [result.driverId] : [])),
+    ]),
   );
   const existingTeamIds = new Set(
     selected.sessions.flatMap((resultSession) =>

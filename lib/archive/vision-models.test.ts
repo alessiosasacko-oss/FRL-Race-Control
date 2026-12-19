@@ -27,3 +27,14 @@ test("cooldowns: daily quota long, minute quota short, missing model a day", () 
   assert.equal(cooldownMs(404, "models/gemini-2.5-flash is not found"), 24 * 3600 * 1000);
   assert.equal(cooldownMs(503, "overloaded"), 30 * 1000);
 });
+
+test("thinking is switched off where the model allows it", async () => {
+  const { geminiThinkingConfig } = await import("./vision-models");
+  assert.deepEqual(geminiThinkingConfig("gemini-2.5-flash"), { thinkingBudget: 0 });
+  assert.deepEqual(geminiThinkingConfig("models/gemini-2.5-flash-lite"), { thinkingBudget: 0 });
+  assert.deepEqual(geminiThinkingConfig("gemini-3.5-flash"), { thinkingLevel: "minimal" });
+  assert.deepEqual(geminiThinkingConfig("gemini-flash-latest"), { thinkingLevel: "minimal" });
+  assert.equal(geminiThinkingConfig("gemini-2.5-pro"), undefined);
+  assert.equal(geminiThinkingConfig("gemma-3-27b-it"), undefined);
+  assert.equal(geminiThinkingConfig("gemini-2.0-flash"), undefined);
+});

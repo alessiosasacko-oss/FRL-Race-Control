@@ -14,7 +14,7 @@ import {
   type VisionMediaType,
   type VisionReading,
 } from "./vision-format";
-import { cooldownMs, isGemma, rankGeminiModels, type GeminiModelInfo } from "./vision-models";
+import { cooldownMs, geminiThinkingConfig, isGemma, rankGeminiModels, type GeminiModelInfo } from "./vision-models";
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -101,11 +101,18 @@ async function callProvider(provider: Provider, input: { mediaType: VisionMediaT
   let response: Response | null;
   if (provider.kind === "gemini") {
     const plainJson = isGemma(provider.model);
-    response = await post(
+    const send = (thinkingConfig?: object) => post(
       `${GEMINI_URL}/${encodeURIComponent(provider.model)}:generateContent`,
       { "x-goog-api-key": provider.apiKey },
-      geminiRequestBody({ mediaType: input.mediaType, base64: input.base64, prompt: plainJson ? input.prompt + jsonOnlyInstruction(schema) : input.prompt, responseSchema: input.geminiSchema, plainJson }),
+      geminiRequestBody({ mediaType: input.mediaType, base64: input.base64, prompt: plainJson ? input.prompt + jsonOnlyInstruction(schema) : input.prompt, responseSchema: input.geminiSchema, plainJson, thinkingConfig }),
     );
+    const thinking = geminiThinkingConfig(provider.model);
+    response = await send(thinking);
+    // A model that refuses the thinking setting is asked once more without it, instead of being skipped.
+    if (thinking && response?.status === 400) {
+      const detail = await response.clone().text().catch(() => "");
+      if (/thinking/i.test(detail)) response = await send();
+    }
   } else if (provider.kind === "mistral") {
     response = await post(MISTRAL_URL, { authorization: `Bearer ${provider.apiKey}` }, mistralRequestBody({ model: provider.model, mediaType: input.mediaType, base64: input.base64, prompt: input.prompt + jsonOnlyInstruction(schema) }));
   } else {

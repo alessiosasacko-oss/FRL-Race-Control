@@ -143,12 +143,17 @@ export function parseVisionResponse(body: unknown): VisionReading | null {
 }
 
 /** Free alternative: Google Gemini (JSON answer in the first text part). */
-export function geminiRequestBody(input: { mediaType: VisionMediaType; base64: string; prompt: string; responseSchema?: object; /** Gemma: no JSON mode, the format is in the prompt */ plainJson?: boolean }) {
+export function geminiRequestBody(input: {
+  mediaType: VisionMediaType; base64: string; prompt: string; responseSchema?: object;
+  /** Gemma: no JSON mode, the format is in the prompt */ plainJson?: boolean;
+  /** Less or no thinking: much faster for reading tables (see geminiThinkingConfig) */ thinkingConfig?: object;
+}) {
+  const thinking = input.thinkingConfig ? { thinkingConfig: input.thinkingConfig } : {};
   return {
     contents: [{ role: "user", parts: [{ inline_data: { mime_type: input.mediaType, data: input.base64 } }, { text: input.prompt }] }],
     generationConfig: input.plainJson
-      ? { temperature: 0 }
-      : { temperature: 0, responseMimeType: "application/json", responseSchema: input.responseSchema ?? archiveGeminiSchema },
+      ? { temperature: 0, ...thinking }
+      : { temperature: 0, responseMimeType: "application/json", responseSchema: input.responseSchema ?? archiveGeminiSchema, ...thinking },
   };
 }
 

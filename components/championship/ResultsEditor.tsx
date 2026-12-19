@@ -857,6 +857,8 @@ export default function ResultsEditor({
     lockAfterSave: false,
     results: rows.map((row, index) => ({
         driverId: row.driverId ? Number(row.driverId) : null,
+        // Not registered: entered under the lobby name (the server creates a guest driver).
+        guestName: row.driverId ? null : row.driverQuery.trim() || null,
         representedTeamId: row.representedTeamId
           ? Number(row.representedTeamId)
           : null,
@@ -1500,6 +1502,20 @@ function DriverPicker({
   );
 }
 
+/** A row with a name typed or read from a screenshot that matches no registered driver. */
+function isGuestRow(row: RowState): boolean {
+  return !row.driverId && row.driverQuery.trim().length >= 2;
+}
+
+/** Reminder under the name: this one is not registered and is entered under the lobby name. */
+function GuestHint({ row }: { row: RowState }) {
+  return (
+    <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+      <span className="truncate">Nicht registriert – wird als „{row.driverQuery.trim()}“ eingetragen</span>
+    </span>
+  );
+}
+
 /** Shown instead of the team label when the driver has no team in this season yet. */
 function MissingTeamSelect({
   row,
@@ -1774,6 +1790,7 @@ function DesktopRowComponent({
     (candidate) =>
       candidate.id === Number(row.representedTeamId),
   );
+  const guest = isGuestRow(row);
   return (
     <tr
       data-row-key={row.key}
@@ -1787,7 +1804,7 @@ function DesktopRowComponent({
               : "border-slate-800"
       }`}
     >
-      <td className="sticky left-0 z-10 bg-slate-950 px-3 py-3">
+      <td className={`sticky left-0 z-10 bg-slate-950 px-3 py-3 ${guest ? "shadow-[inset_4px_0_0_#facc15]" : ""}`}>
         <div className="flex items-center gap-2">
           <RowDragHandle
             rowKey={row.key}
@@ -1816,8 +1833,9 @@ function DesktopRowComponent({
             Ersatzfahrer
           </span>
         ) : null}
+        {guest ? <GuestHint row={row} /> : null}
       </td>
-      <td className="px-3 py-3">{!team && row.driverId ? <MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /> : <span className="flex min-w-0 items-center gap-2 text-slate-300">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "Automatisch"}</span></span>}</td>
+      <td className="px-3 py-3">{!team && (row.driverId || guest) ? <MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /> : <span className="flex min-w-0 items-center gap-2 text-slate-300">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "Automatisch"}</span></span>}</td>
       <td className="px-3 py-3">
         <select
           data-result-cell
@@ -2010,7 +2028,7 @@ function MobileRowComponent(props: SharedRowProps) {
   );
   return (
     <article
-      className={`overflow-hidden rounded-2xl border ${
+      className={`overflow-hidden rounded-2xl border ${isGuestRow(row) ? "shadow-[inset_4px_0_0_#facc15]" : ""} ${
         row.status === ResultStatus.Dsq
           ? "border-red-500/35 bg-red-500/5"
           : row.status === ResultStatus.Dnf
@@ -2063,6 +2081,7 @@ function MobileRowComponent(props: SharedRowProps) {
           onSelectDriver={select}
           compact
         />
+        {isGuestRow(row) ? <GuestHint row={row} /> : null}
         <div className="grid grid-cols-2 gap-3 text-sm">
           <label className="master-label">
             Status
@@ -2104,7 +2123,7 @@ function MobileRowComponent(props: SharedRowProps) {
         <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-900/60 p-3 text-sm">
           <div>
             <p className="text-xs text-slate-500">Team</p>
-            {!team && row.driverId ? <div className="mt-1"><MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /></div> : <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-white">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "–"}</span></p>}
+            {!team && (row.driverId || isGuestRow(row)) ? <div className="mt-1"><MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /></div> : <p className="mt-1 flex min-w-0 items-center gap-2 truncate text-white">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "–"}</span></p>}
           </div>
           <div>
             <p className="text-xs text-slate-500">Endposition</p>

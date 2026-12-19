@@ -40,6 +40,7 @@ import {
   parseGapInput,
 } from "./result-engine";
 import { resultRowsForIntent } from "./result-editor";
+import { resolveGuestDrivers } from "./guest-drivers";
 import { applyGridPenalties } from "./grid-penalty";
 import { recalculateChampionship } from "./recalculation";
 import { synchronizeGlobalTeamPrincipalChampionship } from "./team-principal-championship";
@@ -173,6 +174,19 @@ export async function saveResultsAction(
     }
   } catch {
     return errorState("Ergebnisdaten sind ungültig.");
+  }
+
+  // Unregistered drivers: rows with only the lobby name get a guest driver (see guest-drivers.ts).
+  if (typeof input === "object" && input !== null && "results" in input && Array.isArray(input.results) && "leagueId" in input) {
+    const leagueId = Number(input.leagueId);
+    if (Number.isInteger(leagueId) && leagueId > 0) {
+      try {
+        input = { ...input, results: await resolveGuestDrivers(input.results, leagueId) };
+      } catch (error: unknown) {
+        console.error("Guest driver resolution failed", { leagueId, error: error instanceof Error ? error.message : "unknown" });
+        return errorState("Nicht registrierte Fahrer konnten nicht angelegt werden.");
+      }
+    }
   }
 
   if (
