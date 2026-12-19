@@ -17,7 +17,6 @@ import {
 import {
   ArrowDown,
   ArrowUp,
-  Eraser,
   GripVertical,
   Plus,
   Save,
@@ -1096,7 +1095,7 @@ export default function ResultsEditor({
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-bold text-slate-300">{rows.length} Plätze</p>
             <button type="button" onClick={clearTable} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-bold text-slate-200 transition hover:border-rose-500/60 hover:bg-rose-500/10 hover:text-rose-200">
-              <Eraser size={16} /> Tabelle leeren
+              <Trash2 size={16} /> Tabelle leeren
             </button>
           </div>
           <div role="group" aria-label="Tabellengröße" className="flex items-center gap-1 rounded-xl border border-slate-800 bg-black/20 p-1">
