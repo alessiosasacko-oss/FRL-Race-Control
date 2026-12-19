@@ -135,6 +135,8 @@ const desktopEditorQuery = "(min-width: 1024px)";
 /** Zoom steps for the driver table: smaller shows more rows at once. */
 const TABLE_ZOOMS = [0.6, 0.7, 0.8, 0.9, 1] as const;
 const TABLE_ZOOM_KEY = "frl.results.tableZoom";
+/** Free places after "Tabelle leeren": a full grid. */
+const EMPTY_GRID_SIZE = 22;
 
 function subscribeEditorViewport(onStoreChange: () => void): () => void {
   const media = window.matchMedia(desktopEditorQuery);
@@ -443,6 +445,8 @@ export default function ResultsEditor({
       // Not remembered – still applied.
     }
   };
+  // "Tabelle leeren": every driver out, 22 free places; one step back is possible until reload.
+  const [clearedRows, setClearedRows] = useState<RowState[] | null>(null);
   const [removedRow, setRemovedRow] = useState<{
     row: RowState;
     index: number;
@@ -791,6 +795,20 @@ export default function ResultsEditor({
     setRemovedRow({ row: result.removed, index });
   }, []);
 
+  function clearTable(): void {
+    if (!window.confirm(`Alle Fahrer aus dieser Tabelle entfernen und ${EMPTY_GRID_SIZE} freie Plätze anlegen? Gespeichert ist es erst mit „Entwurf speichern“ oder „Veröffentlichen“.`)) return;
+    setClearedRows(rowsRef.current);
+    setRemovedRow(null);
+    setDirty(true);
+    setRows(Array.from({ length: EMPTY_GRID_SIZE }, (_, index) => ({ ...emptyRow(index + 1), key: crypto.randomUUID() })));
+  }
+  function undoClear(): void {
+    if (!clearedRows) return;
+    setDirty(true);
+    setRows(clearedRows);
+    setClearedRows(null);
+  }
+
   function undoRemove(): void {
     if (!removedRow) return;
     setDirty(true);
@@ -1074,7 +1092,12 @@ export default function ResultsEditor({
         </button>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-bold text-slate-300">{rows.length} Fahrer</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold text-slate-300">{rows.length} Plätze</p>
+            <button type="button" onClick={clearTable} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-bold text-slate-200 transition hover:border-rose-500/60 hover:bg-rose-500/10 hover:text-rose-200">
+              <Trash2 size={16} /> Tabelle leeren
+            </button>
+          </div>
           <div role="group" aria-label="Tabellengröße" className="flex items-center gap-1 rounded-xl border border-slate-800 bg-black/20 p-1">
             <button type="button" onClick={() => changeTableZoom(-1)} disabled={tableZoom === TABLE_ZOOMS[0]} aria-label="Verkleinern – mehr Fahrer auf einmal sehen" className="grid size-11 place-items-center rounded-lg text-slate-200 hover:bg-white/5 disabled:opacity-30"><ZoomOut size={18} /></button>
             <span className="w-14 text-center text-sm font-black tabular-nums text-white" aria-live="polite">{Math.round(tableZoom * 100)} %</span>
@@ -1172,6 +1195,23 @@ export default function ResultsEditor({
         >
           <Plus size={18} /> Fahrer hinzufügen
         </button>
+
+        {clearedRows ? (
+          <div
+            role="status"
+            className="flex flex-col gap-3 rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 text-sm text-blue-100 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span>Tabelle geleert – {EMPTY_GRID_SIZE} freie Plätze. Noch nicht gespeichert.</span>
+            <button
+              type="button"
+              onClick={undoClear}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-blue-400/50 px-4 font-semibold text-blue-100"
+            >
+              <Undo2 size={17} />
+              Rückgängig
+            </button>
+          </div>
+        ) : null}
 
         {removedRow ? (
           <div
