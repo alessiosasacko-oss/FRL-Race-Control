@@ -34,12 +34,14 @@ import { publicRaceTrack } from "@/lib/races/visibility";
 import {
   calculateFinalClassification,
   driverBelongsToResultContext,
+  leagueBelowCode,
   fastestLapKeys,
   normalizeGaps,
   parseFastestLapInput,
   parseGapInput,
 } from "./result-engine";
 import { resultRowsForIntent } from "./result-editor";
+import { resolveGuestDrivers } from "./guest-drivers";
 import { applyGridPenalties } from "./grid-penalty";
 import { recalculateChampionship } from "./recalculation";
 import { synchronizeGlobalTeamPrincipalChampionship } from "./team-principal-championship";
@@ -173,6 +175,19 @@ export async function saveResultsAction(
     }
   } catch {
     return errorState("Ergebnisdaten sind ungültig.");
+  }
+
+  // Unregistered drivers: rows with only the lobby name get a guest driver (see guest-drivers.ts).
+  if (typeof input === "object" && input !== null && "results" in input && Array.isArray(input.results) && "leagueId" in input) {
+    const leagueId = Number(input.leagueId);
+    if (Number.isInteger(leagueId) && leagueId > 0) {
+      try {
+        input = { ...input, results: await resolveGuestDrivers(input.results, leagueId) };
+      } catch (error: unknown) {
+        console.error("Guest driver resolution failed", { leagueId, error: error instanceof Error ? error.message : "unknown" });
+        return errorState("Nicht registrierte Fahrer konnten nicht angelegt werden.");
+      }
+    }
   }
 
   if (
@@ -419,6 +434,11 @@ export async function saveResultsAction(
   const teamIds = new Set(
     parsed.data.results.map((result) => result.representedTeamId),
   );
+  const selectedLeague = await prisma.league.findUnique({ where: { id: parsed.data.leagueId }, select: { code: true } });
+  const belowCode = selectedLeague ? leagueBelowCode(selectedLeague.code) : null;
+  const leagueBelowId = belowCode
+    ? (await prisma.league.findFirst({ where: { code: { equals: belowCode, mode: "insensitive" } }, select: { id: true } }))?.id ?? null
+    : null;
   const [drivers, teams] = await prisma.$transaction([
     prisma.driver.findMany({
       where: { id: { in: [...driverIds] } },
@@ -448,10 +468,11 @@ export async function saveResultsAction(
         substitute: result.substitute,
         expectedDriverLeagueId:
           expectedDriver?.leagueId ?? null,
+        leagueBelowId,
       })
     ) {
       return errorState(
-        "Stammfahrer müssen zur Liga gehören; Ersatzfahrer benötigen einen gültigen vertretenen Fahrer.",
+        "Fahrer müssen zur Liga gehören oder aus der Liga direkt darunter kommen (eine F höher fahren ist erlaubt, niedriger nicht); Ersatzfahrer benötigen einen gültigen vertretenen Fahrer.",
       );
     }
   }

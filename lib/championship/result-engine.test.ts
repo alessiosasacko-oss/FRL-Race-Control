@@ -10,6 +10,7 @@ import {
   affectsChampionship,
   calculateFinalClassification,
   driverBelongsToResultContext,
+  leagueBelowCode,
   fastestLapKeys,
   matchesDriverSearch,
   normalizeGaps,
@@ -510,4 +511,14 @@ test("only filled result rows require removal confirmation", () => {
     isPopulatedResultRow({ ...empty, driverQuery: "Max" }),
     true,
   );
+});
+
+test("a driver may race one F higher, never lower", () => {
+  assert.equal(leagueBelowCode("F3"), "F4");
+  assert.equal(leagueBelowCode("f1"), "F2");
+  assert.equal(leagueBelowCode("Rookie"), null);
+  // F4 driver (league 4) in F3 (league 3, below = 4): allowed.
+  assert.equal(driverBelongsToResultContext({ driverLeagueId: 4, selectedLeagueId: 3, substitute: false, expectedDriverLeagueId: null, leagueBelowId: 4 }), true);
+  // F2 driver in F3: not allowed (that would be racing lower).
+  assert.equal(driverBelongsToResultContext({ driverLeagueId: 2, selectedLeagueId: 3, substitute: false, expectedDriverLeagueId: null, leagueBelowId: 4 }), false);
 });

@@ -27,6 +27,7 @@ import type {
 import {
   defaultPositionRows,
 } from "./scoring";
+import { leagueBelowCode } from "./result-engine";
 
 const defaultScoring = {
   fastestLapPoint: 1,
@@ -681,14 +682,16 @@ export async function getResultAdminData(
     };
   }
   const existingDriverIds = new Set(
-    selected.sessions.flatMap((resultSession) =>
-      resultSession.results.flatMap((result) => [
+    selected.sessions.flatMap((resultSession) => [
+      ...resultSession.results.flatMap((result) => [
         result.driverId,
         ...(result.expectedDriverId
           ? [result.expectedDriverId]
           : []),
       ]),
-    ),
+      // Drafts too: guests (inactive drivers without an account) are only listed through their results.
+      ...(resultSession.draftPayload?.results ?? []).flatMap((result) => (typeof result.driverId === "number" ? [result.driverId] : [])),
+    ]),
   );
   const existingTeamIds = new Set(
     selected.sessions.flatMap((resultSession) =>
@@ -698,6 +701,10 @@ export async function getResultAdminData(
   const selectedRaceContext = eligibleRaces.find(
     (race) => race.id === selectedRaceId,
   );
+  const belowCode = leagueBelowCode(selected.race.season.league.code);
+  const leagueBelow = belowCode
+    ? await prisma.league.findFirst({ where: { code: { equals: belowCode, mode: "insensitive" } }, select: { id: true } })
+    : null;
   const [weekendSessions, scoringConfiguration, driverCandidates, teams] = await Promise.all([
     prisma.raceResultSession.findMany({
       where: { raceId: selectedRaceId },
@@ -724,12 +731,15 @@ export async function getResultAdminData(
       where: {
         OR: [
           { leagueId: selected.race.season.league.id },
+          // One F higher is allowed: the drivers of the league directly below (F4 in F3).
+          ...(leagueBelow ? [{ leagueId: leagueBelow.id }] : []),
           { id: { in: [...existingDriverIds] } },
         ],
       },
       orderBy: { name: "asc" },
       include: {
         user: { select: { displayName: true } },
+        league: { select: { code: true } },
         team: {
           select: { id: true, name: true, seasonId: true },
         },
@@ -790,7 +800,7 @@ export async function getResultAdminData(
     .filter(
       (driver) =>
         existingDriverIds.has(driver.id) ||
-        (driver.active && driver.leagueId === raceLeagueId),
+        (driver.active && (driver.leagueId === raceLeagueId || (leagueBelow !== null && driver.leagueId === leagueBelow.id))),
     )
     .map((driver) => ({ driver, teamId: seasonTeamId(driver) }))
     .sort(
@@ -810,6 +820,8 @@ export async function getResultAdminData(
       flag: driver.flag,
       discordName: driver.user?.displayName ?? null,
       eaName: driver.eaName ?? null,
+      // Drivers of the league below race here one F higher.
+      fromLeague: driver.leagueId !== raceLeagueId ? driver.league?.code ?? null : null,
       teamId,
       teamName: teams.find((team) => team.id === teamId)?.name ?? null,
       registered: true,

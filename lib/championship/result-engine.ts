@@ -268,15 +268,26 @@ export function matchesDriverSearch(
     );
 }
 
+/**
+ * FRL rule: a driver may race one F higher (an F4 driver in F3), never lower. "F3" → "F4";
+ * the lowest league simply has no league below it in the data.
+ */
+export function leagueBelowCode(code: string): string | null {
+  const match = /^F(\d+)$/i.exec(code.trim());
+  return match ? `F${Number(match[1]) + 1}` : null;
+}
+
 export function driverBelongsToResultContext(input: {
   driverLeagueId: number | null;
   selectedLeagueId: number;
   substitute: boolean;
   expectedDriverLeagueId: number | null;
+  /** League directly below: its drivers may also race here (one F higher). */
+  leagueBelowId?: number | null;
 }): boolean {
-  return input.substitute
-    ? input.expectedDriverLeagueId === input.selectedLeagueId
-    : input.driverLeagueId === input.selectedLeagueId;
+  if (input.substitute) return input.expectedDriverLeagueId === input.selectedLeagueId;
+  return input.driverLeagueId === input.selectedLeagueId
+    || (input.leagueBelowId != null && input.driverLeagueId === input.leagueBelowId);
 }
 
 export function affectsChampionship(input: {

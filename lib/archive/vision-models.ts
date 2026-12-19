@@ -46,3 +46,17 @@ export function cooldownMs(status: number, detail: string): number {
   if (status === 429) return 65 * 1000;
   return 30 * 1000;
 }
+
+/**
+ * Thinking switched off as far as the model allows: reading a results table needs no reasoning,
+ * and the newer Flash models otherwise think for 20–40 s per image. Gemini 2.5 Flash / Flash-Lite
+ * take a token budget (0 = off), Gemini 3+ Flash / Flash-Lite and the "-latest" aliases a level
+ * ("minimal"). Pro and Gemma get nothing (thinking can't be switched off there).
+ */
+export function geminiThinkingConfig(model: string): { thinkingBudget: number } | { thinkingLevel: "minimal" } | undefined {
+  const id = model.replace(/^models\//, "");
+  if (/^gemini-flash(-lite)?-latest$/.test(id)) return { thinkingLevel: "minimal" };
+  const match = /^gemini-(\d+(?:\.\d+)?)-(flash-lite|flash)\b/.exec(id);
+  if (!match) return undefined;
+  return Number(match[1]) >= 3 ? { thinkingLevel: "minimal" } : Number(match[1]) >= 2.5 ? { thinkingBudget: 0 } : undefined;
+}

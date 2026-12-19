@@ -260,6 +260,8 @@ export type ResultAdminData = {
     discordName: string | null;
     /** In-game name from the Discord driver-number list. */
     eaName: string | null;
+    /** Set for a driver of the league below (allowed to race one F higher), e.g. "F4". */
+    fromLeague?: string | null;
     teamId: number | null;
     teamName: string | null;
     registered: boolean;
