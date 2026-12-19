@@ -34,6 +34,7 @@ import { publicRaceTrack } from "@/lib/races/visibility";
 import {
   calculateFinalClassification,
   driverBelongsToResultContext,
+  leagueBelowCode,
   fastestLapKeys,
   normalizeGaps,
   parseFastestLapInput,
@@ -433,6 +434,11 @@ export async function saveResultsAction(
   const teamIds = new Set(
     parsed.data.results.map((result) => result.representedTeamId),
   );
+  const selectedLeague = await prisma.league.findUnique({ where: { id: parsed.data.leagueId }, select: { code: true } });
+  const belowCode = selectedLeague ? leagueBelowCode(selectedLeague.code) : null;
+  const leagueBelowId = belowCode
+    ? (await prisma.league.findFirst({ where: { code: { equals: belowCode, mode: "insensitive" } }, select: { id: true } }))?.id ?? null
+    : null;
   const [drivers, teams] = await prisma.$transaction([
     prisma.driver.findMany({
       where: { id: { in: [...driverIds] } },
@@ -462,10 +468,11 @@ export async function saveResultsAction(
         substitute: result.substitute,
         expectedDriverLeagueId:
           expectedDriver?.leagueId ?? null,
+        leagueBelowId,
       })
     ) {
       return errorState(
-        "Stammfahrer müssen zur Liga gehören; Ersatzfahrer benötigen einen gültigen vertretenen Fahrer.",
+        "Fahrer müssen zur Liga gehören oder aus der Liga direkt darunter kommen (eine F höher fahren ist erlaubt, niedriger nicht); Ersatzfahrer benötigen einen gültigen vertretenen Fahrer.",
       );
     }
   }

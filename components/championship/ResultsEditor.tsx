@@ -1492,8 +1492,13 @@ function DriverPicker({
           <CountryFlag countryCode={null} fallbackFlag={driver.flag} size="sm" />
           <span className="min-w-0">
             <span className="block truncate font-medium text-white">#{driver.number} {driver.name}</span>
+            {/* The game shows the EA name: it is what to compare with the screenshot or lobby. */}
             <span className="block truncate text-xs text-slate-400">
-              {driver.discordName || "Kein Discord-Name"}{driver.replacement ? " · Ersatzfahrer" : ""}{!driver.replacement && driver.teamId === null ? " · kein Team – bitte wählen" : ""}
+              {driver.eaName ? <span className="text-slate-300">EA: {driver.eaName}</span> : <span className="text-amber-300">EA-Name fehlt</span>}
+              {driver.discordName ? ` · ${driver.discordName}` : ""}
+              {driver.fromLeague ? ` · aus ${driver.fromLeague}` : ""}
+              {driver.replacement ? " · Ersatzfahrer" : ""}
+              {!driver.replacement && driver.teamId === null ? " · kein Team – bitte wählen" : ""}
             </span>
           </span>
         </>,
@@ -1833,6 +1838,11 @@ function DesktopRowComponent({
             Ersatzfahrer
           </span>
         ) : null}
+        {driver?.fromLeague ? (
+          <span className="ml-1 mt-1 inline-block rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] text-sky-200">
+            aus {driver.fromLeague}
+          </span>
+        ) : null}
         {guest ? <GuestHint row={row} /> : null}
       </td>
       <td className="px-3 py-3">{!team && (row.driverId || guest) ? <MissingTeamSelect row={row} teams={data.teams} onUpdate={update} /> : <span className="flex min-w-0 items-center gap-2 text-slate-300">{team ? <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={team.color} size="xs" /> : null}<span className="truncate">{team?.shortName ?? "Automatisch"}</span></span>}</td>
@@ -2081,6 +2091,10 @@ function MobileRowComponent(props: SharedRowProps) {
           onSelectDriver={select}
           compact
         />
+        {(() => {
+          const fromLeague = data.drivers.find((driver) => String(driver.id) === row.driverId)?.fromLeague;
+          return fromLeague ? <span className="inline-block w-fit rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] text-sky-200">aus {fromLeague}</span> : null;
+        })()}
         {isGuestRow(row) ? <GuestHint row={row} /> : null}
         <div className="grid grid-cols-2 gap-3 text-sm">
           <label className="master-label">
