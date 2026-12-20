@@ -72,6 +72,7 @@ import {
   qualifyingFormatRecommendation,
 } from "@/lib/championship/qualifying";
 import { applyGridPenalties, GRID_PENALTY_OPTIONS, MAX_GRID_PENALTY } from "@/lib/championship/grid-penalty";
+import type { SessionIdentityChange } from "@/lib/championship/session-identity";
 import {
   calculateResultPoints,
   scoringPositionKey,
@@ -459,6 +460,9 @@ export default function ResultsEditor({
     index: number;
   } | null>(null);
   const [dirty, setDirty] = useState(false);
+  // Driver / team changes made here, carried over to the other sessions of the weekend on saving
+  // (change a name in qualifying – the race follows, and the other way round).
+  const [identityChanges, setIdentityChanges] = useState<SessionIdentityChange[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(
     existingSession?.updatedAt ?? null,
   );
@@ -523,13 +527,19 @@ export default function ResultsEditor({
   useEffect(() => {
     if (!storageKey) return;
     const persistTimer = window.setTimeout(() => {
+      // Only real unsaved work is kept: an untouched copy would later hide changes saved from
+      // the other session (e.g. a driver chosen in qualifying, carried over to the race).
+      if (!dirty) {
+        window.sessionStorage.removeItem(storageKey);
+        return;
+      }
       window.sessionStorage.setItem(
         storageKey,
         JSON.stringify({ rows, gapMode, qualifyingFormat }),
       );
     }, 300);
     return () => window.clearTimeout(persistTimer);
-  }, [gapMode, qualifyingFormat, rows, storageKey]);
+  }, [dirty, gapMode, qualifyingFormat, rows, storageKey]);
 
   useEffect(() => {
     if (
@@ -542,6 +552,7 @@ export default function ResultsEditor({
     if (storageKey) window.sessionStorage.removeItem(storageKey);
     const completionTimer = window.setTimeout(() => {
       setDirty(false);
+      setIdentityChanges([]);
       setLastSavedAt(state.completedAt ?? null);
     }, 0);
     return () => window.clearTimeout(completionTimer);
@@ -712,6 +723,11 @@ export default function ResultsEditor({
 
   const updateRow = useCallback((rowKey: string, patch: Partial<RowState>): void => {
     setDirty(true);
+    const before = rowsRef.current.find((row) => row.key === rowKey);
+    if (before && patch.representedTeamId !== undefined && patch.driverId === undefined && patch.representedTeamId && patch.representedTeamId !== before.representedTeamId) {
+      const from = rowIdentity(before);
+      if (from) setIdentityChanges((current) => [...current, { from, to: { teamId: Number(patch.representedTeamId) } }]);
+    }
     setRows((current) =>
       current.map((row) =>
         row.key === rowKey ? { ...row, ...patch } : row,
@@ -728,7 +744,13 @@ export default function ResultsEditor({
         )
       : null;
     // A driver without a team in this season (e.g. one F lower) keeps the team already in the row.
-    const currentTeam = rowsRef.current.find((row) => row.key === rowKey)?.representedTeamId ?? "";
+    const previousRow = rowsRef.current.find((row) => row.key === rowKey);
+    const currentTeam = previousRow?.representedTeamId ?? "";
+    const teamId = (driver.replacement ? expectedDriver?.teamId : driver.teamId) ?? (currentTeam ? Number(currentTeam) : null);
+    const from = previousRow ? rowIdentity(previousRow) : null;
+    if (from && from.driverId !== driver.id) {
+      setIdentityChanges((current) => [...current, { from, to: { driverId: driver.id, teamId: teamId ?? null, expectedDriverId: driver.expectedDriverId ?? null, substitute: driver.replacement } }]);
+    }
     updateRow(rowKey, {
       driverId: String(driver.id),
       driverQuery: `${driver.name} · #${driver.number}`,
@@ -878,6 +900,7 @@ export default function ResultsEditor({
     allowArchived: true,
     confirmLockedEdit: true,
     lockAfterSave: false,
+    identityChanges,
     results: rows.map((row, index) => ({
         driverId: row.driverId ? Number(row.driverId) : null,
         // Not registered: entered under the lobby name (the server creates a guest driver).
@@ -1547,6 +1570,13 @@ function DriverPicker({
 }
 
 /** A row with a name typed or read from a screenshot that matches no registered driver. */
+/** Who a row stands for before a change: the chosen driver, or the lobby name of an unregistered one. */
+function rowIdentity(row: RowState): SessionIdentityChange["from"] | null {
+  if (row.driverId) return { driverId: Number(row.driverId), name: null };
+  const name = (screenshotGamertag(row.notes) ?? row.driverQuery).trim();
+  return name ? { driverId: null, name } : null;
+}
+
 function isGuestRow(row: RowState): boolean {
   return !row.driverId && row.driverQuery.trim().length >= 2;
 }
