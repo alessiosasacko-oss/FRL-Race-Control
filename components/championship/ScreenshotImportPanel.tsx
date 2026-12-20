@@ -15,7 +15,8 @@ type Shot = {
   id: string;
   name: string;
   preview: string;
-  state: "reading" | "done" | "error";
+  /** waiting = added, read only after "Lesen" */
+  state: "waiting" | "reading" | "done" | "error";
   kind: ScreenshotKind;
   reading: ScreenshotReading | null;
   note: string;
@@ -79,13 +80,14 @@ export default function ScreenshotImportPanel({
   }, [summaryKey]);
 
   const reading = shots.some((shot) => shot.state === "reading");
+  const waiting = shots.filter((shot) => shot.state === "waiting" || shot.state === "error").length;
   const busyRef = useRef(false);
   useEffect(() => {
     busyRef.current = reading || creating;
   }, [reading, creating]);
 
   // Screenshot in the clipboard (Win+Shift+S, PrtScn …): Ctrl+V anywhere on the page reads it.
-  const readFilesRef = useRef<(files: File[]) => Promise<void>>(async () => undefined);
+  const readFilesRef = useRef<(files: File[]) => void>(() => undefined);
   useEffect(() => {
     if (!visionReady) return;
     const onPaste = (event: ClipboardEvent) => {
@@ -94,7 +96,7 @@ export default function ScreenshotImportPanel({
       const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
       if (!files.length || busyRef.current) return;
       event.preventDefault();
-      void readFilesRef.current(files);
+      readFilesRef.current(files);
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
@@ -104,19 +106,39 @@ export default function ScreenshotImportPanel({
 
   const patch = (id: string, values: Partial<Shot>) => setShots((current) => current.map((shot) => (shot.id === id ? { ...shot, ...values } : shot)));
 
-  const readFiles = async (files: File[]) => {
-    const images = files.filter((file) => /^image\/(jpeg|png|webp)$/.test(file.type)).slice(0, 12);
+  // The chosen files, kept until "Lesen" is pressed.
+  const filesRef = useRef(new Map<string, File>());
+  const MAX_SHOTS = 12;
+
+  /** Images are only collected here – one after another, by picking, dropping or pasting. */
+  const readFiles = (files: File[]) => {
+    const room = MAX_SHOTS - shotsRef.current.length;
+    const images = files.filter((file) => /^image\/(jpeg|png|webp)$/.test(file.type)).slice(0, Math.max(0, room));
+    if (fileInput.current) fileInput.current.value = "";
     if (!images.length) return;
     setOpen(true);
     setResult(null);
-    const added = images.map((file, index) => ({ id: `${Date.now()}-${index}`, name: file.name, preview: URL.createObjectURL(file), state: "reading" as const, kind: "other" as ScreenshotKind, reading: null, note: "" }));
+    const stamp = Date.now();
+    const added = images.map((file, index) => {
+      const id = `${stamp}-${index}-${Math.random().toString(36).slice(2, 7)}`;
+      filesRef.current.set(id, file);
+      return { id, name: file.name, preview: URL.createObjectURL(file), state: "waiting" as const, kind: "other" as ScreenshotKind, reading: null, note: "Bereit zum Lesen" };
+    });
     setShots((current) => [...current, ...added]);
+  };
+
+  /** "Lesen": all collected images are read (two at a time), then entered below in one go. */
+  const readQueued = async () => {
+    const queued = shotsRef.current.filter((shot) => shot.state === "waiting" || shot.state === "error");
+    if (!queued.length) return;
+    setResult(null);
+    queued.forEach((shot) => patch(shot.id, { state: "reading", note: "" }));
     const finished: Shot[] = [];
     // Two images at a time: about twice as fast, still within the free AI tier's per-minute limit.
-    const readOne = async (index: number) => {
-      const file = images[index];
-      const shot = added[index];
+    const readOne = async (shot: Shot) => {
+      const file = filesRef.current.get(shot.id);
       try {
+        if (!file) throw new Error("Bild nicht mehr da – bitte neu hinzufügen.");
         const image = await shrinkImage(file);
         let data: ScreenshotReading & { message?: string; code?: string } = { kind: "other", rows: [] };
         let ok = false;
@@ -148,13 +170,13 @@ export default function ScreenshotImportPanel({
     };
     let next = 0;
     const worker = async () => {
-      while (next < images.length) await readOne(next++);
+      while (next < queued.length) await readOne(queued[next++]);
     };
-    await Promise.all(Array.from({ length: Math.min(2, images.length) }, worker));
-    // Keep the order of the chosen files (page 1 before page 2), whatever finished first.
-    finished.sort((a, b) => added.findIndex((shot) => shot.id === a.id) - added.findIndex((shot) => shot.id === b.id));
-    if (fileInput.current) fileInput.current.value = "";
-    // Only this batch: an earlier filled session (maybe already edited) is left alone.
+    await Promise.all(Array.from({ length: Math.min(2, queued.length) }, worker));
+    // Keep the order the images were added in (page 1 before page 2), whatever finished first.
+    const order = shotsRef.current.map((shot) => shot.id);
+    finished.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    // Only this run: an earlier filled session (maybe already edited) is left alone.
     await fillEditor(finished);
   };
 
@@ -204,7 +226,7 @@ export default function ScreenshotImportPanel({
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragging(false);
-    if (visionReady && !reading) void readFiles([...event.dataTransfer.files]);
+    if (visionReady && !reading && !creating) readFiles([...event.dataTransfer.files]);
   };
 
   return (
@@ -241,13 +263,19 @@ export default function ScreenshotImportPanel({
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"><TriangleAlert size={18} className="mt-0.5 shrink-0" />Die Bilderkennung ist nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).</p>
       ) : (
         <div className="mt-4 rounded-xl border-2 border-dashed border-slate-700 p-4 text-center">
-          <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => void readFiles([...(event.target.files ?? [])])} />
-          <button type="button" disabled={reading || creating} onClick={() => fileInput.current?.click()} className="wizard-primary-button min-h-12">
-            {reading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
-            {reading ? "Liest Bilder …" : "Bilder auswählen"}
-          </button>
-          <p className="mt-2 text-xs text-slate-500">oder Bilder hierher ziehen · oder Screenshot mit <kbd className="rounded border border-slate-600 px-1">Strg</kbd>+<kbd className="rounded border border-slate-600 px-1">V</kbd> einfügen</p>
-          <p className="mt-1 text-xs text-slate-500">Passt die Liste nicht auf ein Bild (z. B. Platz 1–14), einfach das nächste Bild (Platz 15–22) nachladen – es wird unten angehängt.</p>
+          <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => readFiles([...(event.target.files ?? [])])} />
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" disabled={reading || creating || shots.length >= MAX_SHOTS} onClick={() => fileInput.current?.click()} className="wizard-secondary-button min-h-12">
+              <ImagePlus size={18} />
+              Bilder hinzufügen
+            </button>
+            <button type="button" disabled={reading || creating || !waiting} onClick={() => void readQueued()} className="wizard-primary-button min-h-12">
+              {reading ? <Loader2 size={18} className="animate-spin" /> : <ScanText size={18} />}
+              {reading ? "Liest Bilder …" : waiting ? `Lesen (${waiting} ${waiting === 1 ? "Bild" : "Bilder"})` : "Lesen"}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Alle Bilder nacheinander hinzufügen – auswählen, hierher ziehen oder mit <kbd className="rounded border border-slate-600 px-1">Strg</kbd>+<kbd className="rounded border border-slate-600 px-1">V</kbd> einfügen. Gelesen wird erst, wenn du auf „Lesen“ drückst.</p>
+          <p className="mt-1 text-xs text-slate-500">Reihenfolge = Reihenfolge der Bilder: erst Platz 1–14, dann Platz 15–22. Höchstens {MAX_SHOTS} Bilder.</p>
         </div>
       )}
 
@@ -272,13 +300,13 @@ export default function ScreenshotImportPanel({
                   </select>
                 ) : (
                   <span className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs font-bold ${shot.state === "error" ? "border-rose-500/40 text-rose-200" : "border-slate-700 text-slate-300"}`}>
-                    {shot.state === "reading" ? <Loader2 size={13} className="animate-spin" /> : <TriangleAlert size={13} />}
-                    {shot.state === "reading" ? "Liest …" : "Fehler"}
+                    {shot.state === "reading" ? <Loader2 size={13} className="animate-spin" /> : shot.state === "waiting" ? <ImagePlus size={13} /> : <TriangleAlert size={13} />}
+                    {shot.state === "reading" ? "Liest …" : shot.state === "waiting" ? `Bild ${shots.indexOf(shot) + 1}` : "Fehler – nochmal lesen"}
                   </span>
                 )}
                 <p className={`mt-1 truncate text-xs ${shot.state === "error" ? "text-rose-300" : "text-slate-400"}`} title={shot.note || shot.name}>{shot.note || shot.name}</p>
               </div>
-              <button type="button" aria-label={`${shot.name} entfernen`} disabled={shot.state === "reading"} onClick={() => { URL.revokeObjectURL(shot.preview); setShots((current) => current.filter((entry) => entry.id !== shot.id)); }} className="grid size-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-white/5 hover:text-white disabled:opacity-30"><X size={16} /></button>
+              <button type="button" aria-label={`${shot.name} entfernen`} disabled={shot.state === "reading"} onClick={() => { URL.revokeObjectURL(shot.preview); filesRef.current.delete(shot.id); setShots((current) => current.filter((entry) => entry.id !== shot.id)); }} className="grid size-11 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-white/5 hover:text-white disabled:opacity-30"><X size={16} /></button>
             </li>
           ))}
         </ul>
