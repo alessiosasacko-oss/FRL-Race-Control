@@ -8,6 +8,7 @@ import { getGlobalTeamGraphicData } from "@/lib/graphics/global-team-graphic";
 import { mediaCaption, mediaFileName, mediaItem } from "@/lib/graphics/media-package";
 import { renderResultGraphicPng } from "@/lib/graphics/result-graphic-renderer";
 import { getResultGraphicRenderData } from "@/lib/graphics/result-graphic-service";
+import { renderRltResultGraphic } from "@/lib/rlt/frl/result-media";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -53,7 +54,8 @@ export async function POST(request: Request) {
       caption = mediaCaption({ leagueCode: "FRL", raceName: data.raceName, round: data.round ?? 0, label: "Gesamt-TCWM" });
     } else {
       const data = await getResultGraphicRenderData({ raceId, leagueId: leagueId!, type: item!.type });
-      png = await renderResultGraphicPng(data);
+      // Same picture as in the app: RLT theme where it has a layout, otherwise the app design.
+      png = (await renderRltResultGraphic({ raceId, leagueId: leagueId!, type: item!.type }))?.png ?? await renderResultGraphicPng(data);
       fileName = mediaFileName({ leagueCode: data.leagueCode, round: data.round ?? 0, type: item!.type });
       caption = mediaCaption({ leagueCode: data.leagueCode, raceName: data.raceName, round: data.round ?? 0, label: item!.label });
     }

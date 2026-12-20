@@ -128,6 +128,7 @@ export default function ResultMediaPanel({ raceId, leagueId, leagueCode, round, 
         Erzeuge alle Grafiken von {label}, speichere sie als ZIP auf deinem PC und poste das komplette Paket mit dem Bot in die eingestellten Discord-Kanäle.
         {lastPosted.league ? <> Zuletzt gesendet: <strong className="text-slate-200">{dateTime(lastPosted.league)}</strong>.</> : null}
       </p>
+      <p className="mt-1 text-xs text-slate-500">Quali-/Rennergebnis, Pole, Front Row und WM-Tabellen im Racing-League-Tools-Theme von <strong className="font-semibold text-slate-300">Dark373</strong> – mit Erlaubnis, nur für FRL.</p>
 
       {items.length === 0 ? <p className="mt-4 text-sm text-slate-400">Noch keine veröffentlichte Session in {label}.</p> : (
         <>
