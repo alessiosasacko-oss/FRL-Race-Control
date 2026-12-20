@@ -11,6 +11,8 @@ import {
   useMemo,
   useRef,
   useState,
+  createContext,
+  useContext,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -405,6 +407,13 @@ export default function ResultsEditor({
     initialRows(data, session),
   );
   const rowsRef = useRef(rows);
+  // How many rows drive for each team: shown as 1/2 or 2/2, a full team is not offered elsewhere.
+  const teamCountSignature = rows.map((row) => row.representedTeamId).filter(Boolean).sort().join(",");
+  const teamCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const id of teamCountSignature ? teamCountSignature.split(",") : []) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return counts;
+  }, [teamCountSignature]);
   const [gapMode, setGapMode] = useState<ResultGapMode>(
     existingSession?.draftPayload?.gapMode ??
       existingSession?.gapMode ??
@@ -987,7 +996,9 @@ export default function ResultsEditor({
       }
     : state;
 
+
   return (
+    <TeamCountContext.Provider value={teamCounts}>
     <div className="space-y-6">
       <ResultsContextHeader race={data.selected.race} session={session} raceDate={raceDate} published={published} dirty={dirty} pending={pending} lastSavedLabel={lastSavedLabel} sessionSwitch={sessionSwitch} actions={<>
             {blockedReason ? <p role="status" className="mr-auto min-w-0 text-left text-xs font-semibold text-amber-300">{blockedReason}</p> : null}
@@ -1436,6 +1447,7 @@ export default function ResultsEditor({
         </details>
       ) : null}
     </div>
+    </TeamCountContext.Provider>
   );
 }
 
@@ -1548,6 +1560,24 @@ function GuestHint({ row }: { row: RowState }) {
   );
 }
 
+/** Drivers per team in a session: two race for each team. */
+const TEAM_SEATS = 2;
+const TeamCountContext = createContext<ReadonlyMap<string, number>>(new Map());
+
+/** Team choices with "1/2" / "2/2"; a full team is only listed in the rows that already use it. */
+function TeamOptions({ teams, current }: { teams: ResultAdminData["teams"]; current: string }) {
+  const counts = useContext(TeamCountContext);
+  return (
+    <>
+      {teams.map((item) => {
+        const count = counts.get(String(item.id)) ?? 0;
+        if (count >= TEAM_SEATS && String(item.id) !== current) return null;
+        return <option key={item.id} value={item.id}>{item.shortName} · {item.name} · {count}/{TEAM_SEATS}</option>;
+      })}
+    </>
+  );
+}
+
 /** Shown instead of the team label when the driver has no team in this season yet. */
 function MissingTeamSelect({
   row,
@@ -1566,9 +1596,7 @@ function MissingTeamSelect({
       className="form-control min-h-11 min-w-36 border-amber-500/60 text-amber-100"
     >
       <option value="">Team wählen…</option>
-      {teams.map((item) => (
-        <option key={item.id} value={item.id}>{item.shortName} · {item.name}</option>
-      ))}
+      <TeamOptions teams={teams} current={row.representedTeamId} />
     </select>
   );
 }
@@ -1937,7 +1965,7 @@ function DesktopRowComponent({
         <details className="min-w-52 rounded-lg border border-slate-800 bg-slate-950/50">
           <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-semibold text-slate-300">Grund, Team & Details</summary>
           <div className="space-y-3 border-t border-slate-800 p-3">
-            <label className="master-label">Team überschreiben<select value={row.representedTeamId} onChange={(event) => update({ representedTeamId: event.target.value })} className="form-control mt-1 min-h-11"><option value="">Team wählen</option>{data.teams.map((item) => <option key={item.id} value={item.id}>{item.shortName} · {item.name}</option>)}</select></label>
+            <label className="master-label">Team überschreiben<select value={row.representedTeamId} onChange={(event) => update({ representedTeamId: event.target.value })} className="form-control mt-1 min-h-11"><option value="">Team wählen</option><TeamOptions teams={data.teams} current={row.representedTeamId} /></select></label>
             {session === ResultSession.Qualifying ? <>
               {qualifyingFormat === QualifyingFormat.Full ? <div className="grid gap-2"><AdvancedTiming label="Q1-Zeit" value={row.q1TimeInput} onChange={(value) => update({ q1TimeInput: value })} /><AdvancedTiming label="Q2-Zeit" value={row.q2TimeInput} onChange={(value) => update({ q2TimeInput: value })} /><AdvancedTiming label="Q3-Zeit" value={row.q3TimeInput} onChange={(value) => update({ q3TimeInput: value })} /></div> : null}
               <label className="master-label">Runden<input type="number" min="0" value={row.qualifyingLaps} onChange={(event) => update({ qualifyingLaps: event.target.value })} className="form-control mt-1 min-h-11" /></label>
@@ -2204,11 +2232,7 @@ function MobileRowComponent(props: SharedRowProps) {
               className="form-control mt-2 min-h-12"
             >
               <option value="">Team wählen</option>
-              {data.teams.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.shortName} · {item.name}
-                </option>
-              ))}
+              <TeamOptions teams={data.teams} current={row.representedTeamId} />
             </select>
           </label>
           {session === ResultSession.Qualifying ? (
