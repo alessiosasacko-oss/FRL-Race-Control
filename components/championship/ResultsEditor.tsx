@@ -445,6 +445,14 @@ export default function ResultsEditor({
   };
   // "Tabelle leeren": every driver out, 22 free places; one step back is possible until reload.
   const [clearedRows, setClearedRows] = useState<RowState[] | null>(null);
+  // Result of the last save as a toast that is seen wherever you are in the long table.
+  const [toast, setToast] = useState<{ status: string; message: string } | null>(null);
+  useEffect(() => {
+    if (!state.message || state.status === "idle") return;
+    const show = window.setTimeout(() => setToast({ status: state.status, message: state.message }), 0);
+    const hide = state.status === "success" ? window.setTimeout(() => setToast(null), 6000) : undefined;
+    return () => { window.clearTimeout(show); if (hide) window.clearTimeout(hide); };
+  }, [state]);
   const [removedRow, setRemovedRow] = useState<{
     row: RowState;
     index: number;
@@ -482,7 +490,9 @@ export default function ResultsEditor({
         qualifyingFormat?: QualifyingFormat | null;
       };
       const restoreTimer = window.setTimeout(() => {
-        if (parsed.rows?.length) {
+        // Only a real difference is "unsaved"; the copy is written on every visit.
+        const sameRows = JSON.stringify(parsed.rows ?? []) === JSON.stringify(rowsRef.current);
+        if (parsed.rows?.length && !sameRows) {
           setRows(parsed.rows.map((row) => (!row.driverId && !row.driverQuery && screenshotGamertag(row.notes) ? { ...row, driverQuery: screenshotGamertag(row.notes) ?? "" } : row)));
           setDirty(true);
         }
@@ -708,13 +718,15 @@ export default function ResultsEditor({
           (candidate) => candidate.id === driver.expectedDriverId,
         )
       : null;
+    // A driver without a team in this season (e.g. one F lower) keeps the team already in the row.
+    const currentTeam = rowsRef.current.find((row) => row.key === rowKey)?.representedTeamId ?? "";
     updateRow(rowKey, {
       driverId: String(driver.id),
       driverQuery: `${driver.name} · #${driver.number}`,
       representedTeamId: String(
-        driver.replacement
-          ? expectedDriver?.teamId ?? ""
-          : driver.teamId ?? "",
+        (driver.replacement
+          ? expectedDriver?.teamId
+          : driver.teamId) ?? currentTeam,
       ),
       expectedDriverId: driver.expectedDriverId
         ? String(driver.expectedDriverId)
@@ -922,10 +934,23 @@ export default function ResultsEditor({
   // Not registered drivers are only a reminder: they are saved and published under their lobby name.
   const guestNames = rows.filter(isGuestRow).map((row) => row.driverQuery.trim());
   const guestsWithoutTeam = rows.filter((row) => isGuestRow(row) && !row.representedTeamId).length;
+  const rowWithoutTeam = rows.some((row) => row.driverId && !row.representedTeamId);
   const publishDisabled =
-    validationDisabled || selectedDriverIds.length === 0;
+    validationDisabled || selectedDriverIds.length === 0 || rowWithoutTeam;
   // A published result is saved by updating it (a draft would be refused by the server).
   const saveDisabled = published ? publishDisabled : draftDisabled;
+  // Said next to the buttons, so a greyed-out "Speichern" / "Veröffentlichen" is never a mystery.
+  const publishProblem = hasDuplicateDriver ? "Ein Fahrer steht doppelt in der Tabelle."
+    : missingQualifyingFormat ? "Qualifying-Format wählen."
+    : normalizedGaps.error ? `Abstand prüfen: ${normalizedGaps.error}`
+    : hasIncompleteDriverRow ? "In einer Zeile fehlt der Fahrer – oder bei nicht registrierten das Team."
+    : rowWithoutTeam ? "Bei einem Fahrer fehlt das Team – in der Zeile wählen."
+    : selectedDriverIds.length === 0 ? "Noch kein Fahrer eingetragen."
+    : null;
+  const blockedReason = pending ? null
+    : saveDisabled ? publishProblem
+    : publishDisabled && publishProblem ? `Speichern geht – veröffentlichen erst: ${publishProblem}`
+    : null;
   const raceDate = new Intl.DateTimeFormat("de-DE", {
     weekday: "short",
     day: "2-digit",
@@ -965,11 +990,13 @@ export default function ResultsEditor({
   return (
     <div className="space-y-6">
       <ResultsContextHeader race={data.selected.race} session={session} raceDate={raceDate} published={published} dirty={dirty} pending={pending} lastSavedLabel={lastSavedLabel} sessionSwitch={sessionSwitch} actions={<>
+            {blockedReason ? <p role="status" className="mr-auto min-w-0 text-left text-xs font-semibold text-amber-300">{blockedReason}</p> : null}
             <button
               form="result-editor-form"
               name="intent"
               value={published ? "PUBLISH" : "DRAFT"}
               disabled={saveDisabled}
+              title={saveDisabled && blockedReason ? blockedReason : undefined}
               className="wizard-secondary-button min-h-11 justify-center"
             >
               <Save size={17} />
@@ -1279,8 +1306,19 @@ export default function ResultsEditor({
           >
             {publishLabel}
           </button>
+          {blockedReason ? <p role="status" className="col-span-2 text-center text-xs font-semibold text-amber-300">{blockedReason}</p> : null}
         </div>
       </form>
+
+      {toast ? (
+        <div
+          role={toast.status === "error" ? "alert" : "status"}
+          className={`fixed inset-x-3 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-50 flex items-start gap-3 rounded-2xl border p-4 text-sm font-semibold shadow-[var(--shadow-card)] backdrop-blur sm:inset-x-auto sm:right-6 sm:max-w-md lg:bottom-6 ${toast.status === "error" ? "border-red-500/40 bg-red-950/90 text-red-100" : "border-emerald-500/40 bg-emerald-950/90 text-emerald-100"}`}
+        >
+          <span className="min-w-0 flex-1">{toast.status === "error" ? "Nicht gespeichert: " : ""}{toast.message}</span>
+          <button type="button" onClick={() => setToast(null)} aria-label="Meldung schließen" className="-m-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white/10"><X size={16} /></button>
+        </div>
+      ) : null}
 
       {publishConfirmationOpen ? (
         <div

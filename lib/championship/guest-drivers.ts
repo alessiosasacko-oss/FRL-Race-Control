@@ -33,8 +33,9 @@ export async function resolveGuestDrivers<T>(rows: readonly T[], leagueId: numbe
       select: { id: true, leagueId: true },
       take: 10,
     });
-    // The one of this league first, then any other.
-    const existing = candidates.find((candidate) => candidate.leagueId === leagueId) ?? candidates[0];
+    // Only a guest of this league is reused: one from another league would be refused when
+    // saving ("Fahrer müssen zur Liga gehören") and the whole save would fail.
+    const existing = candidates.find((candidate) => candidate.leagueId === leagueId);
     const id = existing?.id ?? (await prisma.driver.create({
       data: { name, eaName: name, number: 0, countryCode: "DE", flag: "DE", leagueId, active: false },
       select: { id: true },
