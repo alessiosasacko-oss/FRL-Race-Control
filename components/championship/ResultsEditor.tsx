@@ -421,8 +421,6 @@ export default function ResultsEditor({
   );
   const publicationId = useId();
   const publicationKey = `result:${data.selected?.race.id ?? 0}:${data.selected?.race.season.league.id ?? 0}:${session}:${existingSession?.updatedAt ?? "new"}:${publicationId}`;
-  const [allowArchived, setAllowArchived] = useState(false);
-  const [confirmLockedEdit, setConfirmLockedEdit] = useState(false);
   const rowDragRef = useRef<{ source: string; target: string } | null>(null);
   const [rowDrag, setRowDrag] = useState<{ source: string; target: string } | null>(null);
   // Table zoom, remembered on this device.
@@ -854,8 +852,10 @@ export default function ResultsEditor({
     publicationKey,
     gapMode,
     intent: "DRAFT",
-    allowArchived,
-    confirmLockedEdit,
+    // Pressing "Speichern" / "Veröffentlichen" is the confirmation – the extra tick boxes at the
+    // end of a long table were overlooked and saving silently failed.
+    allowArchived: true,
+    confirmLockedEdit: true,
     lockAfterSave: false,
     results: rows.map((row, index) => ({
         driverId: row.driverId ? Number(row.driverId) : null,
@@ -908,7 +908,6 @@ export default function ResultsEditor({
     ResultPublicationStatus.Published;
   const draftDisabled =
     pending ||
-    published ||
     hasDuplicateDriver ||
     (session === ResultSession.Qualifying && qualifyingFormat === null) ||
     Boolean(normalizedGaps.error);
@@ -925,6 +924,8 @@ export default function ResultsEditor({
   const guestsWithoutTeam = rows.filter((row) => isGuestRow(row) && !row.representedTeamId).length;
   const publishDisabled =
     validationDisabled || selectedDriverIds.length === 0;
+  // A published result is saved by updating it (a draft would be refused by the server).
+  const saveDisabled = published ? publishDisabled : draftDisabled;
   const raceDate = new Intl.DateTimeFormat("de-DE", {
     weekday: "short",
     day: "2-digit",
@@ -967,8 +968,8 @@ export default function ResultsEditor({
             <button
               form="result-editor-form"
               name="intent"
-              value="DRAFT"
-              disabled={draftDisabled}
+              value={published ? "PUBLISH" : "DRAFT"}
+              disabled={saveDisabled}
               className="wizard-secondary-button min-h-11 justify-center"
             >
               <Save size={17} />
@@ -983,6 +984,8 @@ export default function ResultsEditor({
               {publishLabel}
             </button>
           </>} />
+
+      <ActionMessage state={contextualState} />
 
       {importPanel}
 
@@ -1245,34 +1248,10 @@ export default function ResultsEditor({
           </div>
         ) : null}
 
-        {data.selected.race.season.archived ? (
-          <label className="flex min-h-12 items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
-            <input
-              type="checkbox"
-              checked={allowArchived}
-              onChange={(event) =>
-                setAllowArchived(event.target.checked)
-              }
-              className="h-5 w-5 accent-amber-500"
-            />
-            Bearbeitung der archivierten Saison erlauben
-          </label>
-        ) : null}
-        {published ||
-        existingSession?.lockedAt ||
-        data.selected.race.status === "COMPLETED" ? (
-          <label className="flex min-h-12 items-center gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-100">
-            <input
-              type="checkbox"
-              checked={confirmLockedEdit}
-              onChange={(event) =>
-                setConfirmLockedEdit(event.target.checked)
-              }
-              className="h-5 w-5 accent-red-500"
-            />
-            Veröffentlichtes Ergebnis bewusst bearbeiten und
-            Meisterschaft neu berechnen
-          </label>
+        {published ? (
+          <p className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-sm text-sky-100">
+            Dieses Ergebnis ist veröffentlicht. „Speichern“ übernimmt deine Änderungen direkt ins veröffentlichte Ergebnis – WM-Tabellen werden neu berechnet.
+          </p>
         ) : null}
 
         <details className="rounded-2xl border border-slate-800 bg-slate-950/35">
@@ -1286,8 +1265,8 @@ export default function ResultsEditor({
         <div data-tour="results-publish" className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 grid grid-cols-2 gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--page-accent)_25%,transparent)] bg-[color-mix(in_srgb,var(--color-background-elevated)_95%,transparent)] p-3 shadow-[var(--shadow-card)] backdrop-blur lg:hidden">
           <button
             name="intent"
-            value="DRAFT"
-            disabled={draftDisabled}
+            value={published ? "PUBLISH" : "DRAFT"}
+            disabled={saveDisabled}
             className="wizard-secondary-button min-h-12 justify-center px-2 text-xs"
           >
             Speichern
