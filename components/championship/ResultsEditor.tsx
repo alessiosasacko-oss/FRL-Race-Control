@@ -445,14 +445,6 @@ export default function ResultsEditor({
   };
   // "Tabelle leeren": every driver out, 22 free places; one step back is possible until reload.
   const [clearedRows, setClearedRows] = useState<RowState[] | null>(null);
-  // Result of the last save as a toast that is seen wherever you are in the long table.
-  const [toast, setToast] = useState<{ status: string; message: string } | null>(null);
-  useEffect(() => {
-    if (!state.message || state.status === "idle") return;
-    const show = window.setTimeout(() => setToast({ status: state.status, message: state.message }), 0);
-    const hide = state.status === "success" ? window.setTimeout(() => setToast(null), 6000) : undefined;
-    return () => { window.clearTimeout(show); if (hide) window.clearTimeout(hide); };
-  }, [state]);
   const [removedRow, setRemovedRow] = useState<{
     row: RowState;
     index: number;
@@ -474,6 +466,14 @@ export default function ResultsEditor({
     saveResultsWithFinanceAction,
     initialSportsActionState,
   );
+  // Result of the last save as a toast that is seen wherever you are in the long table.
+  const [toast, setToast] = useState<{ status: string; message: string } | null>(null);
+  useEffect(() => {
+    if (!state.message || state.status === "idle") return;
+    const show = window.setTimeout(() => setToast({ status: state.status, message: state.message }), 0);
+    const hide = state.status === "success" ? window.setTimeout(() => setToast(null), 6000) : undefined;
+    return () => { window.clearTimeout(show); if (hide) window.clearTimeout(hide); };
+  }, [state]);
 
   useEffect(() => {
     rowsRef.current = rows;
