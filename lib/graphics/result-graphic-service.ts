@@ -27,6 +27,7 @@ import {
   type ResultGraphicRenderData,
 } from "./result-graphic-renderer";
 import { hydrateGraphicAssets, uploadResultGraphic } from "./result-graphic-storage";
+import { renderRltResultGraphic } from "@/lib/rlt/frl/result-media";
 import { type GraphicTemplate } from "./templates/catalog";
 import { composeSessionGraphic, prepareSessionGraphic, selectGraphicSession } from "./result-graphic-data";
 import { resolveResultSeat, seasonDriverSeat, teamSeatImage, teamSeatImages, type SeasonSeatAssignment } from "./team-render-slots";
@@ -267,8 +268,9 @@ export async function processResultGraphic(graphicId: number) {
   try {
     const type = graphic.type as ResultGraphicType;
     const data = await getResultGraphicRenderData({ raceId: graphic.raceId, leagueId: graphic.leagueId, type, resultSessionId: graphic.resultSessionId, expectedRevision: graphic.version });
-    const png = await renderResultGraphicPng(data);
-    const dimensions = resultGraphicDimensions(data);
+    const themed = await renderRltResultGraphic({ raceId: graphic.raceId, leagueId: graphic.leagueId, type });
+    const png = themed ? themed.png : await renderResultGraphicPng(data);
+    const dimensions = themed ? { width: themed.width, height: themed.height } : resultGraphicDimensions(data);
     const slug = type === ResultGraphicType.QualifyingClassification ? "qualifying" : type === ResultGraphicType.RaceClassification ? "race" : type === ResultGraphicType.DriverChampionship ? "drivers" : "teams";
     const race = await prisma.race.findUniqueOrThrow({ where: { id: graphic.raceId }, select: { seasonId: true } });
     const storagePath = `season-${race.seasonId}/race-${graphic.raceId}/league-${graphic.leagueId}/${slug}-v${graphic.version}-r${graphic.renderingVersion}.png`;

@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { ResultSession } from "@/domain";
 import { renderResultGraphicPng, resultGraphicDimensions } from "@/lib/graphics/result-graphic-renderer";
 import { getResultGraphicRenderData } from "@/lib/graphics/result-graphic-service";
+import { renderRltResultGraphic } from "@/lib/rlt/frl/result-media";
 import { graphicTemplates, isGraphicTemplate } from "@/lib/graphics/templates/catalog";
 
 export const runtime = "nodejs";
@@ -24,10 +25,12 @@ export async function POST(request: Request) {
     return Response.json({ message: "Ungültige Grafikdaten." }, { status: 400 });
   }
   try {
-    const data = await getResultGraphicRenderData({ raceId, leagueId, resultSessionId, type });
-    const png = await renderResultGraphicPng(data);
-    const dimensions = resultGraphicDimensions(data);
-    return new Response(new Uint8Array(png), { status: 200, headers: { "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-graphic-width": String(dimensions.width), "x-graphic-height": String(dimensions.height), "content-disposition": `inline; filename="frl-${raceId}-${leagueId}-${type.toLowerCase()}.png"` } });
+    // RLT theme first (results, standings, pole, front row); the app design for the rest or as fallback.
+    const themed = await renderRltResultGraphic({ raceId, leagueId, type });
+    const data = themed ? null : await getResultGraphicRenderData({ raceId, leagueId, resultSessionId, type });
+    const png = themed ? themed.png : await renderResultGraphicPng(data!);
+    const dimensions = themed ? { width: themed.width, height: themed.height } : resultGraphicDimensions(data!);
+    return new Response(new Uint8Array(png), { status: 200, headers: { "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-graphic-theme": themed ? "rlt" : "app", "x-graphic-width": String(dimensions.width), "x-graphic-height": String(dimensions.height), "content-disposition": `inline; filename="frl-${raceId}-${leagueId}-${type.toLowerCase()}.png"` } });
   } catch (error: unknown) {
     console.error("[result-graphics] Preview failed.", { raceId, leagueId, session, errorName: error instanceof Error ? error.name : "UnknownError" });
     const messages: Record<string, string> = {
