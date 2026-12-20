@@ -42,6 +42,7 @@ import {
 } from "./result-engine";
 import { resultRowsForIntent } from "./result-editor";
 import { resolveGuestDrivers } from "./guest-drivers";
+import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { applyGridPenalties } from "./grid-penalty";
 import { recalculateChampionship } from "./recalculation";
 import { synchronizeGlobalTeamPrincipalChampionship } from "./team-principal-championship";
@@ -175,6 +176,34 @@ export async function saveResultsAction(
     }
   } catch {
     return errorState("Ergebnisdaten sind ungültig.");
+  }
+
+  // A team chosen that has no slot in this F and season yet (negative id = -organization id):
+  // the slot is created now, for drafts and publishing alike.
+  if (typeof input === "object" && input !== null && "results" in input && Array.isArray(input.results) && "leagueId" in input && "raceId" in input) {
+    const pending = [...new Set(input.results.map((row: unknown) => pendingTeamOrganizationId(row)).filter((id): id is number => id !== null))];
+    if (pending.length) {
+      const leagueId = Number(input.leagueId);
+      const database = getPrismaClient();
+      const race = await database.race.findUnique({ where: { id: Number(input.raceId) }, select: { seasonId: true } });
+      if (!race || !Number.isInteger(leagueId) || leagueId <= 0) return errorState("Rennen oder Liga nicht gefunden.");
+      try {
+        const slots = new Map<number, number>();
+        for (const organizationId of pending) {
+          slots.set(organizationId, (await ensureInternalTeamSlot(database, { organizationId, seasonId: race.seasonId, leagueId })).id);
+        }
+        input = {
+          ...input,
+          results: input.results.map((row: unknown) => {
+            const organizationId = pendingTeamOrganizationId(row);
+            return organizationId === null ? row : { ...(row as Record<string, unknown>), representedTeamId: slots.get(organizationId) };
+          }),
+        };
+      } catch (error: unknown) {
+        console.error("Team slot creation failed", { leagueId, error: error instanceof Error ? error.message : "unknown" });
+        return errorState("Das gewählte Team konnte für diese Liga nicht angelegt werden.");
+      }
+    }
   }
 
   // Unregistered drivers: only on publishing do rows with just the lobby name get a guest driver
@@ -937,4 +966,11 @@ export async function saveResultsAction(
       : "Ergebnis wurde als Entwurf gespeichert.",
     true,
   );
+}
+
+/** Team chosen in the editor that has no slot in this F yet: its id is the negative organization id. */
+function pendingTeamOrganizationId(row: unknown): number | null {
+  if (typeof row !== "object" || row === null) return null;
+  const value = Number((row as Record<string, unknown>).representedTeamId);
+  return Number.isInteger(value) && value < 0 ? -value : null;
 }

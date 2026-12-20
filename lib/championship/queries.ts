@@ -705,7 +705,7 @@ export async function getResultAdminData(
   const leagueBelow = belowCode
     ? await prisma.league.findFirst({ where: { code: { equals: belowCode, mode: "insensitive" } }, select: { id: true } })
     : null;
-  const [weekendSessions, scoringConfiguration, driverCandidates, teams] = await Promise.all([
+  const [weekendSessions, scoringConfiguration, driverCandidates, teams, otherOrganizations] = await Promise.all([
     prisma.raceResultSession.findMany({
       where: { raceId: selectedRaceId },
       select: {
@@ -769,6 +769,17 @@ export async function getResultAdminData(
         organization: { select: { logoUrl: true } },
       },
     }),
+    // Every team may run in every F: teams without a slot in this F and season yet (no own driver
+    // here – e.g. Williams, Audi, Haas) are offered too, so an EF driver can drive for them.
+    prisma.teamOrganization.findMany({
+      where: {
+        active: true,
+        archivedAt: null,
+        teams: { none: { seasonId: selected.race.season.id, leagueId: selected.race.season.league.id, active: true, archivedAt: null } },
+      },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, shortName: true, color: true, logoUrl: true },
+    }),
   ]);
   const weekendLeagueResults =
     selectedRaceContext?.season.participatingLeagues.map((league) => ({
@@ -829,13 +840,23 @@ export async function getResultAdminData(
       replacement: false,
       expectedDriverId: null,
     })),
-    teams: teams.map((team) => ({
-      id: team.id,
-      name: team.name,
-      shortName: team.shortName,
-      color: team.color,
-      logoUrl: team.organization?.logoUrl ?? team.logoUrl,
-    })),
+    teams: [
+      ...teams.map((team) => ({
+        id: team.id,
+        name: team.name,
+        shortName: team.shortName,
+        color: team.color,
+        logoUrl: team.organization?.logoUrl ?? team.logoUrl,
+      })),
+      // Negative id = team without a slot here yet; saving creates the slot (pendingTeamOrganizationId).
+      ...otherOrganizations.filter((organization) => !teams.some((team) => team.organizationId === organization.id)).map((organization) => ({
+        id: -organization.id,
+        name: organization.name,
+        shortName: organization.shortName,
+        color: organization.color,
+        logoUrl: organization.logoUrl,
+      })),
+    ].sort((a, b) => a.name.localeCompare(b.name, "de")),
     scoring: scoringConfiguration
       ? {
           fastestLapPoint: scoringConfiguration.fastestLapPoint,
