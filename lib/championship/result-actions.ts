@@ -42,6 +42,7 @@ import {
 } from "./result-engine";
 import { resultRowsForIntent } from "./result-editor";
 import { resolveGuestDrivers } from "./guest-drivers";
+import { applyIdentityChanges, parseIdentityChanges, type SessionIdentityChange } from "./session-identity";
 import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { applyGridPenalties } from "./grid-penalty";
 import { recalculateChampionship } from "./recalculation";
@@ -126,6 +127,32 @@ async function refreshDraftGridsFromQualifying(raceId: number, leagueId: number)
   }
 }
 
+/**
+ * Driver / team changes saved in one session go to the drafts of the other sessions of the
+ * weekend (qualifying ↔ sprint ↔ race). Published sessions are left untouched.
+ */
+async function carryIdentityChanges(raceId: number, leagueId: number, savedSession: string, changes: readonly SessionIdentityChange[]): Promise<void> {
+  if (!changes.length) return;
+  try {
+    const prisma = getPrismaClient();
+    const sessions = await prisma.raceResultSession.findMany({
+      where: { raceId, leagueId, publicationStatus: { not: ResultPublicationStatus.PUBLISHED } },
+      select: { id: true, session: true, draftPayload: true },
+    });
+    for (const session of sessions) {
+      if (session.session === savedSession) continue;
+      const payload = session.draftPayload;
+      if (!isRecord(payload) || !Array.isArray(payload.results)) continue;
+      const results = applyIdentityChanges(payload.results, changes);
+      if (results) {
+        await prisma.raceResultSession.update({ where: { id: session.id }, data: { draftPayload: serializable({ ...payload, results }) } });
+      }
+    }
+  } catch (error: unknown) {
+    console.error("Carrying driver changes to the other sessions failed", { raceId, leagueId, error: error instanceof Error ? error.message : "unknown" });
+  }
+}
+
 async function revalidateResults(raceId: number): Promise<void> {
   for (const path of [
     "/admin/results",
@@ -178,10 +205,16 @@ export async function saveResultsAction(
     return errorState("Ergebnisdaten sind ungültig.");
   }
 
+  // Driver / team changes to carry over to the other sessions of the weekend after saving.
+  let identityChanges = parseIdentityChanges(typeof input === "object" && input !== null && "identityChanges" in input ? input.identityChanges : null);
+
   // A team chosen that has no slot in this F and season yet (negative id = -organization id):
   // the slot is created now, for drafts and publishing alike.
   if (typeof input === "object" && input !== null && "results" in input && Array.isArray(input.results) && "leagueId" in input && "raceId" in input) {
-    const pending = [...new Set(input.results.map((row: unknown) => pendingTeamOrganizationId(row)).filter((id): id is number => id !== null))];
+    const pending = [...new Set([
+      ...input.results.map((row: unknown) => pendingTeamOrganizationId(row)),
+      ...identityChanges.map((change) => (change.to.teamId && change.to.teamId < 0 ? -change.to.teamId : null)),
+    ].filter((id): id is number => id !== null))];
     if (pending.length) {
       const leagueId = Number(input.leagueId);
       const database = getPrismaClient();
@@ -192,6 +225,7 @@ export async function saveResultsAction(
         for (const organizationId of pending) {
           slots.set(organizationId, (await ensureInternalTeamSlot(database, { organizationId, seasonId: race.seasonId, leagueId })).id);
         }
+        identityChanges = identityChanges.map((change) => (change.to.teamId && change.to.teamId < 0 ? { ...change, to: { ...change.to, teamId: slots.get(-change.to.teamId) ?? null } } : change));
         input = {
           ...input,
           results: input.results.map((row: unknown) => {
@@ -370,6 +404,7 @@ export async function saveResultsAction(
       );
     }
 
+    await carryIdentityChanges(race.id, draftParsed.data.leagueId, draftParsed.data.session, identityChanges);
     if (draftParsed.data.session === ResultSession.Qualifying) {
       await refreshDraftGridsFromQualifying(race.id, draftParsed.data.leagueId).catch((error: unknown) => {
         console.error("Grid refresh after qualifying draft failed", { raceId: race.id, error: error instanceof Error ? error.message : "unknown" });
@@ -954,6 +989,7 @@ export async function saveResultsAction(
     });
   }
 
+  await carryIdentityChanges(race.id, parsed.data.leagueId, parsed.data.session, identityChanges);
   if (parsed.data.session === ResultSession.Qualifying) {
     await refreshDraftGridsFromQualifying(race.id, parsed.data.leagueId).catch((error: unknown) => {
       console.error("Grid refresh after qualifying failed", { raceId: race.id, error: error instanceof Error ? error.message : "unknown" });
