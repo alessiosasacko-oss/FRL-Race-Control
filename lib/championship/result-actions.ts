@@ -185,7 +185,7 @@ export async function saveResultsAction(
         input = { ...input, results: await resolveGuestDrivers(input.results, leagueId) };
       } catch (error: unknown) {
         console.error("Guest driver resolution failed", { leagueId, error: error instanceof Error ? error.message : "unknown" });
-        return errorState("Nicht registrierte Fahrer konnten nicht angelegt werden.");
+        return errorState(`Nicht registrierte Fahrer konnten nicht angelegt werden (${error instanceof Error ? error.message.slice(0, 120) : "unbekannter Fehler"}).`);
       }
     }
   }
