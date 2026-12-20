@@ -107,6 +107,8 @@ const resultRowSchema = z.object({
 
 const draftResultRowSchema = z.object({
   driverId: z.union([entityId, z.null()]),
+  // Not registered yet: the lobby name stays in the draft (yellow row) until a driver is chosen.
+  guestName: z.preprocess((value) => (typeof value === "string" && value.trim() ? value : null), z.string().trim().max(64).nullable()).default(null),
   representedTeamId: z.union([entityId, z.null()]),
   expectedDriverId: optionalEntityId,
   position: entityId,

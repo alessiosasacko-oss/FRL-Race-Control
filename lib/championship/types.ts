@@ -200,6 +200,7 @@ export type ResultSessionView = {
     qualifyingFormat: import("@/domain").QualifyingFormat | null;
     results: Array<{
       driverId: number | null;
+      guestName?: string | null;
       representedTeamId: number | null;
       expectedDriverId: number | null;
       position: number;

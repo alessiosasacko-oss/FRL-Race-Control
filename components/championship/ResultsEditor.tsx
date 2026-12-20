@@ -246,7 +246,7 @@ function initialRows(
         // Gamertags read from a screenshot that are no driver yet stay visible in the field.
         driverQuery: driver
           ? `${driver.name} · #${driver.number}`
-          : screenshotGamertag(result.notes) ?? "",
+          : result.guestName ?? screenshotGamertag(result.notes) ?? "",
         representedTeamId: result.representedTeamId
           ? String(result.representedTeamId)
           : "",

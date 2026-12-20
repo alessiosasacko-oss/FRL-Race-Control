@@ -177,8 +177,10 @@ export async function saveResultsAction(
     return errorState("Ergebnisdaten sind ungültig.");
   }
 
-  // Unregistered drivers: rows with only the lobby name get a guest driver (see guest-drivers.ts).
-  if (typeof input === "object" && input !== null && "results" in input && Array.isArray(input.results) && "leagueId" in input) {
+  // Unregistered drivers: only on publishing do rows with just the lobby name get a guest driver
+  // (see guest-drivers.ts). A saved draft keeps the name as it is, so the row stays yellow until
+  // a driver is chosen by hand.
+  if (typeof input === "object" && input !== null && "results" in input && Array.isArray(input.results) && "leagueId" in input && "intent" in input && input.intent === "PUBLISH") {
     const leagueId = Number(input.leagueId);
     if (Number.isInteger(leagueId) && leagueId > 0) {
       try {
