@@ -1,5 +1,5 @@
 /** Current FRL Recorder release – the recorder shows a hint when it is older. */
-export const LATEST_RECORDER_VERSION = "0.2.0";
+export const LATEST_RECORDER_VERSION = "0.2.1";
 
 const RELEASES = "https://github.com/alessiosasacko-oss/FRL-Race-Control/releases";
 

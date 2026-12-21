@@ -22,7 +22,7 @@
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
   .stat { border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-width:0; }
   .stat b { display:block; font-size:16px; overflow-wrap:anywhere; }
-  .stat span { color:var(--muted); font-size:12px; }
+  .stat span { display:block; color:var(--muted); font-size:12px; }
   .note { border-radius:12px; padding:10px 12px; margin-top:10px; font-size:14px; }
   .note.warn { background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.35); color:#fde68a; }
   .note.bad { background:rgba(251,113,133,.1); border:1px solid rgba(251,113,133,.35); color:#fecdd3; }
@@ -52,13 +52,16 @@
   <div class="bar"></div>
 
   <section>
-    <h2>Im Spiel eintragen</h2>
+    <h2>Im Spiel einstellen – keine IP nötig</h2>
     <div class="grid">
-      <div class="stat"><span>UDP IP Address</span><b id="ips">–</b></div>
-      <div class="stat"><span>UDP Port</span><b id="port">–</b></div>
-      <div class="stat"><span>UDP Format</span><b>2026 (sonst 2025)</b></div>
+      <div class="stat"><span>Am selben PC</span><b>Nichts ändern</b><span>Standard 127.0.0.1 · Port 20777 passt</span></div>
+      <div class="stat"><span>PS5 / Xbox / anderer PC</span><b>UDP Broadcast Mode: On</b><span>der Recorder findet die Daten im WLAN</span></div>
+      <div class="stat"><span>Außerdem</span><b>UDP Telemetry: On</b><span>Your Telemetry: Public · Show Online IDs: On</span></div>
     </div>
-    <p style="color:var(--muted);font-size:13px;margin:10px 0 0">Am selben PC reicht <code>127.0.0.1</code>. PS5/Xbox: die IP oben. Außerdem „Your Telemetry: Public“ und „Show Online IDs: On“.</p>
+    <p id="source" style="color:var(--muted);font-size:13px;margin:10px 0 0"></p>
+    <details style="margin-top:8px"><summary>Broadcast geht nicht? IP stattdessen eintragen</summary>
+      <p style="color:var(--muted);font-size:13px">Broadcast Mode auf Off und als UDP IP Address <b id="ips">–</b> eintragen, Port <b id="port">–</b>.</p>
+    </details>
     <div id="gameNotes"></div>
   </section>
 
@@ -123,6 +126,7 @@ function render(s) {
   $("status").textContent = s.listenError ? "Port belegt" : live ? "Empfängt Daten vom Spiel" : s.listening ? "Wartet auf das Spiel" : "Startet …";
   $("ips").textContent = s.ips.join(" / ");
   $("port").textContent = s.port;
+  $("source").textContent = !s.live.source ? "" : s.live.source === "127.0.0.1" ? "Daten kommen von diesem PC." : "Daten kommen von " + s.live.source + " (Konsole/anderer PC im WLAN).";
   $("session").textContent = s.live.session || "–";
   $("track").textContent = s.live.track || "–";
   $("cars").textContent = s.live.cars || "–";

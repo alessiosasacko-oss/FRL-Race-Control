@@ -110,7 +110,7 @@ func main() {
 	address := "http://" + strings.Replace(listener.Addr().String(), "0.0.0.0", "127.0.0.1", 1)
 	fmt.Printf("\nFRL Recorder %s\n", version)
 	fmt.Printf("Oberfläche: %s\n", address)
-	fmt.Printf("Im Spiel als UDP-IP eintragen: %s (Port %d)\n", strings.Join(localIPs(), " oder "), *port)
+	fmt.Printf("Im Spiel: am selben PC nichts ändern; PS5/Xbox: „UDP Broadcast Mode“ auf On (oder IP %s, Port %d).\n", strings.Join(localIPs(), " / "), *port)
 	fmt.Println("Fenster offen lassen, solange du fährst. Beenden mit Strg+C.")
 	go func() {
 		<-ctx.Done()
@@ -162,8 +162,9 @@ func (a *App) listenUDP(ctx context.Context) {
 			conn.Close()
 		}()
 		buffer := make([]byte, 4096)
+		lastSource := ""
 		for {
-			n, _, err := conn.ReadFromUDP(buffer)
+			n, from, err := conn.ReadFromUDP(buffer)
 			if err != nil {
 				if ctx.Err() != nil {
 					return
@@ -172,6 +173,10 @@ func (a *App) listenUDP(ctx context.Context) {
 			}
 			packet := buffer[:n]
 			a.capture.Handle(packet)
+			if from != nil && from.IP.String() != lastSource {
+				lastSource = from.IP.String()
+				a.capture.SetSource(lastSource)
+			}
 			a.mu.Lock()
 			forward := a.forward
 			a.mu.Unlock()

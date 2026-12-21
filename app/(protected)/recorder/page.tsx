@@ -16,11 +16,10 @@ const dateTime = (value: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: 
 
 const GAME_SETTINGS: Array<[string, string]> = [
   ["UDP Telemetry", "On"],
-  ["UDP Broadcast Mode", "Off"],
-  ["UDP IP Address", "IP des Recorder-Geräts (zeigt der Recorder an) – am selben PC 127.0.0.1"],
-  ["UDP Port", "20777"],
-  ["UDP Send Rate", "20 Hz"],
-  ["UDP Format", "2026 (mit 2026 Season Pack), sonst 2025"],
+  ["UDP Broadcast Mode", "Am selben PC: Off · PS5/Xbox/anderer PC: On – dann ist keine IP nötig"],
+  ["UDP IP Address", "Nicht ändern (Standard 127.0.0.1)"],
+  ["UDP Port", "20777 (Standard)"],
+  ["UDP Format", "2026 (F1 26 / F1 25 mit 2026 Season Pack), sonst 2025"],
   ["Your Telemetry", "Public (Pflicht in der FRL)"],
   ["Show Online IDs", "On – sonst stehen andere Fahrer nur als „Player“ drin"],
 ];
@@ -49,12 +48,12 @@ export default async function RecorderPage() {
           title="FRL Recorder"
           eyebrow="Ergebnisse direkt aus dem Spiel"
           icon={Gauge}
-          subtitle="Der Recorder empfängt die Telemetrie von F1 25 und schickt nach jedem Qualifying und Rennen das fertige Ergebnis an die App – keine Screenshots mehr. Jeder Fahrer kann aufnehmen, auf PC, PlayStation und Xbox."
+          subtitle="Der Recorder empfängt die Telemetrie von F1 25/26 und schickt nach jedem Qualifying und Rennen das fertige Ergebnis an die App – keine Screenshots mehr. Jeder Fahrer kann aufnehmen, auf PC, PlayStation und Xbox."
         />
 
         <section className="surface-panel min-w-0 p-4 sm:p-6" aria-labelledby="recorder-download">
           <h2 id="recorder-download" className="text-lg font-black text-white">1. Recorder herunterladen</h2>
-          <p className="mt-1 text-sm text-slate-400">Version {LATEST_RECORDER_VERSION}. Er läuft auf einem PC, Mac oder Raspberry Pi im selben WLAN wie dein Spiel – bei PS5 und Xbox also auf einem Gerät daneben.</p>
+          <p className="mt-1 text-sm text-slate-400">Version {LATEST_RECORDER_VERSION}. Am PC läuft er neben dem Spiel; bei PS5 und Xbox auf einem PC, Mac oder Raspberry Pi im selben WLAN.</p>
           <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {RECORDER_DOWNLOADS.map((item) => (
               <li key={item.id}>
@@ -83,7 +82,7 @@ export default async function RecorderPage() {
 
         <section className="surface-panel min-w-0 p-4 sm:p-6" aria-labelledby="recorder-game">
           <h2 id="recorder-game" className="text-lg font-black text-white">3. Im Spiel einstellen</h2>
-          <p className="mt-1 text-sm text-slate-400">F1 25 → Einstellungen → Telemetrie-Einstellungen (PC, PS5 und Xbox gleich):</p>
+          <p className="mt-1 text-sm text-slate-400">Im Spiel → Einstellungen → Telemetrie-Einstellungen. Eine IP muss niemand eintragen:</p>
           <dl className="mt-4 grid gap-2 sm:grid-cols-2">
             {GAME_SETTINGS.map(([name, value]) => (
               <div key={name} className="min-w-0 rounded-xl border border-slate-800 px-3 py-2">
@@ -92,7 +91,7 @@ export default async function RecorderPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs leading-5 text-slate-400">Danach einfach fahren: Am Ende von Qualifying und Rennen schickt der Recorder das Ergebnis automatisch. Die Stewards übernehmen es im Ergebnis-Center und veröffentlichen es wie bisher.</p>
+          <p className="mt-3 text-xs leading-5 text-slate-400">Klappt Broadcast im eigenen WLAN nicht (manche Router blocken es), Broadcast aus und die IP eintragen, die der Recorder unter „Broadcast geht nicht?“ anzeigt. Danach einfach fahren: Am Ende von Qualifying und Rennen schickt der Recorder das Ergebnis automatisch. Die Stewards übernehmen es im Ergebnis-Center und veröffentlichen es wie bisher.</p>
         </section>
 
         <section className="surface-panel min-w-0 p-4 sm:p-6" aria-labelledby="recorder-uploads">
