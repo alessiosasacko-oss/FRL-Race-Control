@@ -2,9 +2,12 @@ name: FRL Recorder
 
 on:
   pull_request:
-    paths: ["recorder/**", ".github/workflows/recorder.yml"]
+    paths: ["recorder/**", "lib/recorder/release.ts", ".github/workflows/recorder.yml"]
+  # Merged into main: if LATEST_RECORDER_VERSION (lib/recorder/release.ts) has no release yet,
+  # the files are built and published as release recorder-v<version>.
   push:
-    tags: ["recorder-v*"]
+    branches: [main]
+    paths: ["recorder/**", "lib/recorder/release.ts", ".github/workflows/recorder.yml"]
   workflow_dispatch:
 
 permissions:
@@ -13,23 +16,40 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: recorder
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
+      - name: Version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^export const LATEST_RECORDER_VERSION = "\([0-9][0-9.]*\)";$/\1/p' lib/recorder/release.ts)
+          test -n "$VERSION" || (echo "LATEST_RECORDER_VERSION not found" && exit 1)
+          PUBLISH=false
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && [ "$GITHUB_REF" = "refs/heads/main" ] \
+            && ! gh release view "recorder-v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            PUBLISH=true
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "Recorder $VERSION, publish: $PUBLISH"
       - name: Test
+        working-directory: recorder
         run: |
           test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
           go vet ./...
           go test ./...
       - name: Build all systems
+        working-directory: recorder
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION="${GITHUB_REF_NAME#recorder-v}"
-          case "$GITHUB_REF" in refs/tags/recorder-v*) ;; *) VERSION="0.0.0-${GITHUB_SHA::7}" ;; esac
           mkdir -p dist
           build() { CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "dist/$3" .; }
           build windows amd64 frl-recorder-windows-x64.exe
@@ -45,8 +65,8 @@ jobs:
           path: recorder/dist/*
 
   release:
-    if: startsWith(github.ref, 'refs/tags/recorder-v')
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -58,7 +78,8 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "FRL Recorder ${GITHUB_REF_NAME#recorder-v}" \
+          gh release create "recorder-v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "FRL Recorder $VERSION" \
             --notes "FRL Recorder für Windows, Mac, Linux und Raspberry Pi. Anleitung in der FRL-App unter „FRL Recorder“."
