@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import ActiveNavLink from "./ActiveNavLink";
 import {
   administrationNavigationItems,
+  recorderNavigationItem,
   driverNavigationItems,
   leagueNavigationItems,
 } from "./navigation";
@@ -77,11 +78,11 @@ export default function Sidebar({ user, settings, teamChannels = [] }: SidebarPr
           />
         ) : null}
         <SidebarGroup pathname={pathname} label="Paddock" items={leagueNavigationItems.filter((item) => hasPermission(user.roles, item.permission))} />
-        {canManageAdministration ? (
+        {canManageAdministration || hasPermission(user.roles, recorderNavigationItem.permission) ? (
           <SidebarGroup
             pathname={pathname}
             label="Race Control"
-            items={administrationNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
+            items={canManageAdministration ? administrationNavigationItems.filter((item) => hasPermission(user.roles, item.permission)) : [recorderNavigationItem]}
             compact
             special
           />

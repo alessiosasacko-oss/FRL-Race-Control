@@ -44,7 +44,7 @@ type App struct {
 func main() {
 	port := flag.Int("port", 20777, "UDP-Port, den das Spiel nutzt")
 	ui := flag.String("ui", "127.0.0.1:20780", "Adresse der Oberfläche (0.0.0.0:20780 = im ganzen Netz, z. B. Raspberry Pi)")
-	noBrowser := flag.Bool("no-browser", false, "Oberfläche nicht automatisch öffnen")
+	noBrowser := flag.Bool("no-browser", false, "Oberfläche nicht automatisch öffnen (ohne Fenster)")
 	appURL := flag.String("app", "https://frl-race-control.vercel.app", "Adresse der FRL-App")
 	dataDir := flag.String("data", configDir(), "Ordner für Einstellungen und Aufnahmen")
 	key := flag.String("key", "", "Schlüssel aus der FRL-App setzen (sonst in der Oberfläche)")
@@ -56,6 +56,16 @@ func main() {
 	}
 
 	log.SetFlags(log.Ltime)
+	window := hasWindow && !*noBrowser
+	if window {
+		// The app has no console: the log goes to a file next to the settings.
+		if err := os.MkdirAll(*dataDir, 0o700); err == nil {
+			if file, err := os.OpenFile(filepath.Join(*dataDir, "recorder.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
+				log.SetOutput(file)
+				defer file.Close()
+			}
+		}
+	}
 	config, err := LoadConfig(*dataDir)
 	if err != nil {
 		log.Printf("Einstellungen nicht lesbar (%v) – starte ohne.", err)
@@ -90,6 +100,11 @@ func main() {
 	server := &http.Server{Addr: *ui, Handler: app.routes(*ui), ReadHeaderTimeout: 10 * time.Second}
 	listener, err := net.Listen("tcp", *ui)
 	if err != nil {
+		if window {
+			// Already running: show the running recorder instead of a second one.
+			showWindow("http://" + strings.Replace(*ui, "0.0.0.0", "127.0.0.1", 1))
+			return
+		}
 		log.Fatalf("Oberfläche kann %s nicht öffnen: %v (läuft der Recorder schon?)", *ui, err)
 	}
 	address := "http://" + strings.Replace(listener.Addr().String(), "0.0.0.0", "127.0.0.1", 1)
@@ -97,15 +112,26 @@ func main() {
 	fmt.Printf("Oberfläche: %s\n", address)
 	fmt.Printf("Im Spiel als UDP-IP eintragen: %s (Port %d)\n", strings.Join(localIPs(), " oder "), *port)
 	fmt.Println("Fenster offen lassen, solange du fährst. Beenden mit Strg+C.")
-	if !*noBrowser {
-		openBrowser(address)
-	}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_ = server.Shutdown(shutdown)
 	}()
+	if window {
+		// The window runs on the main thread; closing it ends the recorder.
+		go func() {
+			if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Print(err)
+			}
+		}()
+		showWindow(address)
+		stop()
+		return
+	}
+	if !*noBrowser {
+		openBrowser(address)
+	}
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}

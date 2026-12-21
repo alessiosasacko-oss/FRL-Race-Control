@@ -55,7 +55,7 @@ export default async function RecorderPage() {
         <section className="surface-panel min-w-0 p-4 sm:p-6" aria-labelledby="recorder-download">
           <h2 id="recorder-download" className="text-lg font-black text-white">1. Recorder herunterladen</h2>
           <p className="mt-1 text-sm text-slate-400">Version {LATEST_RECORDER_VERSION}. Er läuft auf einem PC, Mac oder Raspberry Pi im selben WLAN wie dein Spiel – bei PS5 und Xbox also auf einem Gerät daneben.</p>
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {RECORDER_DOWNLOADS.map((item) => (
               <li key={item.id}>
                 <a href={recorderDownloadUrl(item.file)} className="wizard-secondary-button min-h-12 w-full justify-start" rel="noopener">
@@ -69,9 +69,9 @@ export default async function RecorderPage() {
             ))}
           </ul>
           <div className="mt-4 space-y-1 text-xs leading-5 text-slate-400">
-            <p><strong className="text-slate-300">Windows:</strong> Beim ersten Start warnt Windows, weil der Recorder nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.</p>
-            <p><strong className="text-slate-300">Mac:</strong> Datei im Finder mit Rechtsklick → „Öffnen“ starten (nicht doppelklicken). Klappt das nicht: Terminal → <code className="font-mono">chmod +x</code> und <code className="font-mono">xattr -d com.apple.quarantine</code> auf die Datei.</p>
-            <p><strong className="text-slate-300">Linux / Raspberry Pi:</strong> <code className="font-mono">chmod +x frl-recorder-linux-*</code>, dann starten. Ohne Bildschirm mit <code className="font-mono">--no-browser</code>, die Oberfläche ist dann im Netz unter Port 20780 erreichbar, wenn du <code className="font-mono">--ui 0.0.0.0:20780</code> setzt.</p>
+            <p><strong className="text-slate-300">Windows:</strong> Installer starten. Warnt Windows („Der Computer wurde geschützt“), weil die App nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“. Danach liegt „FRL Recorder“ im Startmenü. Beim ersten Start fragt die Windows-Firewall – „Zugriff zulassen“ (private Netzwerke), sonst kommen PS5/Xbox-Daten nicht an.</p>
+            <p><strong className="text-slate-300">Mac:</strong> DMG öffnen, „FRL Recorder“ in „Programme“ ziehen. Beim ersten Start Rechtsklick → „Öffnen“ (oder Systemeinstellungen → Datenschutz &amp; Sicherheit → „Dennoch öffnen“). Eingehende Verbindungen erlauben.</p>
+            <p><strong className="text-slate-300">Linux / Raspberry Pi:</strong> <code className="font-mono">chmod +x frl-recorder-linux-*</code>, dann starten – die Oberfläche öffnet sich im Browser. Ohne Bildschirm: <code className="font-mono">--no-browser --ui 0.0.0.0:20780</code>, dann im Netz unter Port 20780 erreichbar.</p>
           </div>
         </section>
 

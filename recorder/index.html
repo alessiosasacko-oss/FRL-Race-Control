@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRL Recorder</title>
 <style>
-  :root { color-scheme: dark; --bg:#07080c; --card:#11131b; --line:#232634; --text:#f1f2f6; --muted:#9097ab; --accent:#ec4899; --ok:#34d399; --warn:#fbbf24; --bad:#fb7185; }
+  :root { color-scheme: dark; --bg:#07080c; --card:#11131b; --line:#232634; --text:#f1f2f6; --muted:#9097ab; --accent:#1463ff; --ok:#34d399; --warn:#fbbf24; --bad:#fb7185; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   main { max-width:760px; margin:0 auto; padding:20px 16px 40px; }
   header { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
   header h1 { margin:0; font-size:20px; font-weight:900; letter-spacing:.02em; text-transform:uppercase; }
   header small { color:var(--muted); font-weight:600; }
-  .bar { height:3px; background:linear-gradient(90deg,#ec4899,#a855f7,#22d3ee); border-radius:2px; margin-bottom:18px; }
+  .bar { height:3px; background:linear-gradient(90deg,#00d4ff,#0a6cff,#0033ff); border-radius:2px; margin-bottom:18px; }
   .dot { width:12px; height:12px; border-radius:50%; background:var(--muted); flex:none; }
   .dot.live { background:var(--ok); box-shadow:0 0 0 4px rgba(52,211,153,.18); }
   .dot.bad { background:var(--bad); }
@@ -41,14 +41,14 @@
   .badge { font-size:12px; font-weight:800; border-radius:999px; padding:3px 9px; white-space:nowrap; }
   .sent { background:rgba(52,211,153,.15); color:#6ee7b7; } .error,.key { background:rgba(251,113,133,.15); color:#fda4af; }
   .sending { background:rgba(148,163,184,.15); color:#cbd5e1; } .skipped { background:rgba(148,163,184,.12); color:#94a3b8; }
-  a { color:#f9a8d4; }
+  a { color:#7cc4ff; cursor:pointer; }
   details summary { cursor:pointer; color:var(--muted); font-weight:700; min-height:32px; }
   code { background:#0b0d13; border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
 </style>
 </head>
 <body>
 <main>
-  <header><span id="dot" class="dot"></span><div><h1>FRL Recorder</h1><small id="status">Startet …</small></div></header>
+  <header><img src="/logo.png" alt="" width="44" height="44" style="border-radius:10px"><div style="flex:1;min-width:0"><h1>FRL Recorder</h1><small id="status">Startet …</small></div><span id="dot" class="dot"></span></header>
   <div class="bar"></div>
 
   <section>
@@ -79,7 +79,7 @@
       <input id="key" autocomplete="off" spellcheck="false" placeholder="Schlüssel aus der FRL-App (frlr_…)">
       <button type="submit">Speichern</button>
     </form>
-    <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Schlüssel erstellen: FRL-App → <a id="appLink" target="_blank" rel="noopener">FRL Recorder</a>.</p>
+    <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Schlüssel erstellen: FRL-App → <a id="appLink" href="#">FRL Recorder</a>.</p>
   </section>
 
   <section>
@@ -127,7 +127,6 @@ function render(s) {
   $("track").textContent = s.live.track || "–";
   $("cars").textContent = s.live.cars || "–";
   $("packets").textContent = s.live.packets.toLocaleString("de-DE");
-  $("appLink").href = s.appUrl.replace(/\/$/, "") + "/recorder";
   $("version").textContent = "Version " + s.version + (s.latestVersion && s.latestVersion !== s.version && s.version !== "dev" ? " · neue Version " + s.latestVersion + " in der FRL-App" : "");
 
   const notes = [];
@@ -153,6 +152,10 @@ function render(s) {
     </li>`).join("") : `<li><div class="info"><span>Noch nichts aufgenommen. Nach jedem Qualifying und Rennen erscheint die Session hier.</span></div></li>`;
 }
 
+$("appLink").addEventListener("click", (event) => {
+  event.preventDefault();
+  post("/api/open", {}).catch(() => {});
+});
 document.addEventListener("click", (event) => {
   const id = event.target?.dataset?.send;
   if (id) post("/api/send", { id }).catch((error) => alert(error.message));

@@ -36,7 +36,6 @@ export const driverNavigationItems = [
   { name: "Ergebnisse", href: "/results", icon: ChartNoAxesCombined, permission: Permission.ViewChampionship },
   { name: "Live", href: "/live", icon: Radio, permission: Permission.ViewRaceControl },
   { name: "Head-to-Head", href: "/vergleich", icon: Swords, permission: Permission.ViewRaceControl },
-  { name: "FRL Recorder", href: "/recorder", icon: Gauge, permission: Permission.ViewRaceControl },
   { name: "Benachrichtigungen", href: "/notifications", icon: Bell, permission: Permission.ViewRaceControl },
 ] as const;
 
@@ -47,6 +46,9 @@ export const leagueNavigationItems = [
   { name: "Saisonarchiv", href: "/saisonarchiv", icon: Archive, permission: Permission.ViewChampionship },
   { name: "Finanzen", href: "/finance", icon: Landmark, permission: Permission.ViewFinance },
 ] as const;
+
+/** In the Race Control group; drivers without admin rights see only this item there. */
+export const recorderNavigationItem = { name: "FRL Recorder", href: "/recorder", icon: Gauge, permission: Permission.ViewRaceControl } as const;
 
 export const administrationNavigationItems = [
   { name: "Übersicht", href: "/admin", icon: Settings2, permission: Permission.ManageAdministration },
@@ -59,6 +61,7 @@ export const administrationNavigationItems = [
   { name: "Saisons", href: "/admin/seasons", icon: Layers3, permission: Permission.ManageMasterData },
   { name: "Rennen", href: "/admin/races", icon: CalendarRange, permission: Permission.ManageMasterData },
   { name: "Ergebnis-Center", href: "/admin/results", icon: ChartNoAxesCombined, permission: Permission.ManageResults },
+  recorderNavigationItem,
   { name: "Archiv (alte Saisons)", href: "/admin/archiv", icon: Archive, permission: Permission.ManageResults },
   { name: "FRL Wrapped", href: "/admin/wrapped", icon: Sparkles, permission: Permission.ManageResults },
   { name: "Finanzsystem", href: "/admin/finance", icon: Landmark, permission: Permission.ManageFinance },
