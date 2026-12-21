@@ -107,6 +107,8 @@ type LiveState struct {
 	Cars            int    `json:"cars"`
 	ShowOnlineNames int    `json:"showOnlineNames"`
 	Restricted      int    `json:"restricted"`
+	// Address the game sends from (this PC or a console in the network).
+	Source string `json:"source,omitempty"`
 }
 
 // Capture keeps the packets of the running sessions and decides when one is finished.
@@ -119,6 +121,7 @@ type Capture struct {
 	lastFormat  int
 	unsupported int
 	current     uint64
+	source      string
 	now         func() time.Time
 }
 
@@ -202,6 +205,13 @@ func (c *Capture) Handle(packet []byte) {
 	}
 }
 
+// SetSource remembers where the game's packets come from (shown in the window).
+func (c *Capture) SetSource(address string) {
+	c.mu.Lock()
+	c.source = address
+	c.mu.Unlock()
+}
+
 // Due returns the sessions that are finished now (each only once).
 func (c *Capture) Due() []Finished {
 	c.mu.Lock()
@@ -277,7 +287,7 @@ func (c *Capture) finish(s *session) Finished {
 func (c *Capture) State() LiveState {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	state := LiveState{Packets: c.packets, Format: c.lastFormat, Unsupported: c.unsupported, ShowOnlineNames: -1}
+	state := LiveState{Packets: c.packets, Format: c.lastFormat, Unsupported: c.unsupported, ShowOnlineNames: -1, Source: c.source}
 	if !c.lastPacket.IsZero() {
 		state.LastPacketAt = c.lastPacket.UTC().Format(time.RFC3339)
 	}
