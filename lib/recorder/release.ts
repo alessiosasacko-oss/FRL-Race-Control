@@ -1,15 +1,14 @@
 /** Current FRL Recorder release – the recorder shows a hint when it is older. */
-export const LATEST_RECORDER_VERSION = "0.1.0";
+export const LATEST_RECORDER_VERSION = "0.2.0";
 
 const RELEASES = "https://github.com/alessiosasacko-oss/FRL-Race-Control/releases";
 
 /** Download per system (GitHub release assets of the tag recorder-v<version>). */
 export const RECORDER_DOWNLOADS = [
-  { id: "windows", label: "Windows", file: "frl-recorder-windows-x64.exe", note: "Windows 10/11, 64 Bit" },
-  { id: "mac-arm", label: "Mac (Apple-Chip)", file: "frl-recorder-macos-arm64", note: "M1 und neuer" },
-  { id: "mac-intel", label: "Mac (Intel)", file: "frl-recorder-macos-x64", note: "ältere Macs" },
-  { id: "linux", label: "Linux", file: "frl-recorder-linux-x64", note: "64 Bit" },
-  { id: "pi", label: "Raspberry Pi", file: "frl-recorder-linux-arm64", note: "Pi 4/5 mit 64-Bit-System" },
+  { id: "windows", label: "Windows", file: "FRL-Recorder-Setup.exe", note: "Installer · Windows 10/11" },
+  { id: "mac", label: "Mac", file: "FRL-Recorder-macOS.dmg", note: "App · Apple-Chip und Intel" },
+  { id: "linux", label: "Linux", file: "frl-recorder-linux-x64", note: "Kommandozeile · 64 Bit" },
+  { id: "pi", label: "Raspberry Pi", file: "frl-recorder-linux-arm64", note: "Kommandozeile · 64-Bit-System" },
 ] as const;
 
 export function recorderDownloadUrl(file: string): string {

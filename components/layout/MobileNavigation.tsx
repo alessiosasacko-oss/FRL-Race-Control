@@ -13,6 +13,7 @@ import type { AuthenticatedUser } from "@/lib/auth/session";
 import ActiveNavLink from "./ActiveNavLink";
 import {
   administrationNavigationItems,
+  recorderNavigationItem,
   driverNavigationItems,
   leagueNavigationItems,
 } from "./navigation";
@@ -186,11 +187,11 @@ export default function MobileNavigation({
                 items={leagueNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
                 onNavigate={() => setOpen(false)}
               />
-              {canManageAdministration ? (
+              {canManageAdministration || hasPermission(user.roles, recorderNavigationItem.permission) ? (
                 <NavigationGroup
                   pathname={pathname}
                   label="Race Control"
-                  items={administrationNavigationItems.filter((item) => hasPermission(user.roles, item.permission))}
+                  items={canManageAdministration ? administrationNavigationItems.filter((item) => hasPermission(user.roles, item.permission)) : [recorderNavigationItem]}
                   compact
                   onNavigate={() => setOpen(false)}
                 />

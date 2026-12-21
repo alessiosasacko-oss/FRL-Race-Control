@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ["recorder/**", "lib/recorder/release.ts", ".github/workflows/recorder.yml"]
   # Merged into main: if LATEST_RECORDER_VERSION (lib/recorder/release.ts) has no release yet,
-  # the files are built and published as release recorder-v<version>.
+  # the apps are built and published as release recorder-v<version>.
   push:
     branches: [main]
     paths: ["recorder/**", "lib/recorder/release.ts", ".github/workflows/recorder.yml"]
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -24,6 +24,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
+          cache-dependency-path: recorder/go.sum
       - name: Version
         id: version
         env:
@@ -45,41 +46,105 @@ jobs:
           test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
           go vet ./...
           go test ./...
-      - name: Build all systems
+      - name: Linux and Raspberry Pi (command line, window in the browser)
         working-directory: recorder
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p dist
-          build() { CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "dist/$3" .; }
-          build windows amd64 frl-recorder-windows-x64.exe
-          build darwin arm64 frl-recorder-macos-arm64
-          build darwin amd64 frl-recorder-macos-x64
-          build linux amd64 frl-recorder-linux-x64
-          build linux arm64 frl-recorder-linux-arm64
-          (cd dist && sha256sum * > SHA256SUMS.txt)
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/frl-recorder-linux-x64 .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/frl-recorder-linux-arm64 .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recorder-linux
+          path: recorder/dist/*
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: recorder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: recorder/go.sum
+      - name: App with window and icon
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          go install github.com/akavel/rsrc@v0.10.2
+          "$(go env GOPATH)/bin/rsrc" -ico packaging/frl.ico -o rsrc_windows_amd64.syso
+          mkdir -p build dist
+          CGO_ENABLED=1 go build -tags gui -trimpath -ldflags "-H=windowsgui -s -w -X main.version=$VERSION" -o "build/FRL Recorder.exe" .
+          ls -l build
+      - name: Installer
+        env:
+          RECORDER_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          choco install innosetup -y --no-progress >/dev/null
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" packaging/windows.iss
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:
-          name: frl-recorder
+          name: recorder-windows
+          path: recorder/dist/*
+
+  macos:
+    needs: check
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: recorder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: recorder/go.sum
+      - name: App for Apple chip and Intel
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir -p build dist
+          CGO_ENABLED=1 GOARCH=arm64 go build -tags gui -trimpath -ldflags "-s -w -X main.version=$VERSION" -o build/frl-recorder-arm64 .
+          CGO_ENABLED=1 GOARCH=amd64 CC="clang -arch x86_64" CXX="clang++ -arch x86_64" go build -tags gui -trimpath -ldflags "-s -w -X main.version=$VERSION" -o build/frl-recorder-amd64 .
+          APP="build/FRL Recorder.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          lipo -create -output "$APP/Contents/MacOS/frl-recorder" build/frl-recorder-arm64 build/frl-recorder-amd64
+          sed "s/__VERSION__/$VERSION/g" packaging/Info.plist > "$APP/Contents/Info.plist"
+          cp packaging/frl.icns "$APP/Contents/Resources/frl.icns"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p build/dmg
+          cp -R "$APP" build/dmg/
+          ln -s /Applications build/dmg/Programme
+          hdiutil create -volname "FRL Recorder" -srcfolder build/dmg -ov -format UDZO dist/FRL-Recorder-macOS.dmg
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recorder-macos
           path: recorder/dist/*
 
   release:
-    needs: build
-    if: needs.build.outputs.publish == 'true'
+    needs: [check, windows, macos]
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: frl-recorder
           path: dist
+          merge-multiple: true
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
+          (cd dist && sha256sum * > SHA256SUMS.txt && ls -l)
           gh release create "recorder-v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "FRL Recorder $VERSION" \
-            --notes "FRL Recorder für Windows, Mac, Linux und Raspberry Pi. Anleitung in der FRL-App unter „FRL Recorder“."
+            --notes "FRL Recorder: Windows-Installer, Mac-App (Apple-Chip und Intel), Linux und Raspberry Pi. Anleitung in der FRL-App unter „FRL Recorder“."

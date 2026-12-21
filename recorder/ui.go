@@ -11,6 +11,9 @@ import (
 //go:embed index.html
 var indexHTML []byte
 
+//go:embed logo.png
+var logoPNG []byte
+
 type uiState struct {
 	Version       string      `json:"version"`
 	LatestVersion string      `json:"latestVersion,omitempty"`
@@ -43,6 +46,16 @@ func (a *App) routes(listen string) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		_, _ = w.Write(indexHTML)
 	})
+	mux.HandleFunc("/logo.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "max-age=86400")
+		_, _ = w.Write(logoPNG)
+	})
+	// Opens the app's recorder page in the normal browser (links do not leave the app window).
+	mux.HandleFunc("/api/open", a.guard(func(w http.ResponseWriter, r *http.Request) {
+		openBrowser(strings.TrimRight(a.appURL, "/") + "/recorder")
+		writeJSON(w, http.StatusOK, a.state())
+	}))
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, a.state())
 	})
