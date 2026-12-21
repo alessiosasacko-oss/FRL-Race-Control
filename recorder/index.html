@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRL Recorder</title>
+<style>
+  :root { color-scheme: dark; --bg:#07080c; --card:#11131b; --line:#232634; --text:#f1f2f6; --muted:#9097ab; --accent:#ec4899; --ok:#34d399; --warn:#fbbf24; --bad:#fb7185; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:20px 16px 40px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+  header h1 { margin:0; font-size:20px; font-weight:900; letter-spacing:.02em; text-transform:uppercase; }
+  header small { color:var(--muted); font-weight:600; }
+  .bar { height:3px; background:linear-gradient(90deg,#ec4899,#a855f7,#22d3ee); border-radius:2px; margin-bottom:18px; }
+  .dot { width:12px; height:12px; border-radius:50%; background:var(--muted); flex:none; }
+  .dot.live { background:var(--ok); box-shadow:0 0 0 4px rgba(52,211,153,.18); }
+  .dot.bad { background:var(--bad); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  h2 { margin:0 0 10px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .big { font-size:22px; font-weight:800; word-break:break-all; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+  .stat { border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-width:0; }
+  .stat b { display:block; font-size:16px; overflow-wrap:anywhere; }
+  .stat span { color:var(--muted); font-size:12px; }
+  .note { border-radius:12px; padding:10px 12px; margin-top:10px; font-size:14px; }
+  .note.warn { background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.35); color:#fde68a; }
+  .note.bad { background:rgba(251,113,133,.1); border:1px solid rgba(251,113,133,.35); color:#fecdd3; }
+  .note.ok { background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.35); color:#a7f3d0; }
+  form { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  input { flex:1 1 220px; min-height:44px; border-radius:10px; border:1px solid var(--line); background:#0b0d13; color:var(--text); padding:0 12px; font:inherit; }
+  button { min-height:44px; border-radius:10px; border:0; padding:0 16px; font:inherit; font-weight:800; cursor:pointer; background:var(--accent); color:#fff; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  button:disabled { opacity:.5; cursor:default; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+  li:first-child { border-top:0; }
+  li .info { flex:1 1 220px; min-width:0; }
+  li .info b { display:block; }
+  li .info span { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+  .badge { font-size:12px; font-weight:800; border-radius:999px; padding:3px 9px; white-space:nowrap; }
+  .sent { background:rgba(52,211,153,.15); color:#6ee7b7; } .error,.key { background:rgba(251,113,133,.15); color:#fda4af; }
+  .sending { background:rgba(148,163,184,.15); color:#cbd5e1; } .skipped { background:rgba(148,163,184,.12); color:#94a3b8; }
+  a { color:#f9a8d4; }
+  details summary { cursor:pointer; color:var(--muted); font-weight:700; min-height:32px; }
+  code { background:#0b0d13; border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
+</style>
+</head>
+<body>
+<main>
+  <header><span id="dot" class="dot"></span><div><h1>FRL Recorder</h1><small id="status">Startet …</small></div></header>
+  <div class="bar"></div>
+
+  <section>
+    <h2>Im Spiel eintragen</h2>
+    <div class="grid">
+      <div class="stat"><span>UDP IP Address</span><b id="ips">–</b></div>
+      <div class="stat"><span>UDP Port</span><b id="port">–</b></div>
+      <div class="stat"><span>UDP Format</span><b>2026 (sonst 2025)</b></div>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin:10px 0 0">Am selben PC reicht <code>127.0.0.1</code>. PS5/Xbox: die IP oben. Außerdem „Your Telemetry: Public“ und „Show Online IDs: On“.</p>
+    <div id="gameNotes"></div>
+  </section>
+
+  <section>
+    <h2>Gerade</h2>
+    <div class="grid">
+      <div class="stat"><span>Session</span><b id="session">–</b></div>
+      <div class="stat"><span>Strecke</span><b id="track">–</b></div>
+      <div class="stat"><span>Fahrer</span><b id="cars">–</b></div>
+      <div class="stat"><span>Pakete</span><b id="packets">0</b></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Konto</h2>
+    <div id="account"></div>
+    <form id="keyForm">
+      <input id="key" autocomplete="off" spellcheck="false" placeholder="Schlüssel aus der FRL-App (frlr_…)">
+      <button type="submit">Speichern</button>
+    </form>
+    <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Schlüssel erstellen: FRL-App → <a id="appLink" target="_blank" rel="noopener">FRL Recorder</a>.</p>
+  </section>
+
+  <section>
+    <h2>Aufnahmen</h2>
+    <ul id="recordings"></ul>
+  </section>
+
+  <section>
+    <details>
+      <summary>Erweitert: an ein anderes Programm weiterleiten</summary>
+      <p style="color:var(--muted);font-size:13px">Nutzt du zusätzlich ein Programm wie RLT? Stell es auf einen anderen Port (z. B. 20778) und trage hier <code>127.0.0.1:20778</code> ein – der Recorder leitet alles weiter.</p>
+      <form id="forwardForm">
+        <input id="forward" autocomplete="off" placeholder="z. B. 127.0.0.1:20778 (leer = aus)">
+        <button type="submit" class="ghost">Übernehmen</button>
+      </form>
+      <p id="forwardMsg" style="font-size:13px"></p>
+    </details>
+  </section>
+  <p id="version" style="color:var(--muted);font-size:12px;text-align:center"></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const time = (iso) => new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+const LABELS = { sent: "gesendet", sending: "sendet …", error: "Fehler", key: "wartet auf Schlüssel", skipped: "nicht gespeichert" };
+let keyFocus = false;
+$("key").addEventListener("focus", () => keyFocus = true);
+$("key").addEventListener("blur", () => keyFocus = false);
+
+async function post(path, body) {
+  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "X-FRL-Recorder": "1" }, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Fehler");
+  render(data);
+}
+
+function render(s) {
+  const age = s.live.lastPacketAt ? (Date.now() - new Date(s.live.lastPacketAt).getTime()) / 1000 : Infinity;
+  const live = age < 5;
+  $("dot").className = "dot " + (s.listenError ? "bad" : live ? "live" : "");
+  $("status").textContent = s.listenError ? "Port belegt" : live ? "Empfängt Daten vom Spiel" : s.listening ? "Wartet auf das Spiel" : "Startet …";
+  $("ips").textContent = s.ips.join(" / ");
+  $("port").textContent = s.port;
+  $("session").textContent = s.live.session || "–";
+  $("track").textContent = s.live.track || "–";
+  $("cars").textContent = s.live.cars || "–";
+  $("packets").textContent = s.live.packets.toLocaleString("de-DE");
+  $("appLink").href = s.appUrl.replace(/\/$/, "") + "/recorder";
+  $("version").textContent = "Version " + s.version + (s.latestVersion && s.latestVersion !== s.version && s.version !== "dev" ? " · neue Version " + s.latestVersion + " in der FRL-App" : "");
+
+  const notes = [];
+  if (s.listenError) notes.push(["bad", s.listenError]);
+  if (s.live.unsupportedFormat) notes.push(["bad", "Das Spiel sendet UDP-Format " + s.live.unsupportedFormat + ". Bitte im Spiel „UDP Format“ auf 2026 (oder 2025) stellen."]);
+  if (live && s.live.showOnlineNames === 0) notes.push(["warn", "„Show Online IDs“ ist bei dir aus – dann stehen andere Fahrer nur als „Player“ drin. Bitte einschalten."]);
+  if (live && s.live.restricted > 0) notes.push(["warn", s.live.restricted + " Fahrer haben „Your Telemetry“ auf Restricted – in der FRL Pflicht: Public."]);
+  $("gameNotes").innerHTML = notes.map(([kind, text]) => `<div class="note ${kind}">${esc(text)}</div>`).join("");
+
+  if (s.account) $("account").innerHTML = `<div class="note ok">Verbunden als <b>${esc(s.account)}</b>${s.device ? " · " + esc(s.device) : ""}</div>`;
+  else if (s.accountError) $("account").innerHTML = `<div class="note bad">${esc(s.accountError)}</div>`;
+  else if (!s.keySet) $("account").innerHTML = `<div class="note warn">Noch kein Schlüssel – Aufnahmen werden gespeichert und gesendet, sobald er eingetragen ist.</div>`;
+  else $("account").innerHTML = "";
+  if (!keyFocus) $("key").placeholder = s.keySet ? "Schlüssel gespeichert – zum Ändern neuen einfügen" : "Schlüssel aus der FRL-App (frlr_…)";
+
+  if (document.activeElement !== $("forward")) $("forward").value = s.forward || "";
+
+  $("recordings").innerHTML = s.recordings.length ? s.recordings.map((r) => `
+    <li><div class="info"><b>${esc(r.label)} · ${esc(r.track)}</b>
+      <span>${time(r.at)} · ${r.cars} Fahrer${r.complete ? "" : " · ohne Endergebnis"}${r.message ? " · " + esc(r.message) : ""}${r.warning ? " · ⚠ " + esc(r.warning) : ""}</span></div>
+      <span class="badge ${esc(r.status)}">${LABELS[r.status] || esc(r.status)}</span>
+      ${r.status === "error" || r.status === "key" || r.status === "sent" ? `<button class="ghost" data-send="${esc(r.id)}">${r.status === "sent" ? "Nochmal" : "Senden"}</button>` : ""}
+    </li>`).join("") : `<li><div class="info"><span>Noch nichts aufgenommen. Nach jedem Qualifying und Rennen erscheint die Session hier.</span></div></li>`;
+}
+
+document.addEventListener("click", (event) => {
+  const id = event.target?.dataset?.send;
+  if (id) post("/api/send", { id }).catch((error) => alert(error.message));
+});
+$("keyForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const key = $("key").value.trim();
+  if (!key) return;
+  post("/api/key", { key }).then(() => { $("key").value = ""; }).catch((error) => { $("account").innerHTML = `<div class="note bad">${esc(error.message)}</div>`; });
+});
+$("forwardForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  post("/api/forward", { forward: $("forward").value }).then(() => { $("forwardMsg").textContent = "Gespeichert."; }).catch((error) => { $("forwardMsg").textContent = error.message; });
+});
+
+async function poll() {
+  try {
+    const response = await fetch("/api/state", { cache: "no-store" });
+    render(await response.json());
+  } catch {
+    $("status").textContent = "Recorder nicht erreichbar – läuft das Fenster noch?";
+    $("dot").className = "dot bad";
+  }
+  setTimeout(poll, 1500);
+}
+poll();
+</script>
+</body>
+</html>

@@ -14,6 +14,7 @@ import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { leagueAccentColor, leagueShortLabel } from "@/lib/championship/league-colors";
 import { getResultAdminData } from "@/lib/championship/queries";
+import { getRecordingsForRace } from "@/lib/recorder/queries";
 import {
   combinedStatus,
   getResultCenterRaces,
@@ -305,6 +306,11 @@ async function ResultWorkspace({ race, league, seasonId, session: requested, imp
   const data = await getResultAdminData(race.id, league.id, seasonId);
   const selected = data.selected;
   if (!selected) notFound();
+  const recordings = await getRecordingsForRace({
+    scheduledAt: selected.race.scheduledAt,
+    countryCode: selected.race.countryCode,
+    drivers: data.drivers.map((driver) => ({ id: driver.id, name: driver.name, number: driver.number, discordName: driver.discordName, eaName: driver.eaName, teamId: driver.teamId })),
+  });
   const index = Math.max(0, data.weekendLeagueResults.findIndex((entry) => entry.league.id === league.id));
   const accent = leagueAccentColor(league, index);
   const sessionSwitch = (
@@ -345,6 +351,7 @@ async function ResultWorkspace({ race, league, seasonId, session: requested, imp
             hasSprint={race.sprint}
             visionReady={visionConfigured()}
             session={session}
+            recordings={recordings}
           />
         }
       />

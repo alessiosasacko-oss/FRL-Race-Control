@@ -2,12 +2,16 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ChevronDown, ImagePlus, Loader2, RefreshCw, ScanText, TriangleAlert, UserX, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Gauge, ImagePlus, Loader2, RefreshCw, ScanText, TriangleAlert, UserX, X } from "lucide-react";
 import { ResultSession, resultSessionLabels } from "@/domain";
 import { shrinkImage } from "@/lib/archive/shrink-image";
 import { applyScreenshotResultsAction, type ScreenshotApplyResult } from "@/lib/championship/screenshot-actions";
 import type { ScreenshotKind, ScreenshotReading } from "@/lib/championship/screenshot-format";
 import { resultWorkspaceStorageKey } from "@/lib/championship/result-workspace";
+import { applyRecordingAction } from "@/lib/recorder/import-actions";
+import type { RaceRecording } from "@/lib/recorder/queries";
+
+const recordedAt = (value: string) => new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(value));
 
 type AccentStyle = CSSProperties & Record<`--${string}`, string>;
 
@@ -38,6 +42,7 @@ export default function ScreenshotImportPanel({
   visionReady,
   seasonId,
   session,
+  recordings = [],
 }: {
   raceId: number;
   leagueId: number;
@@ -48,11 +53,14 @@ export default function ScreenshotImportPanel({
   seasonId: number;
   /** Session that is open in the editor below */
   session: ResultSession;
+  /** Sessions sent by the FRL Recorder around this race weekend */
+  recordings?: RaceRecording[];
 }) {
   const router = useRouter();
   const [shots, setShots] = useState<Shot[]>([]);
   const [dragging, setDragging] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState<number | null>(null);
   const [result, setResult] = useState<ScreenshotApplyResult | null>(null);
   const [changedKinds, setChangedKinds] = useState(false);
   // Folded into a thin bar until opened; it opens by itself when images are dropped, pasted or read.
@@ -184,10 +192,24 @@ export default function ScreenshotImportPanel({
   const fillEditor = async (list: Shot[]) => {
     const readings = list.filter((shot) => shot.kind !== "other" && shot.reading?.rows.length).map((shot) => ({ ...shot.reading!, kind: shot.kind }));
     if (!readings.length) return;
+    await applyOutcome(() => applyScreenshotResultsAction({ raceId, leagueId, readings }));
+  };
+
+  /** Drafts from a FRL Recorder recording – same result handling as screenshots. */
+  const fillFromRecording = async (recording: RaceRecording) => {
+    setImporting(recording.uploadId);
+    try {
+      await applyOutcome(() => applyRecordingAction({ raceId, leagueId, uploadId: recording.uploadId, session }));
+    } finally {
+      setImporting(null);
+    }
+  };
+
+  const applyOutcome = async (run: () => Promise<ScreenshotApplyResult>) => {
     setCreating(true);
     setChangedKinds(false);
     try {
-      const outcome = await applyScreenshotResultsAction({ raceId, leagueId, readings });
+      const outcome = await run();
       // The editor keeps unsaved work per session in the browser – drop it so the new draft shows.
       for (const summary of outcome.sessions) {
         if (summary.status === "saved") {
@@ -222,6 +244,9 @@ export default function ScreenshotImportPanel({
 
   // A thin bar until tapped (or images are dropped / pasted); stays open while images are read here.
   const expanded = dragging || creating || (open ?? shots.length > 0);
+  const wanted = session === ResultSession.Qualifying ? "qualifying" : "race";
+  const fitting = recordings.filter((recording) => recording.group === wanted);
+  const others = recordings.filter((recording) => recording.group !== wanted);
 
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
@@ -252,13 +277,45 @@ export default function ScreenshotImportPanel({
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--league-color)_18%,transparent)] text-[var(--league-color)]"><ScanText size={18} /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-black uppercase tracking-[0.04em] text-white">Screenshots einlesen · {leagueLabel}</span>
-          {expanded ? null : <span className="block truncate text-xs text-slate-400">{result ? `${result.message} · ` : ""}Antippen oder Bilder hierher ziehen</span>}
+          <span className="block truncate text-sm font-black uppercase tracking-[0.04em] text-white">Ergebnis einlesen · {leagueLabel}</span>
+          {expanded ? null : <span className="block truncate text-xs text-slate-400">{result ? `${result.message} · ` : ""}{fitting.length ? `${fitting.length} ${fitting.length === 1 ? "Aufnahme" : "Aufnahmen"} vom FRL Recorder · ` : ""}Antippen oder Bilder hierher ziehen</span>}
         </span>
         <ChevronDown size={18} className={`shrink-0 text-slate-400 transition ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      {expanded ? <p className="mt-2 pl-1 text-sm text-slate-400">Ergebnisbildschirme aus dem Spiel hochladen – die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und trägt alles direkt unten ein. Danach prüfen, anpassen und wie gewohnt veröffentlichen.</p> : null}
+      {expanded ? <p className="mt-2 pl-1 text-sm text-slate-400">Aufnahme vom FRL Recorder übernehmen oder Ergebnisbildschirme aus dem Spiel hochladen – die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und trägt alles direkt unten ein. Danach prüfen, anpassen und wie gewohnt veröffentlichen.</p> : null}
 
+      {expanded && recordings.length ? (
+        <div className="mt-4 space-y-2">
+          <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.08em] text-slate-300"><Gauge size={15} className="text-[var(--league-color)]" />Aufnahmen vom FRL Recorder</p>
+          <ul className="space-y-2">
+            {[...fitting, ...others].map((recording) => {
+              const fits = fitting.includes(recording);
+              return (
+                <li key={recording.uploadId} className={`flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center ${fits ? "border-slate-700 bg-white/[0.03]" : "border-slate-800 opacity-70"}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-white">
+                      <span>{recording.label} · {recording.trackName}</span>
+                      {recording.trackMatches === false ? <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200">andere Strecke</span> : null}
+                      {!fits ? <span className="rounded bg-slate-700/60 px-1.5 py-0.5 text-[11px] font-bold text-slate-300">passt nicht zu {resultSessionLabels[session]}</span> : null}
+                      {recording.complete ? null : <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-200">ohne Endergebnis</span>}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {recording.cars} Fahrer · {recording.matched} erkannt · {recordedAt(recording.recordedAt)} · von {recording.uploaders.join(", ")}
+                      {recording.hiddenNames >= 2 ? " · einige Namen versteckt („Player“)" : ""}
+                    </p>
+                  </div>
+                  <button type="button" disabled={creating || reading} onClick={() => void fillFromRecording(recording)} className={`${fits ? "wizard-primary-button" : "wizard-secondary-button"} min-h-11 justify-center`}>
+                    {importing === recording.uploadId ? <Loader2 size={16} className="animate-spin" /> : <Gauge size={16} />}
+                    In {resultSessionLabels[session]} übernehmen
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+
+      {expanded && recordings.length ? <p className="mt-4 pl-1 text-xs font-black uppercase tracking-[0.08em] text-slate-300">Oder Screenshots</p> : null}
       {!expanded ? null : !visionReady ? (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"><TriangleAlert size={18} className="mt-0.5 shrink-0" />Die Bilderkennung ist nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).</p>
       ) : (

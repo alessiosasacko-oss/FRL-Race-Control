@@ -451,6 +451,8 @@ model User {
   seasonFinanceSettlements SeasonFinanceSettlement[]  @relation("SeasonFinanceSettlementActor")
   retriedAutomationRuns    AutomationJobRun[]         @relation("AutomationRunRetryActor")
   systemAuditEntries       SystemAuditLog[]
+  recorderKeys             RecorderKey[]
+  recorderUploads          RecorderUpload[]
   createdDesignThemes      DesignTheme[]              @relation("DesignThemeCreator")
   updatedDesignThemes      DesignTheme[]              @relation("DesignThemeUpdater")
   designThemeVersions      DesignThemeVersion[]
@@ -2536,4 +2538,52 @@ model WrappedRelease {
 
   @@unique([seasonKey, driverId])
   @@index([driverId])
+}
+
+/// FRL Recorder (desktop app that receives the F1 game's UDP telemetry): one key per device of a user.
+model RecorderKey {
+  id          Int              @id @default(autoincrement())
+  userId      Int
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// e.g. "Gaming-PC", shown in the app
+  label       String           @db.VarChar(60)
+  /// sha256 of the key; the key itself is shown once
+  tokenHash   String           @unique @db.VarChar(64)
+  /// first characters, to recognise a key
+  tokenPrefix String           @db.VarChar(16)
+  createdAt   DateTime         @default(now())
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  uploads     RecorderUpload[]
+
+  @@index([userId])
+}
+
+/// One recorded game session (qualifying, race …) sent by a recorder.
+model RecorderUpload {
+  id            Int         @id @default(autoincrement())
+  keyId         Int
+  key           RecorderKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  userId        Int
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The game's 64-bit session id as text
+  sessionUid    String      @db.VarChar(24)
+  sessionType   Int
+  trackId       Int
+  packetFormat  Int
+  carCount      Int
+  /// classification | live
+  source        String      @db.VarChar(16)
+  /// lib/recorder/session.ts RecordedSession
+  summary       Json
+  /// the raw packets as uploaded (base64), to re-read them with a newer parser
+  bundle        Json
+  recorderVersion String    @db.VarChar(40)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([keyId, sessionUid, sessionType])
+  @@index([createdAt])
+  @@index([sessionUid])
+  @@index([userId])
 }
