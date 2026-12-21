@@ -5,6 +5,9 @@ on:
     paths: ["recorder/**", ".github/workflows/recorder.yml"]
   push:
     tags: ["recorder-v*"]
+  # A release published on GitHub (e.g. "Draft a new release" with tag recorder-v0.1.0) gets the files too.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -59,6 +62,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "FRL Recorder ${GITHUB_REF_NAME#recorder-v}" \
-            --notes "FRL Recorder für Windows, Mac, Linux und Raspberry Pi. Anleitung in der FRL-App unter „FRL Recorder“."
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "FRL Recorder ${GITHUB_REF_NAME#recorder-v}" \
+              --notes "FRL Recorder für Windows, Mac, Linux und Raspberry Pi. Anleitung in der FRL-App unter „FRL Recorder“."
+          fi
