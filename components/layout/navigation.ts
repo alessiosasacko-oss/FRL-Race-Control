@@ -17,6 +17,7 @@ import {
   Map,
   Palette,
   Radio,
+  Gauge,
   Swords,
   Settings2,
   Sparkles,
@@ -35,6 +36,7 @@ export const driverNavigationItems = [
   { name: "Ergebnisse", href: "/results", icon: ChartNoAxesCombined, permission: Permission.ViewChampionship },
   { name: "Live", href: "/live", icon: Radio, permission: Permission.ViewRaceControl },
   { name: "Head-to-Head", href: "/vergleich", icon: Swords, permission: Permission.ViewRaceControl },
+  { name: "FRL Recorder", href: "/recorder", icon: Gauge, permission: Permission.ViewRaceControl },
   { name: "Benachrichtigungen", href: "/notifications", icon: Bell, permission: Permission.ViewRaceControl },
 ] as const;
 
