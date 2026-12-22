@@ -187,13 +187,14 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
   const date = new Date(race.scheduledAt);
   const track = rltCircuit(race.countryCode, race.circuit, race.name);
   const teamSeats = new Map<number, number>();
-  // Grid missing in the race rows (e.g. guests added later): from the published qualifying.
+  // Grid from the published qualifying (with grid penalties) – stored grids can be out of date
+  // (e.g. filled before unregistered drivers got their profile); the stored one is the fallback.
   const qualifying = view.sessions.find((value) => value.session === "QUALIFYING" && value.publicationStatus === "PUBLISHED");
   const qualifyingGrid = applyGridPenalties((qualifying?.results ?? []).flatMap((row) => {
     const position = row.finalPosition ?? row.position;
     return position ? [{ driverId: row.driverId, position, gridPenalty: row.gridPenalty }] : [];
   }));
-  const gridOf = (row: ResultRowView) => row.startingPosition ?? qualifyingGrid.get(row.driverId) ?? null;
+  const gridOf = (row: ResultRowView) => qualifyingGrid.get(row.driverId) ?? row.startingPosition ?? null;
   // No laps entered (screenshots): leave the column empty instead of "0".
   const lapsKnown = session.results.some((row) => row.lapsCompleted > 0);
   const driverObject = (row: ResultRowView) => {
