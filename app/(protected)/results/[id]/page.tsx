@@ -40,6 +40,21 @@ function duration(value: number | null): string {
   return `${minutes}:${(seconds % 60).toFixed(3).padStart(6, "0")}`;
 }
 
+/** Qualifying: gaps from the lap times (the stored gaps only keep the order there). */
+function withQualifyingGaps(session: ResultData["sessions"][number]): ResultData["sessions"][number] {
+  if (session.session !== "QUALIFYING") return session;
+  const times = session.results.map((result) => result.qualifyingTimeMs).filter((time): time is number => time !== null && time > 0);
+  if (!times.length) return session;
+  const pole = Math.min(...times);
+  const results = session.results.map((result, index) => {
+    const time = result.qualifyingTimeMs;
+    if (time === null || time <= 0) return result;
+    const before = index > 0 ? session.results[index - 1].qualifyingTimeMs : null;
+    return { ...result, gapToWinnerMs: time - pole, gapToPreviousMs: before && before > 0 ? Math.max(0, time - before) : null };
+  });
+  return { ...session, results };
+}
+
 export default async function ResultPage({
   params,
   searchParams,
@@ -174,7 +189,7 @@ export default async function ResultPage({
           />
         ) : null}
 
-        {data.sessions.map((session) => (
+        {data.sessions.map(withQualifyingGaps).map((session) => (
           <section key={session.id}>
             <SectionHeader
               title={resultSessionLabels[session.session]}
@@ -185,12 +200,12 @@ export default async function ResultPage({
 
             {session.results.length >= 3 && remake ? (
               <ol aria-label="Podium" className="mb-5 grid grid-cols-3 items-end gap-2 sm:gap-3">
-                {[1, 0, 2].map((index) => <RemakePodium key={session.results[index].id} result={session.results[index]} place={index + 1} />)}
+                {[1, 0, 2].map((index) => <RemakePodium key={session.results[index].id} result={session.results[index]} place={index + 1} lapMs={session.session === "QUALIFYING" ? session.results[index].qualifyingTimeMs : undefined} />)}
               </ol>
             ) : session.results.length >= 3 ? (
               <div className="mb-5 grid gap-3 md:grid-cols-3 md:items-stretch">
                 {session.results.slice(0, 3).map((result, index) => (
-                  <PodiumResult key={result.id} result={result} index={index} />
+                  <PodiumResult key={result.id} result={result} index={index} lapMs={session.session === "QUALIFYING" ? result.qualifyingTimeMs : undefined} />
                 ))}
               </div>
             ) : null}
@@ -266,7 +281,7 @@ export default async function ResultPage({
 }
 
 /** Remake podium: P2 – P1 – P3 side by side, even on phones. */
-function RemakePodium({ result, place }: { result: SessionResult; place: number }) {
+function RemakePodium({ result, place, lapMs }: { result: SessionResult; place: number; lapMs?: number | null }) {
   const color = /^#[0-9a-f]{6}$/i.test(result.representedTeam.color ?? "") ? result.representedTeam.color! : "#6B7280";
   return (
     <li>
@@ -278,7 +293,11 @@ function RemakePodium({ result, place }: { result: SessionResult; place: number 
         </span>
         <span className="mt-2 block w-full truncate text-sm font-extrabold sm:text-base">{result.driver.name}</span>
         <span className="block w-full truncate text-[11px] opacity-70">{result.representedTeam.name}</span>
-        <span className="mt-1.5 text-lg font-extrabold sm:text-xl">{formatPoints(result.racePoints + result.bonusPoints)} <span className="text-[10px] font-bold opacity-70">PKT</span></span>
+        {lapMs !== undefined ? (
+          <span className="mt-1.5 font-mono text-sm font-extrabold sm:text-base">{duration(lapMs)}</span>
+        ) : (
+          <span className="mt-1.5 text-lg font-extrabold sm:text-xl">{formatPoints(result.racePoints + result.bonusPoints)} <span className="text-[10px] font-bold opacity-70">PKT</span></span>
+        )}
       </Link>
     </li>
   );
@@ -287,9 +306,12 @@ function RemakePodium({ result, place }: { result: SessionResult; place: number 
 function PodiumResult({
   result,
   index,
+  lapMs,
 }: {
   result: SessionResult;
   index: number;
+  /** Qualifying: the lap time is shown instead of points. */
+  lapMs?: number | null;
 }) {
   const teamColor = /^#[0-9a-f]{6}$/i.test(result.representedTeam.color ?? "")
     ? result.representedTeam.color!
@@ -321,10 +343,14 @@ function PodiumResult({
           <span className="inline-flex items-center gap-2"><TeamLogo logoUrl={result.representedTeam.logoUrl} teamName={result.representedTeam.name} shortName={result.representedTeam.shortName} primaryColor={result.representedTeam.color} size="xs" />{result.representedTeam.name}</span>
         </p>
       </div>
-      <p className="points-pill shrink-0 md:mt-auto md:text-2xl">
-        {formatPoints(result.racePoints + result.bonusPoints)}
-        <small>Pkt.</small>
-      </p>
+      {lapMs !== undefined ? (
+        <p className="points-pill shrink-0 font-mono md:mt-auto md:text-xl">{duration(lapMs)}</p>
+      ) : (
+        <p className="points-pill shrink-0 md:mt-auto md:text-2xl">
+          {formatPoints(result.racePoints + result.bonusPoints)}
+          <small>Pkt.</small>
+        </p>
+      )}
     </Link>
   );
 }

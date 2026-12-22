@@ -522,3 +522,23 @@ test("a driver may race one F higher, never lower", () => {
   // F2 driver in F3: not allowed (that would be racing lower).
   assert.equal(driverBelongsToResultContext({ driverLeagueId: 2, selectedLeagueId: 3, substitute: false, expectedDriverLeagueId: null, leagueBelowId: 4 }), false);
 });
+
+test("points also without laps (results from screenshots): the status decides", () => {
+  const rules = {
+    fastestLapPoint: 1,
+    fastestLapRequiresTopPosition: 10,
+    polePositionPoint: 0,
+    dnfScoresPoints: false,
+    retiredScoresPoints: false,
+    minimumClassifiedPercentage: 90,
+    teamPointsEnabled: true,
+    substituteDriverPointsEnabled: true,
+  };
+  const table = new Map([[scoringPositionKey(ResultSession.Race, 1), 25]]);
+  const unknown = calculateResultPoints({ position: 1, status: ResultStatus.Finished, fastestLap: false, polePosition: false, classifiedPercentage: null, substitute: false }, ResultSession.Race, rules, table, false);
+  assert.equal(unknown.driverBase, 25);
+  const short = calculateResultPoints({ position: 1, status: ResultStatus.Finished, fastestLap: false, polePosition: false, classifiedPercentage: 50, substitute: false }, ResultSession.Race, rules, table, false);
+  assert.equal(short.driverBase, 0);
+  const dnf = calculateResultPoints({ position: 1, status: ResultStatus.Dnf, fastestLap: false, polePosition: false, classifiedPercentage: null, substitute: false }, ResultSession.Race, rules, table, false);
+  assert.equal(dnf.driverBase, 0);
+});

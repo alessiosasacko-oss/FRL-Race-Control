@@ -245,7 +245,7 @@ export function frlQualifyingSessionData(view: RaceResultsView, session: ResultS
       AbsoluteTime: rltTiming(time),
       FastestLapTime: rltTiming(time),
       FastestLapTyresInfo: tyre(row.tireCompound),
-      LapsCount: row.qualifyingLaps ?? row.lapsCompleted,
+      LapsCount: row.qualifyingLaps || row.lapsCompleted || "",
       MaxSpeed: 0,
       FastestLapSector1: "", FastestLapSector2: "", FastestLapSector3: "",
       IsOverallFastestSector1: false, IsOverallFastestSector2: false, IsOverallFastestSector3: false,

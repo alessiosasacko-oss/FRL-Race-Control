@@ -5,6 +5,7 @@
  */
 import type { RaceResultsView, ResultRowView, ResultSessionView } from "@/lib/championship/types";
 import { displayDriverName } from "@/lib/archive/rows";
+import { applyGridPenalties } from "@/lib/championship/grid-penalty";
 
 export type RltPoints = {
   IntValue: number; RawValue: number; FloatValue: number; StringValue: string;
@@ -186,6 +187,15 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
   const date = new Date(race.scheduledAt);
   const track = rltCircuit(race.countryCode, race.circuit, race.name);
   const teamSeats = new Map<number, number>();
+  // Grid missing in the race rows (e.g. guests added later): from the published qualifying.
+  const qualifying = view.sessions.find((value) => value.session === "QUALIFYING" && value.publicationStatus === "PUBLISHED");
+  const qualifyingGrid = applyGridPenalties((qualifying?.results ?? []).flatMap((row) => {
+    const position = row.finalPosition ?? row.position;
+    return position ? [{ driverId: row.driverId, position, gridPenalty: row.gridPenalty }] : [];
+  }));
+  const gridOf = (row: ResultRowView) => row.startingPosition ?? qualifyingGrid.get(row.driverId) ?? null;
+  // No laps entered (screenshots): leave the column empty instead of "0".
+  const lapsKnown = session.results.some((row) => row.lapsCompleted > 0);
   const driverObject = (row: ResultRowView) => {
     const name = displayDriverName(row.driver.name);
     const [part1, part2] = displayNameParts(name);
@@ -245,9 +255,9 @@ export function frlRaceSessionData(view: RaceResultsView, session: ResultSession
       DriverPointsString: points ? pointsValue(points).StringValue : "",
       TeamPoints: pointsValue(row.teamPoints),
       TeamPointsString: row.teamPoints ? pointsValue(row.teamPoints).StringValue : "",
-      LapsCount: row.lapsCompleted,
-      GridPosition: row.startingPosition ?? 0,
-      PositionJump: row.startingPosition && position && row.status === "FINISHED" ? row.startingPosition - position : 0,
+      LapsCount: lapsKnown ? row.lapsCompleted : "",
+      GridPosition: gridOf(row) ?? 0,
+      PositionJump: gridOf(row) && position && row.status === "FINISHED" ? gridOf(row)! - position : 0,
       PitsCount: 0, MaxSpeed: 0, OvertakesCount: 0, Stints: [],
       PenaltyTimeTotal: penaltySeconds, PenaltyTimeStewards: penaltySeconds, PenaltyTimeIngame: 0,
       PenaltyTimeStringLeftPart: penaltySeconds ? `+${penaltySeconds}` : "",
