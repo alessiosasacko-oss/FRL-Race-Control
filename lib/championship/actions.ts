@@ -545,11 +545,13 @@ export async function saveScoringConfigurationAction(
           }),
         },
       });
+      // Changing the points system or recalculating by hand posts nothing to Discord.
       await recalculateChampionship(
         transaction,
         parsed.data.leagueId,
         parsed.data.seasonId,
         user.id,
+        { discordDelivery: false },
       );
     });
   } catch {
@@ -710,11 +712,13 @@ export async function recalculateChampionshipAction(
   const prisma = getPrismaClient();
   try {
     await prisma.$transaction(async (transaction) => {
+      // Changing the points system or recalculating by hand posts nothing to Discord.
       await recalculateChampionship(
         transaction,
         parsed.data.leagueId,
         parsed.data.seasonId,
         user.id,
+        { discordDelivery: false },
       );
     });
   } catch {
