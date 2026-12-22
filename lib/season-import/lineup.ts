@@ -60,7 +60,8 @@ export async function importSeasonLineup(seasonId: number, entries: LineupEntry[
       report.missing.push(`${entry.league}: ${entry.driver}`);
       continue;
     }
-    const organizationId = !entry.ef && entry.team ? orgByKey.get(teamKey(entry.team)) ?? null : null;
+    const orgKey = !entry.ef && entry.team ? teamKey(entry.team) : null;
+    const organizationId = orgKey ? orgByKey.get(orgKey) ?? null : null;
     if (!entry.ef && entry.team && !organizationId) report.unknownTeams.push(`${entry.league}: ${entry.team}`);
     const lineupStatus = entry.ef || !organizationId ? DriverLineupStatus.SUBSTITUTE : DriverLineupStatus.PRIMARY;
     await prisma.$transaction(async (transaction) => {
