@@ -269,8 +269,8 @@ async function seed(): Promise<void> {
             leagueId_seasonId: { leagueId, seasonId: season.id },
           },
         update: {
-          fastestLapPoint: 1,
-          fastestLapRequiresTopPosition: 10,
+          fastestLapPoint: 0,
+          fastestLapRequiresTopPosition: null,
           polePositionPoint: 0,
           dnfScoresPoints: false,
           retiredScoresPoints: false,
@@ -282,8 +282,8 @@ async function seed(): Promise<void> {
         create: {
           leagueId,
           seasonId: season.id,
-          fastestLapPoint: 1,
-          fastestLapRequiresTopPosition: 10,
+          fastestLapPoint: 0,
+          fastestLapRequiresTopPosition: null,
           polePositionPoint: 0,
           dnfScoresPoints: false,
           retiredScoresPoints: false,

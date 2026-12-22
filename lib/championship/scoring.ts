@@ -3,11 +3,12 @@ import {
   ResultStatus,
 } from "@/domain";
 
+/** FRL points system: race P1–P12, sprint P1–P10, no bonus for pole or fastest lap. */
 export const DEFAULT_RACE_POINTS = [
-  25, 18, 15, 12, 10, 8, 6, 4, 2, 1,
+  30, 24, 20, 16, 14, 12, 10, 8, 6, 4, 2, 1,
 ] as const;
 
-export const DEFAULT_SPRINT_POINTS = [8, 7, 6, 5, 4, 3, 2, 1] as const;
+export const DEFAULT_SPRINT_POINTS = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1] as const;
 
 export type ScoringRuleSet = {
   fastestLapPoint: number;

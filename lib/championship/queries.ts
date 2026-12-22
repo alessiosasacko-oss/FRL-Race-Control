@@ -30,8 +30,8 @@ import {
 import { leagueBelowCode } from "./result-engine";
 
 const defaultScoring = {
-  fastestLapPoint: 1,
-  fastestLapRequiresTopPosition: 10,
+  fastestLapPoint: 0,
+  fastestLapRequiresTopPosition: null,
   polePositionPoint: 0,
   dnfScoresPoints: false,
   retiredScoresPoints: false,
