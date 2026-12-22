@@ -104,9 +104,13 @@ async function refreshDraftGridsFromQualifying(raceId: number, leagueId: number)
         const position = row.finalPosition ?? row.position;
         return position ? [{ driverId: row.driverId, position, gridPenalty: row.gridPenalty }] : [];
       })
-    : draftRows.flatMap((row) => isRecord(row) && typeof row.driverId === "number" && typeof row.position === "number"
-        ? [{ driverId: row.driverId, position: row.position, gridPenalty: typeof row.gridPenalty === "number" ? row.gridPenalty : 0 }]
-        : []);
+    : draftRows.flatMap((row, index) => {
+        if (!isRecord(row) || typeof row.position !== "number") return [];
+        // Unregistered drivers (lobby name only) keep their place, so nobody behind them moves up;
+        // their id is a placeholder that matches no race row.
+        const driverId = typeof row.driverId === "number" ? row.driverId : -(index + 1);
+        return [{ driverId, position: row.position, gridPenalty: typeof row.gridPenalty === "number" ? row.gridPenalty : 0 }];
+      });
   if (entries.length === 0) return;
   const grid = applyGridPenalties(entries);
   for (const session of sessions) {
