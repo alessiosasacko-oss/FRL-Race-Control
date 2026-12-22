@@ -84,10 +84,11 @@ function resultCanScore(
     return false;
   }
 
+  // Unknown distance (no laps entered, e.g. results read from screenshots): the status decides.
   return !(
     rules.minimumClassifiedPercentage !== null &&
-    (result.classifiedPercentage ?? 0) <
-      rules.minimumClassifiedPercentage
+    result.classifiedPercentage !== null &&
+    result.classifiedPercentage < rules.minimumClassifiedPercentage
   );
 }
 
