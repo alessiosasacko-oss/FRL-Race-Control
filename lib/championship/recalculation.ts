@@ -154,8 +154,8 @@ export async function ensureScoringConfiguration(
     data: {
       leagueId,
       seasonId,
-      fastestLapPoint: 1,
-      fastestLapRequiresTopPosition: 10,
+      fastestLapPoint: 0,
+      fastestLapRequiresTopPosition: null,
       polePositionPoint: 0,
       dnfScoresPoints: false,
       retiredScoresPoints: false,
