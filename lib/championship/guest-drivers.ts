@@ -5,7 +5,8 @@ import { getPrismaClient } from "@/lib/db/prisma";
 /** Guests get numbers from 900 up: a league allows each number once, so they can't all be #0. */
 const GUEST_NUMBER_START = 900;
 
-async function createGuest(name: string, leagueId: number): Promise<number> {
+/** New driver without an account (a "guest") in a league; returns its id. */
+export async function createGuestDriver(name: string, leagueId: number): Promise<number> {
   const prisma = getPrismaClient();
   for (let attempt = 0; attempt < 5; attempt++) {
     const highest = await prisma.driver.findFirst({
@@ -62,7 +63,7 @@ export async function resolveGuestDrivers<T>(rows: readonly T[], leagueId: numbe
     // Only a guest of this league is reused: one from another league would be refused when
     // saving ("Fahrer müssen zur Liga gehören") and the whole save would fail.
     const existing = candidates.find((candidate) => candidate.leagueId === leagueId);
-    const id = existing?.id ?? (await createGuest(name, leagueId));
+    const id = existing?.id ?? (await createGuestDriver(name, leagueId));
     ids.set(key, id);
   }
   return rows.map((row) => {
