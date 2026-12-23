@@ -26,7 +26,7 @@ export default function SponsorTargetEditor({ target, onChange, rivals = [] }: {
     <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/40 p-3">
       <input type="hidden" name="targetKind" value={target.kind} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="master-label sm:col-span-2">Saisonziel
+        <label className="master-label sm:col-span-2">Art des Ziels
           <select value={target.kind} onChange={(event) => set({ kind: event.target.value as TargetDraft["kind"] })} className={fieldClass}>
             <option value="">Kein Saisonziel</option>
             {SPONSOR_TARGET_KINDS.map((kind) => <option key={kind} value={kind}>{sponsorTargetInfo[kind].label}</option>)}
