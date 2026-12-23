@@ -165,7 +165,21 @@ export type TargetSeason = {
   sponsorTeams: ReadonlyMap<string, number>;
   /** Leagues whose standings are final (season over). */
   finished: boolean;
+  /** No official TCWM table yet: positions were added up from the KWM tables (no jokers). */
+  tcwmEstimated?: boolean;
 };
+
+/** TCWM fallback: KWM points of every league added up per team. */
+export function estimateGlobalStandings(teamStandings: TargetSeason["teamStandings"]): TargetSeason["globalStandings"] {
+  const totals = new Map<number, number>();
+  for (const entry of teamStandings) {
+    if (entry.organizationId === null) continue;
+    totals.set(entry.organizationId, (totals.get(entry.organizationId) ?? 0) + entry.points);
+  }
+  return [...totals.entries()]
+    .sort((left, right) => right[1] - left[1])
+    .map(([organizationId, points], index) => ({ organizationId, points, position: index + 1 }));
+}
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -195,6 +209,12 @@ function countedRaces(season: TargetSeason, organizationId: number) {
  * targets (needed for "keine Verluste durch Sponsoren").
  */
 export function sponsorTargetProgress(target: SponsorTarget, organizationId: number, season: TargetSeason, others: SponsorTarget[] = []): TargetProgress {
+  const progress = rawProgress(target, organizationId, season, others);
+  const usesTcwm = target.kind === "TCWM_POSITION" || target.kind === "TCWM_POINTS" || target.kind === "TCWM_AHEAD_OF";
+  return usesTcwm && season.tcwmEstimated && target.manual === null ? { ...progress, text: `${progress.text} · geschätzt aus den KWM-Punkten (ohne Joker)` } : progress;
+}
+
+function rawProgress(target: SponsorTarget, organizationId: number, season: TargetSeason, others: SponsorTarget[]): TargetProgress {
   if (target.manual === "reached") return { status: "reached", text: "Von der Ligaleitung als erreicht markiert", progress: 1 };
   if (target.manual === "missed") return { status: "missed", text: "Von der Ligaleitung als verfehlt markiert", progress: 0 };
   const count = target.count ?? 1;

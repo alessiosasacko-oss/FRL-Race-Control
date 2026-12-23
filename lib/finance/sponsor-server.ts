@@ -30,6 +30,7 @@ import {
 } from "./sponsors";
 import {
   describeSponsorTarget,
+  estimateGlobalStandings,
   parseSponsorTarget,
   serializeSponsorTarget,
   sponsorTargetProgress,
@@ -176,11 +177,14 @@ async function loadTargetSeason(database: FinanceDatabase, seasonId: number): Pr
       if (!previous || previous.round <= session.race.round) lastTeam.set(key, { round: session.race.round, organizationId: result.representedTeam.organizationId });
     }
   }
+  const teamStandings = championships.flatMap((championship) => championship.teamStandings.map((standing) => ({ leagueId: championship.leagueId, organizationId: standing.team.organizationId, position: standing.position, points: Number(standing.points) })));
+  const official = globalStandings.map((standing) => ({ organizationId: standing.organizationId, position: standing.position, points: Number(standing.points) }));
   return {
     raceResults,
+    tcwmEstimated: official.length === 0 && teamStandings.length > 0,
     driverStandings: championships.flatMap((championship) => championship.driverStandings.map((standing) => ({ leagueId: championship.leagueId, position: standing.position, organizationId: lastTeam.get(`${championship.leagueId}:${standing.driverId}`)?.organizationId ?? null }))),
-    teamStandings: championships.flatMap((championship) => championship.teamStandings.map((standing) => ({ leagueId: championship.leagueId, organizationId: standing.team.organizationId, position: standing.position, points: Number(standing.points) }))),
-    globalStandings: globalStandings.map((standing) => ({ organizationId: standing.organizationId, position: standing.position, points: Number(standing.points) })),
+    teamStandings,
+    globalStandings: official.length > 0 ? official : estimateGlobalStandings(teamStandings),
     sponsorTeams: new Map<string, number>(contracts.map((contract): [string, number] => [contract.sponsor.name.toLowerCase(), contract.organizationId])),
     finished: Boolean(season && !season.isCurrent && season.endsOn && season.endsOn.getTime() < Date.now()),
   };
