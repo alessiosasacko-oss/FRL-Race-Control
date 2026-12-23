@@ -15,6 +15,7 @@ import { getTeamPrincipalChampionshipData } from "@/lib/championship/team-princi
 import { entityIdSchema } from "@/lib/master-data/schemas";
 import TeamWmResyncButton from "@/components/championship/TeamWmResyncButton";
 import GlobalJokerPanel, { GlobalAdjustmentPanel } from "@/components/championship/GlobalJokerPanel";
+import TeamWmStandings from "@/components/championship/TeamWmStandings";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -22,15 +23,7 @@ type Props = {
 
 type AccentStyle = CSSProperties & Record<`--${string}`, string>;
 
-function points(value: number): string {
-  return new Intl.NumberFormat("de-DE", {
-    maximumFractionDigits: 2,
-  }).format(value);
-}
 
-function teamColor(color: string | null | undefined): string {
-  return color && /^#[0-9a-f]{6}$/i.test(color) ? color : "#55555F";
-}
 
 export default async function TeamPrincipalChampionshipPage({
   searchParams,
@@ -52,9 +45,6 @@ export default async function TeamPrincipalChampionshipPage({
   const seasonQuery = data.selectedSeason
     ? `&seasonId=${data.selectedSeason.id}`
     : "";
-  const leaderPoints = data.standings[0]?.points ?? 0;
-  const columns =
-    "lg:grid-cols-[3.5rem_minmax(15rem,1.4fr)_minmax(10rem,1fr)_8rem_6.5rem]";
 
   return (
     <AppLayout>
@@ -135,89 +125,7 @@ export default async function TeamPrincipalChampionshipPage({
         </form>
 
         {data.standings.length > 0 ? (
-          <section className="tower">
-            <div className={`tower-head text-slate-500 lg:grid ${columns}`}>
-              <span>Pos</span>
-              <span>Team</span>
-              <span>Teamchef</span>
-              <span className="text-right">Abstand</span>
-              <span className="text-right">Punkte</span>
-            </div>
-            {data.standings.map((standing) => (
-              <details
-                key={standing.organization.id}
-                className="border-b border-[color-mix(in_srgb,var(--color-border)_70%,transparent)] last:border-b-0"
-              >
-                <summary
-                  data-team-color
-                  style={
-                    {
-                      "--row-team-color": teamColor(standing.organization.color),
-                    } as AccentStyle
-                  }
-                  className={`tower-row cursor-pointer list-none !border-b-0 grid-cols-[2.75rem_minmax(0,1fr)_auto] ${columns}`}
-                >
-                  <span className="pos-badge" data-pos={standing.position}>
-                    {standing.position}
-                  </span>
-                  <span className="min-w-0">
-                    <strong className="flex min-w-0 items-center gap-2 font-bold uppercase tracking-[0.01em] text-white">
-                      <span className="truncate">{standing.organization.name}</span>
-                      {standing.jokerRounds.length ? (
-                        <span title="Joker gesetzt – Punkte dieses Wochenendes zählen doppelt" className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[0.65rem] font-black normal-case tracking-normal text-amber-300">
-                          Joker R{standing.jokerRounds.join(", R")}
-                        </span>
-                      ) : null}
-                    </strong>
-                    <span className="block truncate text-xs text-slate-500">
-                      {standing.organization.teams
-                        .map((team) => leagueShortLabel(team.league.code))
-                        .join(" · ") || standing.organization.shortName}
-                    </span>
-                  </span>
-                  <span className="hidden truncate text-slate-400 lg:block">
-                    {standing.organization.principal?.displayName ??
-                      "Nicht zugewiesen"}
-                  </span>
-                  <span className="hidden text-right text-sm font-semibold tabular-nums text-slate-500 lg:block">
-                    {standing.position === 1
-                      ? "Leader"
-                      : `-${points(leaderPoints - standing.points)}`}
-                  </span>
-                  <span className="points-pill">{points(standing.points)}</span>
-                </summary>
-                <div className="grid gap-2 bg-black/20 px-4 py-4 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:px-5">
-                  <Stat label="Rennpunkte" value={points(standing.racePoints)} />
-                  <Stat
-                    label="Sprintpunkte"
-                    value={points(standing.sprintPoints)}
-                  />
-                  <Stat label="Ligen" value={String(standing.leagueCount)} />
-                  <Stat
-                    label="Rennwochenenden"
-                    value={String(standing.finalizedWeekendCount)}
-                  />
-                  {standing.adjustmentPoints !== 0 ? (
-                    <Stat
-                      label="Abzug / Korrektur"
-                      value={`${standing.adjustmentPoints > 0 ? "+" : ""}${points(standing.adjustmentPoints)}`}
-                    />
-                  ) : null}
-                  <Stat
-                    label="Joker"
-                    value={standing.jokerRounds.length ? `R${standing.jokerRounds.join(", R")} (doppelt)` : "–"}
-                  />
-                  <Stat
-                    label="Teamchef"
-                    value={
-                      standing.organization.principal?.displayName ??
-                      "Nicht zugewiesen"
-                    }
-                  />
-                </div>
-              </details>
-            ))}
-          </section>
+          <TeamWmStandings standings={data.standings} />
         ) : (
           <EmptyState
             icon={<Trophy size={23} />}
@@ -299,15 +207,3 @@ export default async function TeamPrincipalChampionshipPage({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <p className="flex items-center justify-between gap-3 rounded-md bg-white/[0.04] px-3 py-2">
-      <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
-        {label}
-      </span>
-      <strong className="truncate text-right tabular-nums text-white">
-        {value || "–"}
-      </strong>
-    </p>
-  );
-}
