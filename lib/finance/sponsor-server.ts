@@ -514,7 +514,7 @@ export async function saveSponsor(input: {
     tier: input.tier === "MAIN" ? SponsorTier.MAIN : SponsorTier.SECONDARY,
     notes: input.notes,
     conditions: serializeSponsorConditions(input.conditions),
-    ...(input.target === undefined ? {} : { target: input.target ? serializeSponsorTarget(input.target) : Prisma.DbNull }),
+    ...(input.target === undefined ? {} : { target: input.target ? serializeSponsorTarget(input.target) as Prisma.InputJsonValue : Prisma.DbNull }),
     active: true,
   };
   // A removed sponsor with the same name is brought back instead of failing on the unique name.
@@ -522,7 +522,7 @@ export async function saveSponsor(input: {
   const sponsor = targetId
     ? await prisma.sponsor.update({ where: { id: targetId }, data })
     : await prisma.sponsor.create({ data });
-  await prisma.systemAuditLog.create({ data: { actorId: input.actorUserId, action: targetId ? "SPONSOR_UPDATED" : "SPONSOR_CREATED", entityType: "Sponsor", entityId: sponsor.id, metadata: { name: data.name, tier: data.tier, notes: data.notes, conditions: data.conditions, target: input.target ? serializeSponsorTarget(input.target) : null } } });
+  await prisma.systemAuditLog.create({ data: { actorId: input.actorUserId, action: targetId ? "SPONSOR_UPDATED" : "SPONSOR_CREATED", entityType: "Sponsor", entityId: sponsor.id, metadata: { name: data.name, tier: data.tier, notes: data.notes, conditions: data.conditions, target: input.target ? serializeSponsorTarget(input.target) as Prisma.InputJsonValue : null } } });
   return sponsor;
 }
 
@@ -541,7 +541,7 @@ export async function setSponsorTargetManual(sponsorId: number, manual: "reached
   const sponsor = await prisma.sponsor.findUnique({ where: { id: sponsorId }, select: { target: true } });
   const target = parseSponsorTarget(sponsor?.target);
   if (!target) throw new Error("SPONSOR_TARGET_NOT_FOUND");
-  await prisma.sponsor.update({ where: { id: sponsorId }, data: { target: serializeSponsorTarget({ ...target, manual }) ?? Prisma.DbNull } });
+  await prisma.sponsor.update({ where: { id: sponsorId }, data: { target: serializeSponsorTarget({ ...target, manual }) as Prisma.InputJsonValue } });
   await prisma.systemAuditLog.create({ data: { actorId: actorUserId, action: "SPONSOR_TARGET_MANUAL", entityType: "Sponsor", entityId: sponsorId, metadata: { manual } } });
 }
 
