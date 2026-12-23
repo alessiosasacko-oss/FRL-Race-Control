@@ -60,12 +60,12 @@ function Principals({ principal, coPrincipal, size }: { principal: Person; coPri
   const main = principal ?? coPrincipal!;
   const co = principal ? coPrincipal : null;
   return (
-    <span className="flex min-w-0 items-center gap-3">
+    <span className={`flex min-w-0 items-center ${size === "lg" ? "flex-col gap-2 text-center" : "gap-3"}`}>
       <span className={`relative shrink-0 ${co ? "mr-2" : ""}`}>
         <PrincipalAvatar person={main} size={size} />
         {co ? <span className="absolute -bottom-1 -right-2"><PrincipalAvatar person={co} size="sm" /></span> : null}
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 max-w-full">
         <span className="block text-[0.65rem] font-bold uppercase tracking-[0.12em] text-slate-500">Teamchef</span>
         <span className="block truncate font-bold text-white">{main.displayName}</span>
         {co ? <span className="block truncate text-xs text-slate-400">Co: {co.displayName}</span> : null}
