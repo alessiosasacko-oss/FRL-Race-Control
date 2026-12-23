@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight, Flag, Landmark, PiggyBank, TrendingDown, Wallet } from "lucide-react";
-import { Money, TeamDot, shortDate, tone } from "@/components/finance/FinanceBits";
+import { Money, shortDate, tone } from "@/components/finance/FinanceBits";
 import FinanceRulesOverview from "@/components/finance/FinanceRulesOverview";
 import AppLayout from "@/components/layout/AppLayout";
 import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
+import TeamLogo from "@/components/teams/TeamLogo";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getFinanceOverview } from "@/lib/finance/overview-server";
@@ -67,7 +68,7 @@ export default async function FinancePage({ searchParams }: Props) {
                     className="flex min-h-16 items-center gap-3 rounded-2xl border px-4 py-3 transition hover:brightness-110"
                     style={{ borderColor: `color-mix(in srgb, ${team.color} 55%, transparent)`, background: `color-mix(in srgb, ${team.color} 16%, var(--color-card))` }}
                   >
-                    <TeamDot color={team.color} size="size-3" />
+                    <TeamLogo logoUrl={team.logoUrl} teamName={team.name} primaryColor={team.color} size="md" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-bold text-[var(--color-text-muted)]">Dein Team</span>
                       <span className="block truncate font-black">{team.name}</span>
@@ -88,12 +89,12 @@ export default async function FinancePage({ searchParams }: Props) {
                   <li key={team.organizationId}>
                     <Link
                       href={`/finance/${team.organizationId}`}
-                      className="grid min-h-16 grid-cols-[1.75rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 px-3 py-2.5 transition hover:bg-white/[0.03]"
+                      className="grid min-h-16 grid-cols-[1.5rem_auto_minmax(0,1fr)_auto_1rem] items-center gap-x-3 px-3 py-2.5 transition hover:bg-white/[0.03]"
                     >
                       <span className="text-right text-sm font-black text-[var(--color-text-muted)]">{index + 1}</span>
+                      <TeamLogo logoUrl={team.logoUrl} teamName={team.name} primaryColor={team.color} size="sm" />
                       <span className="min-w-0">
                         <span className="flex items-center gap-2">
-                          <TeamDot color={team.color} />
                           <span className="truncate font-bold">{team.name}</span>
                           {team.mine ? <span className="shrink-0 rounded-md bg-[var(--color-primary)]/20 px-1.5 text-[11px] font-black">Dein Team</span> : null}
                         </span>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CarFront, ChartLine, ChevronRight, Crown, Flag, Handshake, Landmark, ListChecks, PiggyBank, ReceiptText, Shield, TrendingDown, TrendingUp } from "lucide-react";
 import { BalanceCurve, Money, TeamDot, shortDate, tone } from "@/components/finance/FinanceBits";
+import TeamLogo from "@/components/teams/TeamLogo";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
 import { financeTransactionTypeLabels, type FinanceTransactionType } from "@/domain";
@@ -83,12 +84,13 @@ export default async function TeamFinancePage({ params }: Props) {
           className="relative min-w-0 overflow-hidden rounded-3xl border p-5 sm:p-7"
           style={{ borderColor: `color-mix(in srgb, ${color} 55%, transparent)`, background: `linear-gradient(140deg, color-mix(in srgb, ${color} 30%, var(--color-card)), var(--color-card) 75%)` }}
         >
-          <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-[var(--color-text-muted)]">
+          <span className="absolute right-4 top-4 sm:right-7 sm:top-7"><TeamLogo logoUrl={detail.team.logoUrl} teamName={detail.team.name} primaryColor={color} size="lg" /></span>
+          <p className="flex flex-wrap items-center gap-2 pr-20 text-sm font-bold text-[var(--color-text-muted)] sm:pr-24">
             <TeamDot color={color} size="size-3" />
             Platz {detail.rank} von {detail.teamCount}
             {detail.mine ? <span className="rounded-md bg-white/10 px-1.5 text-xs font-black text-white">Dein Team</span> : null}
           </p>
-          <p className={`mt-3 break-words text-4xl font-black tabular-nums sm:text-6xl ${detail.balance < 0 ? "text-rose-300" : "text-white"}`}>
+          <p className={`mt-3 break-words pr-20 text-4xl font-black tabular-nums sm:pr-24 sm:text-6xl ${detail.balance < 0 ? "text-rose-300" : "text-white"}`}>
             {formatEuroShort(detail.balance)}
           </p>
           <p className="mt-2 flex items-center gap-2 text-sm text-[var(--color-text-muted)]">

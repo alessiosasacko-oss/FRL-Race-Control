@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { FinanceTransactionType } from "@/generated/prisma/client";
+import { FinanceTransactionType, ResultPublicationStatus, ResultSession } from "@/generated/prisma/client";
+import { getPrismaClient } from "@/lib/db/prisma";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { reconcilePublishedResultFinance } from "./automation";
@@ -59,6 +60,7 @@ function errorMessage(error: unknown): string {
 
 function revalidateFinance(): void {
   revalidatePath("/admin/finance");
+  revalidatePath("/admin/finance/rennen");
   revalidatePath("/admin/transfers");
   revalidatePath("/admin/results");
   revalidatePath("/finance");
@@ -246,4 +248,33 @@ export async function triggerAutomaticRaceFinanceAction(raceId: number, leagueId
   await requirePermission(Permission.ManageResults);
   const result = await reconcilePublishedResultFinance(raceId, leagueId);
   if (result.processed) revalidateFinance();
+}
+
+/** Rennwochenende abrechnen: every league of the weekend with a published race result, in one go. */
+export async function reconcileWeekendFinanceAction(_previous: FinanceActionState, formData: FormData): Promise<FinanceActionState> {
+  const actor = await requirePermission(Permission.ManageFinance);
+  const raceId = Number(formData.get("raceId"));
+  const only = formData.getAll("leagueId").map(Number).filter((id) => Number.isInteger(id) && id > 0);
+  if (!Number.isInteger(raceId) || raceId <= 0) return errorState("Rennwochenende nicht gefunden.");
+  const prisma = getPrismaClient();
+  const sessions = await prisma.raceResultSession.findMany({
+    where: { raceId, session: ResultSession.RACE, publicationStatus: ResultPublicationStatus.PUBLISHED, ...(only.length ? { leagueId: { in: only } } : {}) },
+    select: { leagueId: true, league: { select: { code: true, displayOrder: true } } },
+    orderBy: { league: { displayOrder: "asc" } },
+  });
+  if (sessions.length === 0) return errorState("Für dieses Wochenende ist noch kein Rennergebnis veröffentlicht.");
+  const done: string[] = [];
+  const failed: string[] = [];
+  for (const session of sessions) {
+    try {
+      const result = await reconcileRaceFinances({ raceId, leagueId: session.leagueId, actorUserId: actor.id, useCurrentRules: false });
+      await queueAutomaticFinancePublication(raceId, session.leagueId, result.changed);
+      done.push(session.league.code);
+    } catch (error: unknown) {
+      failed.push(`${session.league.code}: ${errorMessage(error)}`);
+    }
+  }
+  revalidateFinance();
+  if (failed.length) return errorState(`${done.length ? `Abgerechnet: ${done.join(", ")}. ` : ""}Nicht möglich – ${failed.join(" · ")}`);
+  return successState(`Abgerechnet: ${done.join(", ")}.`);
 }
