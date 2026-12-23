@@ -153,6 +153,7 @@ export async function synchronizeGlobalTeamPrincipalChampionship(
   database: DatabaseClient,
   raceId: number,
   actorId?: number,
+  options: { notify?: boolean } = {},
 ): Promise<GlobalWeekendStatus> {
   const race = await database.race.findUnique({
     where: { id: raceId },
@@ -382,7 +383,7 @@ export async function synchronizeGlobalTeamPrincipalChampionship(
     requiredSessions: requiredSessions as DomainResultSession[],
     publishedSessionKeys,
   });
-  if (!weekendComplete) return GlobalWeekendStatus.FINALIZED;
+  if (!weekendComplete || options.notify === false) return GlobalWeekendStatus.FINALIZED;
   const principalAssignments =
     await database.teamOrganizationSeason.findMany({
       where: {
@@ -420,6 +421,31 @@ export async function synchronizeGlobalTeamPrincipalChampionship(
     { allowDiscord: false },
   );
   return GlobalWeekendStatus.FINALIZED;
+}
+
+/**
+ * Recounts the cross-league team championship for every race of a season
+ * (e.g. after a season import), without notifying the team principals.
+ */
+export async function resyncSeasonTeamPrincipalChampionship(
+  seasonId: number,
+  actorId?: number,
+): Promise<{ races: number; finalized: number }> {
+  const database = getPrismaClient();
+  const races = await database.race.findMany({
+    where: { seasonId },
+    orderBy: [{ round: "asc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  let finalized = 0;
+  for (const race of races) {
+    const status = await database.$transaction(
+      (transaction) => synchronizeGlobalTeamPrincipalChampionship(transaction, race.id, actorId, { notify: false }),
+      { timeout: 60_000 },
+    );
+    if (status === GlobalWeekendStatus.FINALIZED) finalized += 1;
+  }
+  return { races: races.length, finalized };
 }
 
 export async function getTeamPrincipalChampionshipData(
