@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { ArrowRightLeft, BadgeEuro, History } from "lucide-react";
+import { ArrowRightLeft, BadgeEuro, History, ListOrdered } from "lucide-react";
 import FinanceTransferForm from "@/components/finance/FinanceTransferForm";
 import MarketValueEditor from "@/components/finance/MarketValueEditor";
+import EinteilungImport from "@/components/transfers/EinteilungImport";
 import AppLayout from "@/components/layout/AppLayout";
 import PageHeader from "@/components/ui/PageHeader";
-import { Permission } from "@/lib/auth/permissions";
+import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import { getMarketValueData } from "@/lib/finance/market-value-server";
 import { getTransferMarketData } from "@/lib/finance/transfer-server";
+import { getDiscordGuildRoles } from "@/lib/teams/discord-roles";
+import { loadEinteilungSettings } from "@/lib/transfers/einteilung-server";
+import { getPrismaClient } from "@/lib/db/prisma";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -20,12 +24,13 @@ const euro = (value: string) => `${new Intl.NumberFormat("de-DE").format(BigInt(
 const dateFormat = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
 export default async function TransferMarketPage({ searchParams }: Props) {
-  await requirePermission(Permission.ManageFinance);
+  const actor = await requirePermission(Permission.ManageFinance);
   const raw = await searchParams;
-  const tab = raw.tab === "marktwerte" ? "marktwerte" : "transfers";
+  const tab = raw.tab === "marktwerte" ? "marktwerte" : raw.tab === "einteilung" ? "einteilung" : "transfers";
   const tabs = [
     { key: "transfers", label: "Transfers", icon: ArrowRightLeft, href: "/admin/transfers" },
     { key: "marktwerte", label: "Marktwerte", icon: BadgeEuro, href: "/admin/transfers?tab=marktwerte" },
+    { key: "einteilung", label: "Einteilung", icon: ListOrdered, href: "/admin/transfers?tab=einteilung" },
   ] as const;
 
   return (
@@ -45,10 +50,20 @@ export default async function TransferMarketPage({ searchParams }: Props) {
           })}
         </nav>
 
-        {tab === "marktwerte" ? <MarketValuesTab /> : <TransfersTab seasonId={positiveInteger(raw.seasonId)} />}
+        {tab === "marktwerte" ? <MarketValuesTab /> : tab === "einteilung" ? <EinteilungTab canManageDiscord={hasPermission(actor.roles, Permission.ManageAdministration)} /> : <TransfersTab seasonId={positiveInteger(raw.seasonId)} />}
       </div>
     </AppLayout>
   );
+}
+
+async function EinteilungTab({ canManageDiscord }: { canManageDiscord: boolean }) {
+  const [{ settings, stored }, roles, leagues] = await Promise.all([
+    loadEinteilungSettings(),
+    getDiscordGuildRoles(),
+    getPrismaClient().league.findMany({ select: { code: true, color: true } }),
+  ]);
+  const leagueColors = Object.fromEntries(leagues.flatMap((league) => (league.color ? [[league.code, league.color]] : [])));
+  return <EinteilungImport initialSettings={settings} settingsStored={stored} roles={roles ?? []} leagueColors={leagueColors} canManageDiscord={canManageDiscord} />;
 }
 
 async function MarketValuesTab() {

@@ -2179,6 +2179,8 @@ model DiscordGuildSettings {
   lastError              String?                 @db.Text
   /// Channel with one car picture per team (team name in the message).
   carImageChannelId      String?                 @db.VarChar(32)
+  /// Einteilung (transfer market): Discord roles per league, roles for everyone, nickname tag.
+  einteilungSettings     Json?
   channelMappings        DiscordChannelMapping[]
   roleMappings           DiscordRoleMapping[]
   deliveries             DiscordDelivery[]
