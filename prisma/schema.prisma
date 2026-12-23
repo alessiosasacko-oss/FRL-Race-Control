@@ -723,6 +723,7 @@ model TeamOrganization {
   seasons           TeamOrganizationSeason[]
   standings         GlobalTeamStanding[]
   contributions     GlobalTeamContribution[]
+  globalJokers      GlobalTeamJoker[]
   driverAssignments DriverSeasonAssignment[]
   suitTemplates     TeamSuitTemplate[]
   financeAccount    TeamFinanceAccount?
@@ -876,6 +877,7 @@ model Race {
   globalWeekend           GlobalRaceWeekend?
   visual                  RaceVisual?
   globalTeamContributions GlobalTeamContribution[]
+  globalTeamJokers        GlobalTeamJoker[]
   resultGraphics          ResultGraphic[]
   financeTransactions     TeamFinanceTransaction[]
   financeSettlements      RaceFinanceSettlement[]
@@ -1390,6 +1392,21 @@ model GlobalTeamContribution {
   @@unique([raceId, leagueId, organizationId])
   @@index([organizationId, raceId])
   @@index([leagueId, raceId])
+}
+
+/// Joker: an diesem Rennwochenende zählen die Punkte des Teams in der Gesamt-Team-WM doppelt
+/// (nur dort – Liga-Tabellen bleiben unverändert).
+model GlobalTeamJoker {
+  id              Int              @id @default(autoincrement())
+  raceId          Int
+  organizationId  Int
+  createdByUserId Int?
+  race            Race             @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  organization    TeamOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt       DateTime         @default(now())
+
+  @@unique([raceId, organizationId])
+  @@index([organizationId])
 }
 
 model GlobalTeamStanding {

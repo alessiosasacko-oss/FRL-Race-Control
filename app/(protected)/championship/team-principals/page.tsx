@@ -14,6 +14,7 @@ import {
 import { getTeamPrincipalChampionshipData } from "@/lib/championship/team-principal-championship";
 import { entityIdSchema } from "@/lib/master-data/schemas";
 import TeamWmResyncButton from "@/components/championship/TeamWmResyncButton";
+import GlobalJokerPanel from "@/components/championship/GlobalJokerPanel";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -68,7 +69,7 @@ export default async function TeamPrincipalChampionshipPage({
               ? `${data.selectedSeason.name} · Alle Ligen`
               : "Alle Ligen"
           }
-          subtitle="Die Punkte jedes Teams aus F1 bis F6 zusammengezählt. Jedes veröffentlichte Rennergebnis zählt sofort live mit."
+          subtitle="Die Punkte jedes Teams aus F1 bis F6 zusammengezählt – mit Joker doppelt. Jedes veröffentlichte Rennergebnis zählt sofort live mit."
           icon={Building2}
         >
           {canManage ? (
@@ -160,8 +161,13 @@ export default async function TeamPrincipalChampionshipPage({
                     {standing.position}
                   </span>
                   <span className="min-w-0">
-                    <strong className="block truncate font-bold uppercase tracking-[0.01em] text-white">
-                      {standing.organization.name}
+                    <strong className="flex min-w-0 items-center gap-2 font-bold uppercase tracking-[0.01em] text-white">
+                      <span className="truncate">{standing.organization.name}</span>
+                      {standing.jokerRounds.length ? (
+                        <span title="Joker gesetzt – Punkte dieses Wochenendes zählen doppelt" className="shrink-0 rounded-md bg-amber-400/15 px-1.5 py-0.5 text-[0.65rem] font-black normal-case tracking-normal text-amber-300">
+                          Joker R{standing.jokerRounds.join(", R")}
+                        </span>
+                      ) : null}
                     </strong>
                     <span className="block truncate text-xs text-slate-500">
                       {standing.organization.teams
@@ -190,6 +196,10 @@ export default async function TeamPrincipalChampionshipPage({
                   <Stat
                     label="Rennwochenenden"
                     value={String(standing.finalizedWeekendCount)}
+                  />
+                  <Stat
+                    label="Joker"
+                    value={standing.jokerRounds.length ? `R${standing.jokerRounds.join(", R")} (doppelt)` : "–"}
                   />
                   <Stat
                     label="Teamchef"
@@ -248,6 +258,11 @@ export default async function TeamPrincipalChampionshipPage({
                         {" · "}
                         {weekend.countedLeagueCount}/{weekend.activeLeagueCount} Ligen
                       </p>
+                      {weekend.jokers.length ? (
+                        <p className="mt-1 truncate text-xs font-bold text-amber-300">
+                          Joker: {weekend.jokers.map((joker) => joker.organizationName).join(", ")}
+                        </p>
+                      ) : null}
                       {weekend.status === "INVALIDATED" ||
                       (weekend.status === "PENDING" &&
                         weekend.countedLeagueCount > 0) ? (
@@ -261,6 +276,14 @@ export default async function TeamPrincipalChampionshipPage({
               })}
             </div>
           </section>
+        ) : null}
+
+        {canManage && data.selectedSeason ? (
+          <GlobalJokerPanel
+            weekends={data.weekends.map((weekend) => ({ id: weekend.id, round: weekend.round, name: weekend.name }))}
+            organizations={data.organizations}
+            jokers={data.jokers}
+          />
         ) : null}
       </div>
     </AppLayout>

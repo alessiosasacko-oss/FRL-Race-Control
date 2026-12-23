@@ -128,3 +128,16 @@ export function rankGlobalStandings(
     )
     .map((row, index) => ({ ...row, position: index + 1 }));
 }
+
+/** Joker: the team's points of that weekend count twice in the Gesamt-Team-WM. */
+export function applyGlobalJokers<T extends { raceId: number; organizationId: number; racePoints: number; sprintPoints: number; points: number }>(
+  contributions: readonly T[],
+  jokers: readonly { raceId: number; organizationId: number }[],
+): T[] {
+  const keys = new Set(jokers.map((joker) => `${joker.raceId}:${joker.organizationId}`));
+  return contributions.map((contribution) =>
+    keys.has(`${contribution.raceId}:${contribution.organizationId}`)
+      ? { ...contribution, racePoints: contribution.racePoints * 2, sprintPoints: contribution.sprintPoints * 2, points: contribution.points * 2 }
+      : contribution,
+  );
+}
