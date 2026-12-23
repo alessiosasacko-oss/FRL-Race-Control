@@ -230,13 +230,13 @@ export default function WeekendFinanceBoard({ raceId, raceLabel, leagues, teams,
         <form action={action} className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-2xl border border-slate-700 bg-[var(--color-card)]/95 p-2.5 shadow-2xl backdrop-blur lg:bottom-[4.5rem] lg:p-3">
           <input type="hidden" name="raceId" value={raceId} />
           {state.status !== "idle" ? <p role="status" className={`mb-2 text-sm font-bold ${state.status === "success" ? "text-emerald-300" : "text-amber-300"}`}>{state.message}</p> : null}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <button name="leagueId" value={league?.id ?? ""} disabled={pending || !league?.ready || league.state === "done"} className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-bold text-slate-200 hover:bg-slate-800 disabled:opacity-40">
-              {league?.state === "done" ? `${league.code} ist abgerechnet` : `Nur ${league?.code ?? ""} abrechnen`}
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+            <button name="leagueId" value={league?.id ?? ""} disabled={pending || !league?.ready || league.state === "done"} className="min-h-11 rounded-xl border border-slate-700 px-3 text-sm font-bold text-slate-200 hover:bg-slate-800 disabled:opacity-40 sm:px-4">
+              {league?.state === "done" ? <><CheckCircle2 size={15} className="mr-1 inline text-emerald-300" />{league.code}</> : <>Nur {league?.code ?? ""}<span className="hidden sm:inline"> abrechnen</span></>}
             </button>
-            <button disabled={pending || pendingLeagues.length === 0} className="wizard-primary-button min-h-11 px-4">
+            <button disabled={pending || pendingLeagues.length === 0} className="wizard-primary-button min-h-11 min-w-0 px-3 sm:px-4">
               {pending ? <Loader2 size={17} className="animate-spin" /> : <CheckCircle2 size={17} />}
-              {pendingLeagues.length ? `Wochenende abrechnen (${pendingLeagues.map((entry) => entry.code).join(", ")})` : "Alles abgerechnet"}
+              <span className="truncate">{pendingLeagues.length ? <>Wochenende abrechnen<span className="hidden sm:inline"> ({pendingLeagues.map((entry) => entry.code).join(", ")})</span></> : "Alles abgerechnet"}</span>
             </button>
           </div>
         </form>
