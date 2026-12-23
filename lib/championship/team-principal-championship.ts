@@ -529,6 +529,13 @@ export async function getTeamPrincipalChampionshipData(
                     avatarUrl: true,
                   },
                 },
+                coPrincipal: {
+                  select: {
+                    id: true,
+                    displayName: true,
+                    avatarUrl: true,
+                  },
+                },
               },
             },
             teams: {
@@ -631,8 +638,11 @@ export async function getTeamPrincipalChampionshipData(
         name: standing.organization.name,
         shortName: standing.organization.shortName,
         color: standing.organization.color,
+        logoUrl: standing.organization.logoUrl,
         principal:
           standing.organization.seasons[0]?.principal ?? null,
+        coPrincipal:
+          standing.organization.seasons[0]?.coPrincipal ?? null,
         teams: standing.organization.teams,
       },
     })),
