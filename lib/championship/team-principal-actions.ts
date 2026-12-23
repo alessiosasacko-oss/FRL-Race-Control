@@ -89,3 +89,49 @@ export async function resyncTeamPrincipalChampionshipAction(_previous: TeamWmRes
     return { status: "error", message: "Die Gesamt-Team-WM konnte nicht neu berechnet werden." };
   }
 }
+
+/** Punktabzug / Korrektur in der Gesamt-Team-WM (z. B. −30 wegen Team-Strafpunkten). */
+export async function addGlobalAdjustmentAction(_previous: TeamWmResyncState, formData: FormData): Promise<TeamWmResyncState> {
+  const actor = await requirePermission(Permission.ManageMasterData);
+  const seasonId = Number(formData.get("seasonId"));
+  const organizationId = Number(formData.get("organizationId"));
+  const points = Number(String(formData.get("points") ?? "").trim().replace(",", "."));
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
+  if (!Number.isInteger(seasonId) || seasonId <= 0 || !Number.isInteger(organizationId) || organizationId <= 0) return { status: "error", message: "Bitte ein Team wählen." };
+  if (!Number.isFinite(points) || points === 0 || Math.abs(points) > 10_000) return { status: "error", message: "Bitte Punkte eingeben, z. B. -30 für einen Abzug." };
+  if (reason.length < 3) return { status: "error", message: "Bitte einen Grund angeben, z. B. „Team-Strafpunkte“." };
+  const database = getPrismaClient();
+  try {
+    const organization = await database.teamOrganization.findUnique({ where: { id: organizationId }, select: { name: true } });
+    if (!organization) return { status: "error", message: "Team nicht gefunden." };
+    await database.$transaction(async (transaction) => {
+      const adjustment = await transaction.globalTeamAdjustment.create({ data: { seasonId, organizationId, points, reason, createdByUserId: actor.id }, select: { id: true } });
+      await rebuildGlobalTeamPrincipalStandings(transaction, seasonId, actor.id);
+      await transaction.systemAuditLog.create({ data: { actorId: actor.id, action: "GLOBAL_ADJUSTMENT_ADDED", entityType: "GlobalTeamAdjustment", entityId: adjustment.id, metadata: { seasonId, organizationId, points, reason } } });
+    }, { timeout: 60_000 });
+    await refreshTeamWm();
+    return { status: "success", message: `${points > 0 ? "+" : ""}${points} Punkte für ${organization.name} in der Gesamt-Team-WM eingetragen.` };
+  } catch {
+    return { status: "error", message: "Die Korrektur konnte nicht gespeichert werden." };
+  }
+}
+
+export async function removeGlobalAdjustmentAction(_previous: TeamWmResyncState, formData: FormData): Promise<TeamWmResyncState> {
+  const actor = await requirePermission(Permission.ManageMasterData);
+  const adjustmentId = Number(formData.get("adjustmentId"));
+  if (!Number.isInteger(adjustmentId) || adjustmentId <= 0) return { status: "error", message: "Korrektur nicht gefunden." };
+  const database = getPrismaClient();
+  try {
+    const adjustment = await database.globalTeamAdjustment.findUnique({ where: { id: adjustmentId }, select: { seasonId: true, organizationId: true, points: true } });
+    if (!adjustment) return { status: "error", message: "Korrektur nicht gefunden." };
+    await database.$transaction(async (transaction) => {
+      await transaction.globalTeamAdjustment.delete({ where: { id: adjustmentId } });
+      await rebuildGlobalTeamPrincipalStandings(transaction, adjustment.seasonId, actor.id);
+      await transaction.systemAuditLog.create({ data: { actorId: actor.id, action: "GLOBAL_ADJUSTMENT_REMOVED", entityType: "GlobalTeamAdjustment", entityId: adjustmentId, metadata: { organizationId: adjustment.organizationId, points: adjustment.points } } });
+    }, { timeout: 60_000 });
+    await refreshTeamWm();
+    return { status: "success", message: "Korrektur entfernt." };
+  } catch {
+    return { status: "error", message: "Die Korrektur konnte nicht entfernt werden." };
+  }
+}

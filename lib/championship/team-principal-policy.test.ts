@@ -169,14 +169,15 @@ test("standings rank deterministically by points and race points", () => {
   );
 });
 
-test("joker doubles a team's weekend points only for that weekend", () => {
+test("joker doubles a team's main-race points of that weekend only", () => {
   const rows = [
     { raceId: 1, organizationId: 7, racePoints: 50, sprintPoints: 8, points: 58 },
     { raceId: 2, organizationId: 7, racePoints: 40, sprintPoints: 0, points: 40 },
     { raceId: 1, organizationId: 8, racePoints: 30, sprintPoints: 0, points: 30 },
   ];
   const result = applyGlobalJokers(rows, [{ raceId: 1, organizationId: 7 }]);
-  assert.deepEqual(result.map((row) => row.points), [116, 40, 30]);
-  assert.equal(result[0].sprintPoints, 16);
+  assert.deepEqual(result.map((row) => row.points), [108, 40, 30]);
+  assert.equal(result[0].racePoints, 100);
+  assert.equal(result[0].sprintPoints, 8);
   assert.equal(rows[0].points, 58);
 });

@@ -14,7 +14,7 @@ import {
 import { getTeamPrincipalChampionshipData } from "@/lib/championship/team-principal-championship";
 import { entityIdSchema } from "@/lib/master-data/schemas";
 import TeamWmResyncButton from "@/components/championship/TeamWmResyncButton";
-import GlobalJokerPanel from "@/components/championship/GlobalJokerPanel";
+import GlobalJokerPanel, { GlobalAdjustmentPanel } from "@/components/championship/GlobalJokerPanel";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -69,7 +69,7 @@ export default async function TeamPrincipalChampionshipPage({
               ? `${data.selectedSeason.name} · Alle Ligen`
               : "Alle Ligen"
           }
-          subtitle="Die Punkte jedes Teams aus F1 bis F6 zusammengezählt – mit Joker doppelt. Jedes veröffentlichte Rennergebnis zählt sofort live mit."
+          subtitle="Die Punkte jedes Teams aus F1 bis F6 zusammengezählt – Joker-Rennen doppelt, Abzüge eingerechnet. Jedes veröffentlichte Rennergebnis zählt sofort live mit."
           icon={Building2}
         >
           {canManage ? (
@@ -197,6 +197,12 @@ export default async function TeamPrincipalChampionshipPage({
                     label="Rennwochenenden"
                     value={String(standing.finalizedWeekendCount)}
                   />
+                  {standing.adjustmentPoints !== 0 ? (
+                    <Stat
+                      label="Abzug / Korrektur"
+                      value={`${standing.adjustmentPoints > 0 ? "+" : ""}${points(standing.adjustmentPoints)}`}
+                    />
+                  ) : null}
                   <Stat
                     label="Joker"
                     value={standing.jokerRounds.length ? `R${standing.jokerRounds.join(", R")} (doppelt)` : "–"}
@@ -284,6 +290,9 @@ export default async function TeamPrincipalChampionshipPage({
             organizations={data.organizations}
             jokers={data.jokers}
           />
+        ) : null}
+        {canManage && data.selectedSeason ? (
+          <GlobalAdjustmentPanel seasonId={data.selectedSeason.id} organizations={data.organizations} adjustments={data.adjustments} />
         ) : null}
       </div>
     </AppLayout>

@@ -724,6 +724,7 @@ model TeamOrganization {
   standings         GlobalTeamStanding[]
   contributions     GlobalTeamContribution[]
   globalJokers      GlobalTeamJoker[]
+  globalAdjustments GlobalTeamAdjustment[]
   driverAssignments DriverSeasonAssignment[]
   suitTemplates     TeamSuitTemplate[]
   financeAccount    TeamFinanceAccount?
@@ -832,6 +833,7 @@ model Season {
   championshipAudits       ChampionshipAudit[]
   organizationSeasons      TeamOrganizationSeason[]
   globalTeamStandings      GlobalTeamStanding[]
+  globalTeamAdjustments    GlobalTeamAdjustment[]
   tickets                  FiaTicket[]
   financeTransactions      TeamFinanceTransaction[]
   financeRuleSets          FinanceRuleSet[]
@@ -1407,6 +1409,21 @@ model GlobalTeamJoker {
 
   @@unique([raceId, organizationId])
   @@index([organizationId])
+}
+
+/// Punktabzug oder Korrektur nur in der Gesamt-Team-WM (z. B. −30 wegen Team-Strafpunkten).
+model GlobalTeamAdjustment {
+  id              Int              @id @default(autoincrement())
+  seasonId        Int
+  organizationId  Int
+  points          Float
+  reason          String           @db.VarChar(200)
+  createdByUserId Int?
+  season          Season           @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  organization    TeamOrganization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt       DateTime         @default(now())
+
+  @@index([seasonId, organizationId])
 }
 
 model GlobalTeamStanding {

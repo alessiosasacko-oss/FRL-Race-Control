@@ -129,7 +129,10 @@ export function rankGlobalStandings(
     .map((row, index) => ({ ...row, position: index + 1 }));
 }
 
-/** Joker: the team's points of that weekend count twice in the Gesamt-Team-WM. */
+/**
+ * Joker: the team's main-race points of that weekend count twice in the
+ * Gesamt-Team-WM (sprint points stay single – as in the league's own table).
+ */
 export function applyGlobalJokers<T extends { raceId: number; organizationId: number; racePoints: number; sprintPoints: number; points: number }>(
   contributions: readonly T[],
   jokers: readonly { raceId: number; organizationId: number }[],
@@ -137,7 +140,7 @@ export function applyGlobalJokers<T extends { raceId: number; organizationId: nu
   const keys = new Set(jokers.map((joker) => `${joker.raceId}:${joker.organizationId}`));
   return contributions.map((contribution) =>
     keys.has(`${contribution.raceId}:${contribution.organizationId}`)
-      ? { ...contribution, racePoints: contribution.racePoints * 2, sprintPoints: contribution.sprintPoints * 2, points: contribution.points * 2 }
+      ? { ...contribution, racePoints: contribution.racePoints * 2, points: contribution.points + contribution.racePoints }
       : contribution,
   );
 }

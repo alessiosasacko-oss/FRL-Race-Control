@@ -72,10 +72,16 @@ export async function rebuildGlobalTeamPrincipalStandings(
   seasonId: number,
   actorId?: number,
 ): Promise<void> {
-  const jokers = await database.globalTeamJoker.findMany({
-    where: { race: { seasonId } },
-    select: { raceId: true, organizationId: true },
-  });
+  const [jokers, adjustments] = await Promise.all([
+    database.globalTeamJoker.findMany({
+      where: { race: { seasonId } },
+      select: { raceId: true, organizationId: true },
+    }),
+    database.globalTeamAdjustment.findMany({
+      where: { seasonId },
+      select: { organizationId: true, points: true, organization: { select: { name: true } } },
+    }),
+  ]);
   const counted = await database.globalTeamContribution.findMany({
     where: {
       race: {
@@ -122,6 +128,20 @@ export async function rebuildGlobalTeamPrincipalStandings(
     standing.leagueIds.add(contribution.leagueId);
     standing.raceIds.add(contribution.raceId);
     byOrganization.set(contribution.organizationId, standing);
+  }
+  // Punktabzüge / Korrekturen: only change the total, not race/sprint points.
+  for (const adjustment of adjustments) {
+    const standing = byOrganization.get(adjustment.organizationId) ?? {
+      organizationId: adjustment.organizationId,
+      organizationName: adjustment.organization.name,
+      racePoints: 0,
+      sprintPoints: 0,
+      points: 0,
+      leagueIds: new Set<number>(),
+      raceIds: new Set<number>(),
+    };
+    standing.points += adjustment.points;
+    byOrganization.set(adjustment.organizationId, standing);
   }
   const ranked = rankGlobalStandings([...byOrganization.values()]);
 
@@ -487,11 +507,12 @@ export async function getTeamPrincipalChampionshipData(
       standings: [],
       weekends: [],
       jokers: [],
+      adjustments: [],
       organizations: [],
       updatedAt: null,
     };
   }
-  const [standings, weekends, jokers, organizations] = await Promise.all([
+  const [standings, weekends, jokers, organizations, adjustments] = await Promise.all([
     database.globalTeamStanding.findMany({
       where: { seasonId: selectedSeason.id },
       orderBy: { position: "asc" },
@@ -566,7 +587,20 @@ export async function getTeamPrincipalChampionshipData(
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    database.globalTeamAdjustment.findMany({
+      where: { seasonId: selectedSeason.id },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, organizationId: true, points: true, reason: true, organization: { select: { name: true, color: true } } },
+    }),
   ]);
+  const adjustmentViews = adjustments.map((adjustment) => ({
+    id: adjustment.id,
+    organizationId: adjustment.organizationId,
+    organizationName: adjustment.organization.name,
+    color: adjustment.organization.color,
+    points: adjustment.points,
+    reason: adjustment.reason,
+  }));
   const jokerViews = jokers.map((joker) => ({
     id: joker.id,
     raceId: joker.raceId,
@@ -581,9 +615,11 @@ export async function getTeamPrincipalChampionshipData(
     leagues,
     selectedSeason,
     jokers: jokerViews,
+    adjustments: adjustmentViews,
     organizations,
     standings: standings.map((standing) => ({
       jokerRounds: jokerViews.filter((joker) => joker.organizationId === standing.organizationId).map((joker) => joker.round),
+      adjustmentPoints: adjustmentViews.filter((adjustment) => adjustment.organizationId === standing.organizationId).reduce((sum, adjustment) => sum + adjustment.points, 0),
       position: standing.position,
       points: standing.points,
       racePoints: standing.racePoints,
