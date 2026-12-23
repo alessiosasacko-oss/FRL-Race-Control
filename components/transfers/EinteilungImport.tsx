@@ -64,32 +64,66 @@ function RoleChip({ role, kind }: { role: Role | undefined; kind: "add" | "remov
   );
 }
 
-/** Role list with "add" select and removable chips (settings). */
+/** Discord separator roles like "———LIGA———" are not real roles. */
+function isSeparator(role: Role): boolean {
+  return /^[\s—–\-_=]{3,}|[—–]{3,}/.test(role.name);
+}
+
+/** Roles of one league: chips to remove, a search list to add as many as needed. */
 function RolePicker({ label, value, onChange, roles, color }: { label: ReactNode; value: string[]; onChange: (next: string[]) => void; roles: Role[]; color?: string }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const byId = new Map(roles.map((role) => [role.id, role]));
-  const free = roles.filter((role) => !value.includes(role.id));
+  const search = query.trim().toLowerCase();
+  const list = roles.filter((role) => !isSeparator(role) && (!search || role.name.toLowerCase().includes(search)));
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((entry) => entry !== id) : [...value, id]);
   return (
     <div className="grid min-w-0 gap-2 rounded-xl border border-slate-800 p-2.5 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:items-start" style={color ? { borderLeft: `4px solid ${color}` } : undefined}>
       <div className="pt-2 text-sm font-black text-white">{label}</div>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {value.map((id) => (
-          <span key={id} className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-lg bg-slate-800 pl-2.5 text-sm font-bold text-slate-100">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: byId.get(id)?.color ?? "#94a3b8" }} aria-hidden="true" />
-            <span className="truncate">{byId.get(id)?.name ?? id}</span>
-            <button type="button" onClick={() => onChange(value.filter((entry) => entry !== id))} className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-slate-400 hover:text-white" aria-label={`${byId.get(id)?.name ?? "Rolle"} entfernen`}>
-              <X size={16} />
-            </button>
-          </span>
-        ))}
-        <select
-          value=""
-          onChange={(event) => event.target.value && onChange([...value, event.target.value])}
-          className="form-control min-h-11 w-full min-w-0 sm:w-auto sm:min-w-[12rem]"
-          aria-label="Rolle hinzufügen"
-        >
-          <option value="">+ Rolle hinzufügen</option>
-          {free.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-        </select>
+      <div className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {value.map((id) => (
+            <span key={id} className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-lg bg-slate-800 pl-2.5 text-sm font-bold text-slate-100">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: byId.get(id)?.color ?? "#94a3b8" }} aria-hidden="true" />
+              <span className="truncate">{byId.get(id)?.name ?? id}</span>
+              <button type="button" onClick={() => toggle(id)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-slate-400 hover:text-white" aria-label={`${byId.get(id)?.name ?? "Rolle"} entfernen`}>
+                <X size={16} />
+              </button>
+            </span>
+          ))}
+          <button type="button" onClick={() => setOpen((current) => !current)} aria-expanded={open} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm font-bold ${open ? "border-blue-500/60 bg-blue-500/15 text-white" : "border-dashed border-slate-600 text-slate-300 hover:text-white"}`}>
+            {open ? <Check size={16} /> : <Plus size={16} />}{open ? "Fertig" : value.length ? "Weitere Rolle" : "Rolle hinzufügen"}
+          </button>
+        </div>
+        {open ? (
+          <div className="mt-2 rounded-xl border border-slate-700 bg-slate-950/60 p-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Rolle suchen, z. B. F2"
+              className="form-control min-h-11 w-full"
+              aria-label="Rolle suchen"
+              autoFocus
+            />
+            <p className="mt-1.5 px-1 text-xs text-slate-400">Antippen zum Hinzufügen oder Entfernen – du kannst beliebig viele wählen.</p>
+            <ul className="mt-1.5 grid max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">
+              {list.map((role) => {
+                const active = value.includes(role.id);
+                return (
+                  <li key={role.id}>
+                    <button type="button" onClick={() => toggle(role.id)} aria-pressed={active} className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-sm ${active ? "bg-blue-500/15 font-bold text-white" : "text-slate-200 hover:bg-slate-800"}`}>
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: role.color ?? "#94a3b8" }} aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{role.name}</span>
+                      {active ? <Check size={16} className="shrink-0 text-blue-300" /> : null}
+                    </button>
+                  </li>
+                );
+              })}
+              {list.length === 0 ? <li className="px-2.5 py-3 text-sm text-slate-400">Keine Rolle gefunden.</li> : null}
+            </ul>
+          </div>
+        ) : null}
       </div>
     </div>
   );
