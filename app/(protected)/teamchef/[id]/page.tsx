@@ -12,6 +12,8 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { getTeamFinanceDetail } from "@/lib/finance/overview-server";
 import { goalStatusLabels, type GoalStatus } from "@/lib/finance/sponsor-goals";
 import { getTeamSponsorGoals, type TeamSponsorGoals } from "@/lib/finance/sponsor-server";
+import SponsorLogo from "@/components/finance/SponsorLogo";
+import SponsorTargetStatus from "@/components/finance/SponsorTargetStatus";
 import { buildTeamFinanceView } from "@/lib/finance/team-view";
 import { getPrincipalTeams } from "@/lib/teams/principal-teams";
 
@@ -66,8 +68,8 @@ export default async function TeamPrincipalChannelPage({ params }: Props) {
   const archive = detail.archive;
   const curve = view.curve.length > 1 ? view.curve : archive ? archive.checkpoints.map((checkpoint) => ({ label: checkpoint.title, value: checkpoint.value })) : [];
   const lastRace = view.races.find((group) => group.raceId !== null) ?? null;
-  const goalCount = goals.reduce((sum, contract) => sum + contract.goals.length, 0);
-  const reached = goals.reduce((sum, contract) => sum + contract.goals.filter((goal) => goal.progress.status === "reached" || goal.progress.status === "running").length, 0);
+  const goalCount = goals.reduce((sum, contract) => sum + contract.goals.length + (contract.target ? 1 : 0), 0);
+  const reached = goals.reduce((sum, contract) => sum + contract.goals.filter((goal) => goal.progress.status === "reached" || goal.progress.status === "running").length + (contract.target?.progress && (contract.target.progress.status === "reached" || contract.target.progress.status === "on-track") ? 1 : 0), 0);
   const leagues = new Map<string, typeof lineup>();
   for (const entry of lineup) leagues.set(entry.league.code, [...(leagues.get(entry.league.code) ?? []), entry]);
 
@@ -120,7 +122,7 @@ export default async function TeamPrincipalChannelPage({ params }: Props) {
           <div className="surface-panel min-w-0 p-4">
             <p className="flex items-center gap-2 text-xs font-bold text-[var(--color-text-muted)]"><Handshake size={14} className="text-sky-300" aria-hidden="true" />Sponsorziele</p>
             <p className="mt-1.5 text-xl font-black sm:text-2xl">{goalCount ? `${reached} / ${goalCount}` : "–"}</p>
-            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{goalCount ? "erreicht oder laufend" : "noch keine Verträge"}</p>
+            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{goalCount ? "erreicht oder auf Kurs" : "noch keine Verträge"}</p>
           </div>
         </div>
 
@@ -135,6 +137,7 @@ export default async function TeamPrincipalChannelPage({ params }: Props) {
               {goals.map((contract) => (
                 <article key={contract.id} className={`surface-panel min-w-0 p-4 ${contract.tier === "MAIN" ? "border-amber-500/40" : ""}`}>
                   <div className="flex items-start gap-3">
+                    <SponsorLogo logoUrl={contract.logoUrl} name={contract.sponsorName} size="md" />
                     <div className="min-w-0 flex-1">
                       <p className={`flex items-center gap-1.5 text-xs font-black ${contract.tier === "MAIN" ? "text-amber-300" : "text-[var(--color-text-muted)]"}`}>
                         {contract.tier === "MAIN" ? <Crown size={13} aria-hidden="true" /> : null}
@@ -147,7 +150,8 @@ export default async function TeamPrincipalChannelPage({ params }: Props) {
                       <Money value={Number(contract.paidEuro)} className="block text-base font-black text-emerald-300" />
                     </span>
                   </div>
-                  <ul className="mt-3 grid gap-3">
+                  {contract.target ? <div className="mt-3"><SponsorTargetStatus target={contract.target} /></div> : null}
+                  <ul className={`${contract.goals.length ? "mt-3" : ""} grid gap-3`}>
                     {contract.goals.map((goal) => (
                       <li key={goal.condition.id} className="min-w-0">
                         <div className="flex items-start gap-2 text-sm">

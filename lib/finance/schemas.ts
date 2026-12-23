@@ -65,7 +65,8 @@ export const TRANSFER_MESSAGES = [
 
 export const SPONSOR_DEAL_MESSAGES = {
   name: "Bitte einen Sponsornamen eingeben (mind. 2 Zeichen).",
-  goals: "Füge mindestens ein Ziel mit Betrag hinzu.",
+  goals: "Füge ein Saisonziel oder mindestens eine Prämie hinzu.",
+  target: "Beim Saisonziel bitte die Zahl, den Platz und Budget/Verlust prüfen.",
   amount: "Beträge bitte in Millionen eingeben, z. B. 30 oder 2,5.",
   position: "Der Platz muss zwischen 1 und 99 liegen.",
 } as const;
@@ -81,7 +82,20 @@ export const sponsorSchema = z.object({
     amountMillions: z.string().trim().min(1, SPONSOR_DEAL_MESSAGES.amount),
     maxPosition: z.preprocess((value) => value === "" || value === null || value === undefined ? null : value, z.coerce.number().int().min(1, SPONSOR_DEAL_MESSAGES.position).max(99, SPONSOR_DEAL_MESSAGES.position).nullable()),
     leagueId: optionalId,
-  })).min(1, SPONSOR_DEAL_MESSAGES.goals).max(30),
+  })).max(30),
+});
+
+const optionalPositiveInt = z.preprocess((value) => value === "" || value === null || value === undefined ? null : value, z.coerce.number().int().min(1, SPONSOR_DEAL_MESSAGES.target).max(100_000, SPONSOR_DEAL_MESSAGES.target).nullable());
+
+export const sponsorTargetSchema = z.object({
+  kind: z.enum(["", "TCWM_POSITION", "TCWM_POINTS", "TCWM_AHEAD_OF", "TOP_FINISHES", "TOP_FINISHES_ONE_LEAGUE", "PODIUMS_IN_LEAGUES", "DOUBLE_WINS", "WIN_FROM_BEHIND", "KWM_TITLES", "FWM_TITLES", "FWM_AND_KWM_TITLES", "KWM_TOP_EVERY", "KWM_POINTS_EVERY", "NO_SPONSOR_LOSSES", "MANUAL"]).default(""),
+  count: optionalPositiveInt,
+  position: optionalPositiveInt,
+  leagues: optionalPositiveInt,
+  rival: z.string().trim().max(120).default(""),
+  text: z.string().trim().max(200).default(""),
+  budgetMillions: z.string().trim().default(""),
+  penaltyMillions: z.string().trim().default(""),
 });
 
 export const sponsorAssignSchema = z.object({

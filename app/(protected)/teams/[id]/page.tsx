@@ -15,6 +15,8 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { RACE_BAN_POINTS } from "@/lib/drivers/license-points";
 import { getAppDesign } from "@/lib/design/app-design-server";
 import TeamCarStage from "@/components/remake/TeamCarStage";
+import TeamSponsors from "@/components/teams/TeamSponsors";
+import { getTeamSponsorContracts } from "@/lib/finance/sponsor-server";
 
 type TeamDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -26,9 +28,10 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const id = Number((await params).id);
   const seasonId = Number((await searchParams).seasonId);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const [team, design] = await Promise.all([
+  const [team, design, sponsors] = await Promise.all([
     getGlobalTeamDetail(id, Number.isInteger(seasonId) && seasonId > 0 ? seasonId : undefined),
     getAppDesign(),
+    getTeamSponsorContracts(id).catch(() => []),
   ]);
   const remake = design === "remake";
   if (!team) notFound();
@@ -94,6 +97,8 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
 
           </>
         )}
+
+        <TeamSponsors sponsors={sponsors} />
 
         <section>
           <div className="mb-4 flex items-center gap-2"><Users size={21} className="text-blue-300" /><h2 className="text-2xl font-black text-white">Besetzung F1 bis F6</h2></div>
