@@ -2364,6 +2364,8 @@ model Sponsor {
   tier       SponsorTier       @default(SECONDARY)
   /// Ziele mit Betrag, z. B. KWM P2 → 30 Mio. € (gleiches Format wie früher am Vertrag).
   conditions Json              @default("[]")
+  /// Saisonziel mit Budget und Verlust bei Verfehlen (siehe lib/finance/sponsor-targets.ts).
+  target     Json?
   logoUrl    String?           @db.Text
   notes      String?           @db.VarChar(500)
   active     Boolean           @default(true)

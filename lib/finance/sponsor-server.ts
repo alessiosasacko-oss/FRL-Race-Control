@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   FinanceTransactionSource,
+  Prisma,
   FinanceTransactionType,
   ResultPublicationStatus,
   ResultSession,
@@ -27,6 +28,16 @@ import {
   type SponsorPayout,
   type SponsorPlanRaceResult,
 } from "./sponsors";
+import {
+  describeSponsorTarget,
+  estimateGlobalStandings,
+  parseSponsorTarget,
+  serializeSponsorTarget,
+  sponsorTargetProgress,
+  type SponsorTarget,
+  type TargetProgress,
+  type TargetSeason,
+} from "./sponsor-targets";
 
 const SPONSOR_KEY_PREFIX = "sponsor:";
 
@@ -129,6 +140,102 @@ async function loadSponsorSeason(database: FinanceDatabase, seasonId: number) {
   return { planContracts, raceResults, driverStandings, teamStandings, globalStandings, leagueCodes, booked };
 }
 
+/** Results and standings for the sponsor season targets (incl. sprints, starting grid and points). */
+async function loadTargetSeason(database: FinanceDatabase, seasonId: number): Promise<TargetSeason> {
+  const [season, sessions, championships, globalStandings, contracts] = await Promise.all([
+    database.season.findUnique({ where: { id: seasonId }, select: { endsOn: true, isCurrent: true } }),
+    database.raceResultSession.findMany({
+      where: { publicationStatus: ResultPublicationStatus.PUBLISHED, race: { seasonId } },
+      select: {
+        raceId: true,
+        leagueId: true,
+        session: true,
+        race: { select: { round: true } },
+        results: { select: { driverId: true, finalPosition: true, startingPosition: true, representedTeam: { select: { organizationId: true } } } },
+      },
+    }),
+    database.championship.findMany({
+      where: { seasonId },
+      select: {
+        leagueId: true,
+        driverStandings: { select: { driverId: true, position: true } },
+        teamStandings: { select: { position: true, points: true, team: { select: { organizationId: true } } } },
+      },
+    }),
+    database.globalTeamStanding.findMany({ where: { seasonId }, select: { organizationId: true, position: true, points: true } }),
+    database.sponsorContract.findMany({ where: { seasonId, active: true, sponsor: { active: true } }, select: { organizationId: true, sponsor: { select: { name: true } } } }),
+  ]);
+  const raceResults: TargetSeason["raceResults"] = [];
+  const lastTeam = new Map<string, { round: number; organizationId: number | null }>();
+  for (const session of sessions) {
+    const kind = session.session === ResultSession.QUALIFYING ? "QUALIFYING" as const : session.session === ResultSession.SPRINT ? "SPRINT" as const : "RACE" as const;
+    for (const result of session.results) {
+      raceResults.push({ raceId: session.raceId, leagueId: session.leagueId, session: kind, driverId: result.driverId, organizationId: result.representedTeam.organizationId, finalPosition: result.finalPosition, startingPosition: result.startingPosition });
+      if (kind !== "RACE") continue;
+      const key = `${session.leagueId}:${result.driverId}`;
+      const previous = lastTeam.get(key);
+      if (!previous || previous.round <= session.race.round) lastTeam.set(key, { round: session.race.round, organizationId: result.representedTeam.organizationId });
+    }
+  }
+  const teamStandings = championships.flatMap((championship) => championship.teamStandings.map((standing) => ({ leagueId: championship.leagueId, organizationId: standing.team.organizationId, position: standing.position, points: Number(standing.points) })));
+  const official = globalStandings.map((standing) => ({ organizationId: standing.organizationId, position: standing.position, points: Number(standing.points) }));
+  return {
+    raceResults,
+    tcwmEstimated: official.length === 0 && teamStandings.length > 0,
+    driverStandings: championships.flatMap((championship) => championship.driverStandings.map((standing) => ({ leagueId: championship.leagueId, position: standing.position, organizationId: lastTeam.get(`${championship.leagueId}:${standing.driverId}`)?.organizationId ?? null }))),
+    teamStandings,
+    globalStandings: official.length > 0 ? official : estimateGlobalStandings(teamStandings),
+    sponsorTeams: new Map<string, number>(contracts.map((contract): [string, number] => [contract.sponsor.name.toLowerCase(), contract.organizationId])),
+    finished: Boolean(season && !season.isCurrent && season.endsOn && season.endsOn.getTime() < Date.now()),
+  };
+}
+
+export type SponsorTargetView = {
+  kind: SponsorTarget["kind"];
+  count: number | null;
+  position: number | null;
+  leagues: number | null;
+  rival: string | null;
+  text: string;
+  label: string;
+  budgetEuro: string;
+  penaltyEuro: string;
+  manual: SponsorTarget["manual"];
+  progress: TargetProgress | null;
+};
+
+function targetView(target: SponsorTarget, progress: TargetProgress | null): SponsorTargetView {
+  return {
+    kind: target.kind,
+    count: target.count,
+    position: target.position,
+    leagues: target.leagues,
+    rival: target.rival,
+    text: target.text,
+    label: describeSponsorTarget(target),
+    budgetEuro: target.budgetEuro.toString(),
+    penaltyEuro: target.penaltyEuro.toString(),
+    manual: target.manual,
+    progress,
+  };
+}
+
+/** Target status of every sponsor with a team in the season, keyed by sponsor id. */
+async function seasonTargetProgress(database: FinanceDatabase, seasonId: number, contracts: Array<{ sponsorId: number; organizationId: number; target: unknown }>): Promise<Map<number, TargetProgress>> {
+  const parsed = contracts.flatMap((contract) => {
+    const target = parseSponsorTarget(contract.target);
+    return target ? [{ ...contract, target }] : [];
+  });
+  const result = new Map<number, TargetProgress>();
+  if (parsed.length === 0) return result;
+  const season = await loadTargetSeason(database, seasonId);
+  for (const entry of parsed) {
+    const others = parsed.filter((other) => other.organizationId === entry.organizationId && other.sponsorId !== entry.sponsorId && other.target.kind !== "NO_SPONSOR_LOSSES").map((other) => other.target);
+    result.set(entry.sponsorId, sponsorTargetProgress(entry.target, entry.organizationId, season, others));
+  }
+  return result;
+}
+
 function dueFrom(loaded: Awaited<ReturnType<typeof loadSponsorSeason>>, includeSeasonEnd: boolean): SponsorPayout[] {
   if (loaded.planContracts.length === 0) return [];
   return planSponsorPayouts({
@@ -187,7 +294,7 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
   ]);
   const season = seasons.find((entry) => entry.id === requestedSeasonId) ?? seasons.find((entry) => entry.isCurrent) ?? seasons[0] ?? null;
   const [sponsors, organizations, contracts, loaded] = await Promise.all([
-    prisma.sponsor.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, tier: true, conditions: true, notes: true } }),
+    prisma.sponsor.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, tier: true, conditions: true, notes: true, logoUrl: true, target: true } }),
     prisma.teamOrganization.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, shortName: true, color: true, logoUrl: true } }),
     season
       ? prisma.sponsorContract.findMany({ where: { seasonId: season.id, active: true }, select: { id: true, sponsorId: true, organizationId: true, conditions: true } })
@@ -195,6 +302,10 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
     season ? loadSponsorSeason(prisma, season.id) : Promise.resolve(null),
   ]);
   const due = loaded ? dueFrom(loaded, true) : [];
+  const targetSponsors = new Map<number, unknown>(sponsors.map((sponsor): [number, unknown] => [sponsor.id, sponsor.target]));
+  const targetProgress = season
+    ? await seasonTargetProgress(prisma, season.id, (contracts as Array<{ sponsorId: number; organizationId: number }>).map((contract) => ({ sponsorId: contract.sponsorId, organizationId: contract.organizationId, target: targetSponsors.get(contract.sponsorId) })))
+    : new Map<number, TargetProgress>();
   const dueByGoal = new Map<string, { count: number; euro: bigint }>();
   for (const payout of due) {
     const key = `${payout.contractId}:${payout.conditionId}`;
@@ -234,6 +345,11 @@ export async function getSponsorAdminData(requestedSeasonId?: number) {
     return {
       id: sponsor.id,
       name: sponsor.name,
+      logoUrl: sponsor.logoUrl,
+      target: (() => {
+        const target = parseSponsorTarget(sponsor.target);
+        return target ? targetView(target, contract ? targetProgress.get(sponsor.id) ?? null : null) : null;
+      })(),
       tier: sponsor.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
       notes: sponsor.notes,
       goals,
@@ -276,9 +392,25 @@ function currentPosition(condition: SponsorCondition, organizationId: number, lo
   return null;
 }
 
+/** Season targets of one team's contracts, keyed by contract id. */
+async function teamTargetViews(database: FinanceDatabase, organizationId: number, contracts: Array<{ id: number; seasonId: number; sponsorId: number; sponsor: { target: unknown } }>): Promise<Map<number, SponsorTargetView>> {
+  const views = new Map<number, SponsorTargetView>();
+  for (const seasonId of new Set<number>(contracts.map((contract) => contract.seasonId))) {
+    const inSeason = contracts.filter((contract) => contract.seasonId === seasonId);
+    const progress = await seasonTargetProgress(database, seasonId, inSeason.map((contract) => ({ sponsorId: contract.sponsorId, organizationId, target: contract.sponsor.target })));
+    for (const contract of inSeason) {
+      const target = parseSponsorTarget(contract.sponsor.target);
+      if (target) views.set(contract.id, targetView(target, progress.get(contract.sponsorId) ?? null));
+    }
+  }
+  return views;
+}
+
 export type TeamSponsorGoals = {
   id: number;
   sponsorName: string;
+  logoUrl: string | null;
+  target: SponsorTargetView | null;
   seasonName: string;
   tier: "MAIN" | "SECONDARY";
   paidEuro: bigint;
@@ -291,11 +423,12 @@ export async function getTeamSponsorGoals(organizationId: number): Promise<TeamS
   const contracts = await prisma.sponsorContract.findMany({
     where: { organizationId, active: true, sponsor: { active: true }, season: { isCurrent: true } },
     orderBy: [{ sponsor: { tier: "asc" } }, { sponsor: { name: "asc" } }],
-    select: { id: true, conditions: true, seasonId: true, season: { select: { name: true } }, sponsor: { select: { name: true, tier: true, conditions: true } } },
+    select: { id: true, conditions: true, seasonId: true, season: { select: { name: true } }, sponsorId: true, sponsor: { select: { name: true, tier: true, conditions: true, logoUrl: true, target: true } } },
   });
   if (contracts.length === 0) return [];
   const seasons = new Map<number, Awaited<ReturnType<typeof loadSponsorSeason>>>();
   for (const seasonId of new Set<number>(contracts.map((contract) => contract.seasonId))) seasons.set(seasonId, await loadSponsorSeason(prisma, seasonId));
+  const targets = await teamTargetViews(prisma, organizationId, contracts);
 
   return contracts.map((contract) => {
     const loaded = seasons.get(contract.seasonId)!;
@@ -303,6 +436,8 @@ export async function getTeamSponsorGoals(organizationId: number): Promise<TeamS
     return {
       id: contract.id,
       sponsorName: contract.sponsor.name,
+      logoUrl: contract.sponsor.logoUrl,
+      target: targets.get(contract.id) ?? null,
       seasonName: contract.season.name,
       tier: contract.sponsor.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
       paidEuro: loaded.booked.totals.get(contract.id) ?? BigInt(0),
@@ -339,10 +474,11 @@ export async function getTeamSponsorContracts(organizationId: number) {
   const contracts = await prisma.sponsorContract.findMany({
     where: { organizationId, active: true, sponsor: { active: true }, season: { isCurrent: true } },
     orderBy: [{ sponsor: { tier: "asc" } }, { sponsor: { name: "asc" } }],
-    select: { id: true, conditions: true, seasonId: true, season: { select: { name: true } }, sponsor: { select: { name: true, tier: true, conditions: true } } },
+    select: { id: true, conditions: true, seasonId: true, season: { select: { name: true } }, sponsorId: true, sponsor: { select: { name: true, tier: true, conditions: true, logoUrl: true, target: true } } },
   });
   if (contracts.length === 0) return [];
   const seasonIds = [...new Set<number>(contracts.map((contract) => contract.seasonId))];
+  const targets = await teamTargetViews(prisma, organizationId, contracts);
   const totals = new Map<number, bigint>();
   for (const seasonId of seasonIds) {
     for (const [contractId, amount] of (await bookedSponsorKeys(prisma, seasonId)).totals) totals.set(contractId, amount);
@@ -350,6 +486,8 @@ export async function getTeamSponsorContracts(organizationId: number) {
   return contracts.map((contract) => ({
     id: contract.id,
     sponsorName: contract.sponsor.name,
+    logoUrl: contract.sponsor.logoUrl,
+    target: targets.get(contract.id) ?? null,
     seasonName: contract.season.name,
     tier: contract.sponsor.tier === SponsorTier.MAIN ? "MAIN" as const : "SECONDARY" as const,
     conditions: sponsorGoals(contract.sponsor.conditions, contract.conditions),
@@ -364,6 +502,8 @@ export async function saveSponsor(input: {
   tier: "MAIN" | "SECONDARY";
   notes: string | null;
   conditions: SponsorCondition[];
+  /** undefined keeps the stored target, null removes it. */
+  target?: SponsorTarget | null;
   actorUserId: number;
 }) {
   const prisma = getPrismaClient();
@@ -374,6 +514,7 @@ export async function saveSponsor(input: {
     tier: input.tier === "MAIN" ? SponsorTier.MAIN : SponsorTier.SECONDARY,
     notes: input.notes,
     conditions: serializeSponsorConditions(input.conditions),
+    ...(input.target === undefined ? {} : { target: input.target ? serializeSponsorTarget(input.target) as Prisma.InputJsonValue : Prisma.DbNull }),
     active: true,
   };
   // A removed sponsor with the same name is brought back instead of failing on the unique name.
@@ -381,8 +522,27 @@ export async function saveSponsor(input: {
   const sponsor = targetId
     ? await prisma.sponsor.update({ where: { id: targetId }, data })
     : await prisma.sponsor.create({ data });
-  await prisma.systemAuditLog.create({ data: { actorId: input.actorUserId, action: targetId ? "SPONSOR_UPDATED" : "SPONSOR_CREATED", entityType: "Sponsor", entityId: sponsor.id, metadata: { ...data, conditions: data.conditions } } });
+  await prisma.systemAuditLog.create({ data: { actorId: input.actorUserId, action: targetId ? "SPONSOR_UPDATED" : "SPONSOR_CREATED", entityType: "Sponsor", entityId: sponsor.id, metadata: { name: data.name, tier: data.tier, notes: data.notes, conditions: data.conditions, target: input.target ? serializeSponsorTarget(input.target) as Prisma.InputJsonValue : null } } });
   return sponsor;
+}
+
+/** Stores a new sponsor picture (or removes it with null) and gives back the previous URL. */
+export async function setSponsorLogo(sponsorId: number, logoUrl: string | null, actorUserId: number): Promise<string | null> {
+  const prisma = getPrismaClient();
+  const previous = await prisma.sponsor.findUnique({ where: { id: sponsorId }, select: { logoUrl: true } });
+  await prisma.sponsor.update({ where: { id: sponsorId }, data: { logoUrl } });
+  await prisma.systemAuditLog.create({ data: { actorId: actorUserId, action: logoUrl ? "SPONSOR_LOGO_SET" : "SPONSOR_LOGO_REMOVED", entityType: "Sponsor", entityId: sponsorId, metadata: { logoUrl } } });
+  return previous?.logoUrl ?? null;
+}
+
+/** Staff tick for targets the app can't check itself (or to override): reached, missed or back to automatic. */
+export async function setSponsorTargetManual(sponsorId: number, manual: "reached" | "missed" | null, actorUserId: number) {
+  const prisma = getPrismaClient();
+  const sponsor = await prisma.sponsor.findUnique({ where: { id: sponsorId }, select: { target: true } });
+  const target = parseSponsorTarget(sponsor?.target);
+  if (!target) throw new Error("SPONSOR_TARGET_NOT_FOUND");
+  await prisma.sponsor.update({ where: { id: sponsorId }, data: { target: serializeSponsorTarget({ ...target, manual }) as Prisma.InputJsonValue } });
+  await prisma.systemAuditLog.create({ data: { actorId: actorUserId, action: "SPONSOR_TARGET_MANUAL", entityType: "Sponsor", entityId: sponsorId, metadata: { manual } } });
 }
 
 async function contractHasPayments(contractId: number): Promise<boolean> {

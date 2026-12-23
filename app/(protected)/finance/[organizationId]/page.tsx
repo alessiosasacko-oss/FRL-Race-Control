@@ -12,6 +12,8 @@ import { requirePermission } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { getTeamFinanceDetail } from "@/lib/finance/overview-server";
 import { describeSponsorCondition } from "@/lib/finance/sponsors";
+import SponsorLogo from "@/components/finance/SponsorLogo";
+import SponsorTargetStatus from "@/components/finance/SponsorTargetStatus";
 import { buildTeamFinanceView } from "@/lib/finance/team-view";
 
 export const metadata = { title: "Teamfinanzen" };
@@ -175,11 +177,17 @@ export default async function TeamFinancePage({ params }: Props) {
             <div className="grid gap-2 md:grid-cols-2">
               {[...liveMain, ...liveSecondary].map((contract) => (
                 <article key={contract.id} className={`surface-panel min-w-0 p-4 ${contract.tier === "MAIN" ? "border-amber-500/40" : ""}`}>
-                  <p className={`flex items-center gap-1.5 text-xs font-black ${contract.tier === "MAIN" ? "text-amber-300" : "text-[var(--color-text-muted)]"}`}>
-                    {contract.tier === "MAIN" ? <Crown size={13} aria-hidden="true" /> : null}
-                    {contract.tier === "MAIN" ? "Hauptsponsor" : "Nebensponsor"}
-                  </p>
-                  <p className="mt-1 text-lg font-black">{contract.sponsorName}</p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <SponsorLogo logoUrl={contract.logoUrl} name={contract.sponsorName} size="md" />
+                    <div className="min-w-0">
+                      <p className={`flex items-center gap-1.5 text-xs font-black ${contract.tier === "MAIN" ? "text-amber-300" : "text-[var(--color-text-muted)]"}`}>
+                        {contract.tier === "MAIN" ? <Crown size={13} aria-hidden="true" /> : null}
+                        {contract.tier === "MAIN" ? "Hauptsponsor" : "Nebensponsor"}
+                      </p>
+                      <p className="mt-0.5 break-words text-lg font-black">{contract.sponsorName}</p>
+                    </div>
+                  </div>
+                  {contract.target ? <div className="mt-3"><SponsorTargetStatus target={contract.target} /></div> : null}
                   <ul className="mt-2 grid gap-1 text-sm">
                     {contract.conditions.map((condition) => (
                       <li key={condition.id} className="flex justify-between gap-3">
