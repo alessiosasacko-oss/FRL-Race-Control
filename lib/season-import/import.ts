@@ -288,6 +288,22 @@ export async function deleteSeasonCompletely(seasonId: number, confirmName: stri
     await t.teamOrganizationSeason.deleteMany({ where: { seasonId } });
     await t.team.deleteMany({ where: { seasonId } });
     await t.season.delete({ where: { id: seasonId } });
+    // Team accounts are global: recount balance and totals from the bookings that are left.
+    await t.$executeRaw`
+      UPDATE "TeamFinanceAccount" AS a SET
+        "balanceEuro" = COALESCE(s.balance, 0),
+        "totalIncomeEuro" = COALESCE(s.income, 0),
+        "totalExpensesEuro" = COALESCE(s.expenses, 0),
+        "ledgerRevision" = a."ledgerRevision" + 1
+      FROM "TeamFinanceAccount" AS b
+      LEFT JOIN (
+        SELECT "accountId",
+          SUM("amountEuro") AS balance,
+          SUM(CASE WHEN "amountEuro" > 0 THEN "amountEuro" ELSE 0 END) AS income,
+          SUM(CASE WHEN "amountEuro" < 0 THEN -"amountEuro" ELSE 0 END) AS expenses
+        FROM "TeamFinanceTransaction" GROUP BY "accountId"
+      ) AS s ON s."accountId" = b.id
+      WHERE a.id = b.id`;
   }, { timeout: 60_000 });
   return { name: season.name, races: season._count.races };
 }
