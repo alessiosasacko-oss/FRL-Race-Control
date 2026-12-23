@@ -1,15 +1,17 @@
 "use client";
 
 import { useMemo, useState, useTransition, type CSSProperties, type ReactNode } from "react";
-import { BadgeEuro, Check, CircleAlert, Loader2, Minus, Plus, Settings2, Sheet, UserRoundX, X } from "lucide-react";
+import { BadgeEuro, Check, CircleAlert, Loader2, Minus, Plus, Settings2, Sheet, Trash2, UserRoundX, X } from "lucide-react";
 import { EINTEILUNG_LEAGUES, type EinteilungLeague, type EinteilungSettings } from "@/lib/transfers/einteilung";
 import {
   applyEinteilungDiscordAction,
   applyEinteilungMarketValuesAction,
   previewEinteilungAction,
+  removeTeamRolesAction,
   saveEinteilungSettingsAction,
+  teamRoleOverviewAction,
 } from "@/lib/transfers/einteilung-actions";
-import type { EinteilungPreview, EinteilungPreviewRow } from "@/lib/transfers/einteilung-server";
+import type { EinteilungPreview, EinteilungPreviewRow, TeamRoleOverview } from "@/lib/transfers/einteilung-server";
 
 type Role = { id: string; name: string; color: string | null };
 
@@ -133,6 +135,9 @@ function SettingsPanel({ initial, stored, roles, leagueColors, canEdit }: { init
   const [settings, setSettings] = useState(initial);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(stored ? null : { ok: true, text: "Vorschlag aus den verknüpften Liga-Rollen – bitte prüfen und speichern." });
   const [pending, startTransition] = useTransition();
+  const roleColor = new Map(roles.map((role) => [role.id, role.color]));
+  // League without its own colour in the app: take the colour of its Discord role.
+  const leagueRoleColor = (league: EinteilungLeague): string | undefined => settings.leagueRoles[league].map((id) => roleColor.get(id)).find((color): color is string => Boolean(color));
   const setLeague = (league: EinteilungLeague, next: string[]) => setSettings((current) => ({ ...current, leagueRoles: { ...current.leagueRoles, [league]: next } }));
 
   return (
@@ -147,7 +152,7 @@ function SettingsPanel({ initial, stored, roles, leagueColors, canEdit }: { init
       {roles.length === 0 ? <p className="mt-4 text-sm text-amber-300">Die Discord-Rollen konnten nicht geladen werden.</p> : null}
       <div className="mt-4 grid min-w-0 gap-2">
         {EINTEILUNG_LEAGUES.map((league) => (
-          <RolePicker key={league} label={league} color={leagueColors[league]} value={settings.leagueRoles[league]} onChange={(next) => setLeague(league, next)} roles={roles} />
+          <RolePicker key={league} label={league} color={leagueColors[league] ?? leagueRoleColor(league)} value={settings.leagueRoles[league]} onChange={(next) => setLeague(league, next)} roles={roles} />
         ))}
         <RolePicker label={<span>Alle <span className="block text-xs font-normal text-slate-400">jede Liga</span></span>} value={settings.everyoneRoles} onChange={(next) => setSettings((current) => ({ ...current, everyoneRoles: next }))} roles={roles} />
       </div>
@@ -177,6 +182,111 @@ function SettingsPanel({ initial, stored, roles, leagueColors, canEdit }: { init
         {!canEdit ? <p className="text-sm text-slate-400">Nur Administratoren können die Regeln ändern.</p> : null}
       </div>
     </details>
+  );
+}
+
+/** Takes every team role away from everyone (e.g. before a new season). */
+function TeamRoleCleanup({ canEdit }: { canEdit: boolean }) {
+  const [overview, setOverview] = useState<TeamRoleOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [failures, setFailures] = useState<Array<{ name: string; message: string }>>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loading, startLoading] = useTransition();
+
+  function check() {
+    setError(null);
+    setNotice(null);
+    startLoading(async () => {
+      const result = await teamRoleOverviewAction();
+      if (result.ok) setOverview(result.data);
+      else setError(result.error);
+    });
+  }
+
+  async function removeAll() {
+    if (!overview) return;
+    setConfirming(false);
+    setFailures([]);
+    setNotice(null);
+    const names = new Map<string, string>(overview.members.map((member) => [member.discordId, member.name]));
+    const ids = overview.members.map((member) => member.discordId);
+    const failed: Array<{ name: string; message: string }> = [];
+    setProgress({ done: 0, total: ids.length });
+    for (let index = 0; index < ids.length; index += BATCH) {
+      const result = await removeTeamRolesAction(ids.slice(index, index + BATCH));
+      if (!result.ok) {
+        setError(result.error);
+        break;
+      }
+      for (const entry of result.data) if (!entry.ok) failed.push({ name: names.get(entry.discordId) ?? String(entry.discordId), message: entry.message ?? "Fehler" });
+      setProgress({ done: Math.min(ids.length, index + BATCH), total: ids.length });
+    }
+    setProgress(null);
+    setFailures(failed);
+    setNotice(failed.length ? `Fertig – bei ${failed.length} Mitgliedern hat es nicht geklappt.` : "Fertig – alle Team-Rollen sind entfernt.");
+    const refreshed = await teamRoleOverviewAction();
+    if (refreshed.ok) setOverview(refreshed.data);
+  }
+
+  return (
+    <section className="master-card min-w-0">
+      <div className="flex items-start gap-3">
+        <Trash2 className="mt-1 shrink-0 text-rose-300" />
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-white">Team-Rollen entfernen</h2>
+          <p className="mt-1 text-sm text-slate-400">Nimmt allen Mitgliedern die Team-Rollen (McLaren, Ferrari, …) weg, z. B. vor einer neuen Saison. Alle anderen Rollen bleiben.</p>
+        </div>
+      </div>
+      {overview ? (
+        <>
+          <p className="mt-4 text-sm text-slate-200"><span className="text-2xl font-black tabular-nums text-white">{overview.members.length}</span> Mitglieder haben noch eine Team-Rolle.</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {overview.teams.map((team) => (
+              <span key={team.roleId} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 px-2 py-1 text-xs text-slate-300">
+                <span className="min-w-0 truncate">{team.name}</span><span className="font-bold tabular-nums text-white">{team.members}</span>
+              </span>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-slate-400">Achtung: Team-Rollen bestimmen auch das Team in der App – danach nimmt der Discord-Abgleich die Fahrer aus ihren Teams.</p>
+        </>
+      ) : null}
+      {error ? <p className="mt-3 flex items-start gap-2 text-sm text-rose-300"><CircleAlert size={16} className="mt-0.5 shrink-0" />{error}</p> : null}
+      {notice ? <p className="mt-3 text-sm text-emerald-300">{notice}</p> : null}
+      {failures.length ? (
+        <ul className="mt-2 grid gap-1 text-xs text-rose-300">{failures.map((failure) => <li key={failure.name} className="min-w-0 truncate">{failure.name}: {failure.message}</li>)}</ul>
+      ) : null}
+      <div className="mt-4">
+        {progress ? (
+          <div className="flex min-h-11 items-center gap-3 text-sm text-slate-200">
+            <Loader2 size={16} className="shrink-0 animate-spin" />
+            <span className="tabular-nums">{progress.done} / {progress.total}</span>
+            <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-800"><span className="block h-full bg-rose-400 transition-[width]" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} /></span>
+          </div>
+        ) : confirming && overview ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <p className="min-w-0 flex-1 text-sm text-slate-200">Wirklich bei {overview.members.length} Mitgliedern alle Team-Rollen entfernen?</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setConfirming(false)} className="wizard-secondary-button min-h-11 px-4">Abbrechen</button>
+              <button type="button" onClick={removeAll} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-500">Ja, entfernen</button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+            <button type="button" disabled={!canEdit || loading} onClick={check} className="wizard-secondary-button inline-flex min-h-11 items-center justify-center gap-2 px-5 disabled:opacity-50">
+              {loading ? <Loader2 size={16} className="animate-spin" /> : null}{overview ? "Neu prüfen" : "Prüfen"}
+            </button>
+            {overview ? (
+              <button type="button" disabled={!canEdit || overview.members.length === 0} onClick={() => setConfirming(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-500/50 bg-rose-500/10 px-5 text-sm font-bold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50">
+                <Trash2 size={16} />Bei allen entfernen ({overview.members.length})
+              </button>
+            ) : null}
+          </div>
+        )}
+        {!canEdit ? <p className="mt-2 text-sm text-slate-400">Nur Administratoren können Rollen entfernen.</p> : null}
+      </div>
+    </section>
   );
 }
 
@@ -329,6 +439,8 @@ export default function EinteilungImport({ initialSettings, settingsStored, role
       </section>
 
       <SettingsPanel initial={initialSettings} stored={settingsStored} roles={initialRoles} leagueColors={leagueColors} canEdit={canManageDiscord} />
+
+      <TeamRoleCleanup canEdit={canManageDiscord} />
 
       {preview ? (
         <section className="master-card min-w-0">

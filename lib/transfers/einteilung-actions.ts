@@ -9,9 +9,12 @@ import {
   applyEinteilungMarketValues,
   EinteilungError,
   getEinteilungPreview,
+  getTeamRoleOverview,
+  removeTeamRoles,
   saveEinteilungSettings,
   type EinteilungDiscordResult,
   type EinteilungPreview,
+  type TeamRoleOverview,
 } from "./einteilung-server";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -65,5 +68,25 @@ export async function saveEinteilungSettingsAction(settings: unknown): Promise<R
     return { ok: true, data: null };
   } catch (error: unknown) {
     return failure(error, "Einteilung settings failed");
+  }
+}
+
+export async function teamRoleOverviewAction(): Promise<Result<TeamRoleOverview>> {
+  await requirePermission(Permission.ManageAdministration);
+  try {
+    return { ok: true, data: await getTeamRoleOverview() };
+  } catch (error: unknown) {
+    return failure(error, "Team role overview failed");
+  }
+}
+
+/** One batch (max. 15 members) of "take the team roles away". */
+export async function removeTeamRolesAction(discordIds: string[]): Promise<Result<Array<{ discordId: string; ok: boolean; message: string | null }>>> {
+  const actor = await requirePermission(Permission.ManageAdministration);
+  const ids = Array.isArray(discordIds) ? discordIds.filter((id): id is string => typeof id === "string" && /^\d{5,25}$/.test(id)).slice(0, 15) : [];
+  try {
+    return { ok: true, data: await removeTeamRoles(ids, actor.id) };
+  } catch (error: unknown) {
+    return failure(error, "Team role removal failed");
   }
 }

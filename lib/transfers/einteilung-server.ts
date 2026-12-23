@@ -176,11 +176,11 @@ export async function applyEinteilungMarketValues(link: string, keys: readonly s
 
 const DISCORD_API = "https://discord.com/api/v10";
 
-async function patchMember(guildId: string, discordId: string, token: string, body: Record<string, unknown>): Promise<number> {
+async function patchMember(guildId: string, discordId: string, token: string, body: Record<string, unknown>, reason = "FRL Einteilung"): Promise<number> {
   for (let attempt = 0; attempt < 6; attempt++) {
     const response = await fetch(`${DISCORD_API}/guilds/${guildId}/members/${discordId}`, {
       method: "PATCH",
-      headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json", "X-Audit-Log-Reason": encodeURIComponent("FRL Einteilung") },
+      headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json", "X-Audit-Log-Reason": encodeURIComponent(reason) },
       body: JSON.stringify(body),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
@@ -240,6 +240,64 @@ export async function applyEinteilungDiscord(link: string, keys: readonly string
   await writeSystemAudit(getPrismaClient(), {
     actorId,
     action: "EINTEILUNG_DISCORD_APPLIED",
+    entityType: "DiscordGuildSettings",
+    metadata: { members: results.length, failed: results.filter((result) => !result.ok).length },
+  });
+  return results;
+}
+
+export type TeamRoleOverview = {
+  teams: Array<{ roleId: string; name: string; members: number }>;
+  members: Array<{ discordId: string; name: string; roleIds: string[] }>;
+};
+
+async function teamRoleIds(): Promise<Map<string, string>> {
+  const organizations = await getPrismaClient().teamOrganization.findMany({
+    where: { discordRoleId: { not: null }, active: true, archivedAt: null },
+    select: { name: true, discordRoleId: true },
+    orderBy: { name: "asc" },
+  });
+  return new Map(organizations.map((organization) => [organization.discordRoleId!, organization.name]));
+}
+
+/** Who still has a team role on Discord (team roles = roles linked to a team in the app). */
+export async function getTeamRoleOverview(): Promise<TeamRoleOverview> {
+  const roles = await teamRoleIds();
+  if (roles.size === 0) throw new EinteilungError("Kein Team hat eine verknüpfte Discord-Rolle.");
+  const members = [...(await fetchGuildMembers()).values()]
+    .map((member) => ({ discordId: member.discordId, name: member.nickname ?? member.globalName ?? member.username, roleIds: member.roles.filter((role) => roles.has(role)) }))
+    .filter((member) => member.roleIds.length > 0)
+    .sort((left, right) => left.name.localeCompare(right.name, "de"));
+  return {
+    teams: [...roles].map(([roleId, name]) => ({ roleId, name, members: members.filter((member) => member.roleIds.includes(roleId)).length })),
+    members,
+  };
+}
+
+/** Takes every team role away from the given members (batch of ~10). Other roles stay. */
+export async function removeTeamRoles(discordIds: readonly string[], actorId: number): Promise<Array<{ discordId: string; ok: boolean; message: string | null }>> {
+  const token = process.env.DISCORD_BOT_TOKEN?.trim();
+  const guildId = await configuredGuildId();
+  if (!token || !guildId) throw new EinteilungError("Der Discord-Bot ist nicht eingerichtet.");
+  const roles = await teamRoleIds();
+  const members = await fetchGuildMembers();
+  const results: Array<{ discordId: string; ok: boolean; message: string | null }> = [];
+  for (const discordId of discordIds) {
+    const member = members.get(discordId);
+    if (!member) {
+      results.push({ discordId, ok: false, message: "Nicht mehr auf dem Server" });
+      continue;
+    }
+    if (!member.roles.some((role) => roles.has(role))) {
+      results.push({ discordId, ok: true, message: "hatte keine Team-Rolle mehr" });
+      continue;
+    }
+    const status = await patchMember(guildId, discordId, token, { roles: member.roles.filter((role) => !roles.has(role)) }, "FRL Team-Rollen entfernt");
+    results.push({ discordId, ok: status < 300, message: status < 300 ? null : status === 403 ? "Bot darf das nicht (Bot-Rolle muss über den Team-Rollen stehen)" : `Discord-Fehler ${status}` });
+  }
+  await writeSystemAudit(getPrismaClient(), {
+    actorId,
+    action: "TEAM_ROLES_REMOVED",
     entityType: "DiscordGuildSettings",
     metadata: { members: results.length, failed: results.filter((result) => !result.ok).length },
   });
