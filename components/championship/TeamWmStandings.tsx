@@ -60,12 +60,12 @@ function Principals({ principal, coPrincipal, size }: { principal: Person; coPri
   const main = principal ?? coPrincipal!;
   const co = principal ? coPrincipal : null;
   return (
-    <span className="flex min-w-0 items-center gap-3">
-      <span className="relative shrink-0">
+    <span className={`flex min-w-0 items-center ${size === "lg" ? "flex-col gap-2 text-center" : "gap-3"}`}>
+      <span className={`relative shrink-0 ${co ? "mr-2" : ""}`}>
         <PrincipalAvatar person={main} size={size} />
         {co ? <span className="absolute -bottom-1 -right-2"><PrincipalAvatar person={co} size="sm" /></span> : null}
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 max-w-full">
         <span className="block text-[0.65rem] font-bold uppercase tracking-[0.12em] text-slate-500">Teamchef</span>
         <span className="block truncate font-bold text-white">{main.displayName}</span>
         {co ? <span className="block truncate text-xs text-slate-400">Co: {co.displayName}</span> : null}
@@ -130,7 +130,7 @@ function PodiumCard({ standing, leader }: { standing: TeamWmStanding; leader: nu
           </span>
           <span className="min-w-0 md:w-full">
             <span className="flex min-w-0 items-center gap-2 md:justify-center">
-              <strong className="truncate text-base font-black uppercase tracking-[0.01em] text-white md:text-xl">{standing.organization.name}</strong>
+              <strong className="break-words text-base font-black uppercase leading-tight tracking-[0.01em] text-white md:text-xl">{standing.organization.name}</strong>
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400 md:justify-center">
               <span className="truncate">{leagues || standing.organization.shortName}</span>
@@ -141,8 +141,8 @@ function PodiumCard({ standing, leader }: { standing: TeamWmStanding; leader: nu
             </span>
           </span>
           <span className="text-right md:text-center">
-            <span className={`block font-black tabular-nums leading-none text-white ${first ? "text-3xl md:text-5xl" : "text-2xl md:text-4xl"}`}>{format(standing.points)}</span>
-            <span className="mt-1 block text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{first ? "Punkte · Leader" : `Punkte · −${format(leader - standing.points)}`}</span>
+            <span className={`block font-black tabular-nums leading-none text-white ${first ? "text-2xl md:text-5xl" : "text-xl md:text-4xl"}`}>{format(standing.points)}</span>
+            <span className="mt-1 block whitespace-nowrap text-[0.65rem] font-semibold uppercase tracking-[0.08em] text-slate-500 md:text-xs md:tracking-[0.1em]">{first ? "Leader" : `−${format(leader - standing.points)}`}<span className="hidden md:inline"> · Punkte</span></span>
           </span>
           <span className="col-span-3 md:hidden">
             <Principals principal={standing.organization.principal} coPrincipal={standing.organization.coPrincipal} size="md" />
@@ -174,7 +174,7 @@ function StandingRow({ standing, leader }: { standing: TeamWmStanding; leader: n
             <JokerBadge rounds={standing.jokerRounds} />
           </span>
           <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-slate-500">
-            {principal ? <span className="lg:hidden"><PrincipalAvatar person={principal} size="sm" /></span> : null}
+            {principal ? <span className="shrink-0 lg:hidden"><PrincipalAvatar person={principal} size="sm" /></span> : null}
             <span className="truncate lg:hidden">{principal?.displayName ?? "Kein Teamchef"}</span>
             <span className="hidden truncate lg:inline">{leagues || standing.organization.shortName}</span>
           </span>
