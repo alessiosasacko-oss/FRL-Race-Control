@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma, ResultPublicationStatus, ResultSession as PrismaResultSession, ResultStatus as PrismaResultStatus, RaceSession as PrismaRaceSession, RaceStatus } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { recalculateChampionship } from "@/lib/championship/recalculation";
+import { synchronizeGlobalTeamPrincipalChampionship } from "@/lib/championship/team-principal-championship";
 import { createGuestDriver } from "@/lib/championship/guest-drivers";
 import { ensureInternalTeamSlot } from "@/lib/master-data/internal-team-slots";
 import { displayName, driverKey, teamKey, type RltRow } from "./rlt-reading";
@@ -128,6 +129,7 @@ export async function importSeasonRounds(input: ImportInput, actorId: number): P
     return slot.id;
   };
 
+  const importedRaceIds: number[] = [];
   for (const round of [...input.rounds].sort((a, b) => a.round - b.round)) {
     const date = new Date(round.date);
     if (Number.isNaN(date.getTime())) throw new Error(`Runde ${round.round}: ungültiges Datum.`);
@@ -163,6 +165,7 @@ export async function importSeasonRounds(input: ImportInput, actorId: number): P
       create: { raceId: race.id, leagueId: league.id, scheduledAt: date, timezone: "Europe/Berlin" },
     });
     report.rounds += 1;
+    importedRaceIds.push(race.id);
 
     const qualifyingGrid = new Map<string, number>();
     for (const row of round.qualifying ?? []) qualifyingGrid.set(driverKey(displayName(row.driver)), row.position);
@@ -239,6 +242,13 @@ export async function importSeasonRounds(input: ImportInput, actorId: number): P
   await prisma.$transaction(async (transaction) => {
     await recalculateChampionship(transaction, league.id, seasonId, actorId, { discordDelivery: false });
   }, { timeout: 60_000 });
+  // Gesamt-Team-WM (TCWM): count the imported weekends, without notifications.
+  for (const raceId of importedRaceIds) {
+    await prisma.$transaction(
+      (transaction) => synchronizeGlobalTeamPrincipalChampionship(transaction, raceId, actorId, { notify: false }),
+      { timeout: 60_000 },
+    );
+  }
   report.matchedDrivers = [...matched].sort();
   report.guestDrivers = [...guests].sort();
   report.unknownTeams = [...new Set(report.unknownTeams)];

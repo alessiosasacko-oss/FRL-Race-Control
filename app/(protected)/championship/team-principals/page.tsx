@@ -13,6 +13,7 @@ import {
 } from "@/lib/championship/league-colors";
 import { getTeamPrincipalChampionshipData } from "@/lib/championship/team-principal-championship";
 import { entityIdSchema } from "@/lib/master-data/schemas";
+import TeamWmResyncButton from "@/components/championship/TeamWmResyncButton";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -71,10 +72,13 @@ export default async function TeamPrincipalChampionshipPage({
           icon={Building2}
         >
           {canManage ? (
-            <Link href="/admin/teams" className="wizard-secondary-button">
-              <Settings size={17} />
-              Teams verwalten
-            </Link>
+            <div className="flex flex-wrap items-start gap-2">
+              {data.selectedSeason ? <TeamWmResyncButton seasonId={data.selectedSeason.id} /> : null}
+              <Link href="/admin/teams" className="wizard-secondary-button min-h-11">
+                <Settings size={17} />
+                Teams verwalten
+              </Link>
+            </div>
           ) : null}
         </PageHeader>
 
