@@ -135,6 +135,8 @@ export type TargetProgress = {
   text: string;
   /** 0–1 for a bar, null when a bar makes no sense. */
   progress: number | null;
+  /** Based on the TCWM estimate (no official table yet). */
+  estimated?: boolean;
 };
 
 export const targetStatusLabels: Record<TargetStatus, string> = {
@@ -211,7 +213,7 @@ function countedRaces(season: TargetSeason, organizationId: number) {
 export function sponsorTargetProgress(target: SponsorTarget, organizationId: number, season: TargetSeason, others: SponsorTarget[] = []): TargetProgress {
   const progress = rawProgress(target, organizationId, season, others);
   const usesTcwm = target.kind === "TCWM_POSITION" || target.kind === "TCWM_POINTS" || target.kind === "TCWM_AHEAD_OF";
-  return usesTcwm && season.tcwmEstimated && target.manual === null ? { ...progress, text: `${progress.text} · geschätzt aus den KWM-Punkten (ohne Joker)` } : progress;
+  return usesTcwm && season.tcwmEstimated && target.manual === null ? { ...progress, estimated: true, text: `${progress.text} · geschätzt aus den KWM-Punkten (ohne Joker), offizielle TCWM kann abweichen` } : progress;
 }
 
 function rawProgress(target: SponsorTarget, organizationId: number, season: TargetSeason, others: SponsorTarget[]): TargetProgress {

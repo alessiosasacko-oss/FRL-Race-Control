@@ -154,7 +154,8 @@ function ManualTargetButtons({ sponsor }: { sponsor: SponsorView }) {
   return (
     <form action={action} className="space-y-1">
       <input type="hidden" name="sponsorId" value={sponsor.id} />
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs text-slate-500">{current ? "Von Hand gesetzt:" : "Von Hand setzen:"}</span>
         {options.filter(([value]) => value !== "" || current !== null).map(([value, label]) => (
           <button key={label} name="manual" value={value} disabled={pending || (current ?? "") === value} className={`min-h-11 rounded-xl border px-3 text-xs font-bold disabled:opacity-40 ${value === "reached" ? "border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10" : value === "missed" ? "border-rose-500/40 text-rose-300 hover:bg-rose-500/10" : "border-slate-700 text-slate-300 hover:bg-slate-800"}`}>{label}</button>
         ))}
@@ -203,7 +204,7 @@ function AssignTeam({ sponsor, seasonId, teams, takenBy }: { sponsor: SponsorVie
   useCloseOnSuccess(state, close);
   if (!open) {
     return takenBy
-      ? <button type="button" onClick={() => setOpen(true)} className="text-xs font-bold text-slate-400 underline-offset-2 hover:text-white hover:underline">Team ändern</button>
+      ? <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center text-xs font-bold text-slate-400 underline-offset-2 hover:text-white hover:underline">Team ändern</button>
       : <button type="button" onClick={() => setOpen(true)} disabled={teams.length === 0} className="wizard-primary-button min-h-10 w-full px-4 text-sm"><Plus size={15} />Team zuweisen</button>;
   }
   return (
@@ -229,7 +230,7 @@ function ReleaseTeam({ sponsor, seasonId }: { sponsor: SponsorView; seasonId: nu
       <input type="hidden" name="sponsorId" value={sponsor.id} />
       <input type="hidden" name="seasonId" value={seasonId} />
       <input type="hidden" name="organizationId" value="" />
-      <button disabled={pending} title="Sponsor wieder freigeben" className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-300"><Unlink size={13} />lösen</button>
+      <button disabled={pending} title="Sponsor wieder freigeben" className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-300"><Unlink size={13} />lösen</button>
       {state.status === "error" ? <span className="text-xs text-rose-300">{state.message}</span> : null}
     </form>
   );
@@ -244,9 +245,9 @@ function SponsorCard({ sponsor, team, teams, seasonId, leagueCodes, canEdit, onE
       <div className="flex flex-1 flex-col p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <SponsorLogo logoUrl={sponsor.logoUrl} name={sponsor.name} size="md" />
+            <SponsorLogo logoUrl={sponsor.logoUrl} name={sponsor.name} size="md" className="max-sm:h-11 max-sm:w-16" />
             <div className="min-w-0">
-              <p className={`flex items-center gap-1 text-xs font-black ${main ? "text-amber-300" : "text-slate-400"}`}>{main ? <Crown size={12} /> : <Star size={12} />}{main ? "Hauptsponsor" : "Nebensponsor"}</p>
+              <p className={`flex items-center gap-1 whitespace-nowrap text-xs font-black ${main ? "text-amber-300" : "text-slate-400"}`}>{main ? <Crown size={12} /> : <Star size={12} />}{main ? "Hauptsponsor" : "Nebensponsor"}</p>
               <h3 className="truncate text-xl font-black uppercase tracking-tight text-white sm:text-2xl">{sponsor.name}</h3>
             </div>
           </div>
@@ -256,7 +257,7 @@ function SponsorCard({ sponsor, team, teams, seasonId, leagueCodes, canEdit, onE
         {sponsor.target ? (
           <div className="mt-3 space-y-2">
             <SponsorTargetStatus target={sponsor.target} assigned={Boolean(team)} />
-            {canEdit && team && (sponsor.target.kind === "MANUAL" || sponsor.target.manual !== null || sponsor.target.progress?.status === "manual") ? <ManualTargetButtons sponsor={sponsor} /> : null}
+            {canEdit && team ? <ManualTargetButtons sponsor={sponsor} /> : null}
           </div>
         ) : null}
 

@@ -45,11 +45,11 @@ export default function SponsorTargetStatus({ target, assigned = true }: { targe
         <div className="min-w-0 flex-1">
           <p className="break-words font-black text-white">{target.label}</p>
           <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-            <span className="inline-flex items-center gap-1 text-emerald-300"><TrendingUp size={12} aria-hidden="true" />Budget {formatMarketValue(target.budgetEuro)}</span>
-            {BigInt(target.penaltyEuro) > BigInt(0) ? <span className="inline-flex items-center gap-1 text-rose-300"><TrendingDown size={12} aria-hidden="true" />bei Verfehlen −{formatMarketValue(target.penaltyEuro)}</span> : null}
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-emerald-300"><TrendingUp size={12} aria-hidden="true" />Budget {formatMarketValue(target.budgetEuro)}</span>
+            {BigInt(target.penaltyEuro) > BigInt(0) ? <span className="inline-flex items-center gap-1 whitespace-nowrap text-rose-300"><TrendingDown size={12} aria-hidden="true" />bei Verfehlen −{formatMarketValue(target.penaltyEuro)}</span> : null}
           </p>
         </div>
-        {assigned ? <span className={`shrink-0 rounded-lg px-2 py-1 text-xs font-black ${chip[status]}`}>{targetStatusLabels[status]}</span> : null}
+        {assigned ? <span className={`shrink-0 rounded-lg px-2 py-1 text-right text-xs font-black ${chip[status]}`}>{targetStatusLabels[status]}{progress?.estimated ? <span className="block text-[0.65rem] font-bold opacity-75">geschätzt</span> : null}</span> : null}
       </div>
       {progress ? <p className="ml-[25px] mt-1.5 text-xs text-slate-300">{progress.text}</p> : assigned ? null : <p className="ml-[25px] mt-1.5 text-xs text-slate-500">Status erscheint, sobald ein Team zugewiesen ist.</p>}
       {progress && progress.progress !== null ? (

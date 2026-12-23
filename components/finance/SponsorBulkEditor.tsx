@@ -102,7 +102,7 @@ export default function SponsorBulkEditor({ seasonId, seasonName, teams, leagues
   }
 
   return (
-    <div className="min-w-0 space-y-5 pb-28">
+    <div className="min-w-0 space-y-5 pb-6">
       <section className="master-card min-w-0 space-y-3">
         <h2 className="flex items-center gap-2 text-base font-black text-white"><ListPlus size={18} className="text-sky-300" />Viele Namen auf einmal</h2>
         <p className="text-sm text-slate-400">Eine Zeile pro Sponsor einfügen – daraus werden fertige Zeilen, die du unten ergänzt.</p>
@@ -176,11 +176,11 @@ export default function SponsorBulkEditor({ seasonId, seasonName, teams, leagues
         <button type="button" onClick={() => setRows((current) => [...current, newRow("SECONDARY")])} className="wizard-secondary-button min-h-11"><Star size={16} />Nebensponsor-Zeile</button>
       </div>
 
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-20 rounded-2xl border border-slate-700 bg-[var(--color-card)]/95 p-3 shadow-2xl backdrop-blur">
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-2xl border border-slate-700 bg-[var(--color-card)]/95 p-2.5 shadow-2xl backdrop-blur lg:bottom-[4.5rem] lg:p-3">
         {summary ? <p className={`mb-2 text-sm font-bold ${summary.ok ? "text-emerald-300" : "text-amber-300"}`} role="status">{summary.text}</p> : null}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <Link href={`/admin/sponsoren?seasonId=${seasonId}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-700 px-4 text-sm font-bold text-slate-300 hover:bg-slate-800">Zur Übersicht</Link>
-          <button type="button" onClick={() => void saveAll()} disabled={busy || pending.length === 0} className="wizard-primary-button min-h-11 px-5">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:justify-between">
+          <Link href={`/admin/sponsoren?seasonId=${seasonId}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-700 px-3 text-sm font-bold text-slate-300 hover:bg-slate-800 sm:px-4">Übersicht</Link>
+          <button type="button" onClick={() => void saveAll()} disabled={busy || pending.length === 0} className="wizard-primary-button min-h-11 min-w-0 px-4 sm:px-5">
             {busy ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
             {pending.length === 0 ? "Alles gespeichert" : `${pending.length} Sponsor${pending.length === 1 ? "" : "en"} anlegen`}
           </button>
