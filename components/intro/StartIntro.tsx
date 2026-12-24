@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StartIntroData } from "@/lib/intro/start-intro";
 
 const SESSION_KEY = "frl-start-intro";
-/** Total length; the last 450 ms fade out. */
-const DURATION_MS = 4900;
+const GLOBE_SCRIPT = "https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js";
+const STARS = "https://unpkg.com/three-globe@2.41.12/example/img/night-sky.png";
+/** NASA Blue Marble (public domain) as map tiles: sharp down to ~500 m per pixel. */
+const tileUrl = (x: number, y: number, level: number) =>
+  `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${level}/${y}/${x}.jpeg`;
+
+/** Timeline in ms. */
+const T = { spin: 1400, turn: 1900, zoom: 2300, photo: 5600, out: 8100, end: 8600 };
 
 /**
  * Hides the intro before the first paint when it already ran in this app session
@@ -14,234 +20,207 @@ const DURATION_MS = 4900;
 const guard = `try{var e=document.getElementById("frl-intro");if(e&&(sessionStorage.getItem("${SESSION_KEY}")||matchMedia("(prefers-reduced-motion: reduce)").matches)){e.setAttribute("data-skip","1")}}catch(_){}`;
 
 const css = `
-#frl-intro[data-skip="1"]{display:none}
-#frl-intro{position:fixed;inset:0;z-index:200;background:#000;overflow:hidden;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
-#frl-intro.frl-out{animation:frl-out .45s ease-in forwards}
-#frl-intro .frl-flagscene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;animation:frl-push .6s 1.45s cubic-bezier(.55,0,.9,.35) forwards;background:radial-gradient(ellipse at 50% 45%,#16181d 0%,#000 70%)}
-#frl-intro .frl-flag{position:relative;width:min(84vw,640px);aspect-ratio:3/2;transform:perspective(900px) rotateY(-14deg) rotateX(4deg);animation:frl-flagin 1.2s cubic-bezier(.2,.8,.2,1) both}
-#frl-intro .frl-cloth{position:absolute;inset:0;overflow:hidden;filter:url(#frl-cloth-filter);border-radius:1px}
-#frl-intro .frl-cloth img{width:100%;height:100%;object-fit:cover;display:block}
-#frl-intro .frl-shade{position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(0,0,0,.34) 0%,rgba(0,0,0,0) 9%,rgba(255,255,255,.16) 15%,rgba(0,0,0,0) 22%,rgba(0,0,0,.3) 30%);background-size:220% 100%;mix-blend-mode:multiply;animation:frl-wave 1.6s linear infinite}
-#frl-intro .frl-gloss{position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.18) 13%,rgba(255,255,255,0) 24%);background-size:220% 100%;mix-blend-mode:screen;animation:frl-wave 1.6s linear infinite}
-#frl-intro .frl-checker{width:100%;height:100%;background-color:#fff;background-image:conic-gradient(#111 25%,transparent 0 50%,#111 0 75%,transparent 0);background-size:16.666% 25%}
-#frl-intro .frl-cap{opacity:0;animation:frl-up .5s .35s ease-out forwards;text-align:center}
-#frl-intro .frl-board{position:absolute;inset:0;opacity:0;transform:scale(2.6);animation:frl-flyin .75s 1.5s cubic-bezier(.16,.84,.3,1) forwards}
-#frl-intro .frl-world{position:absolute;inset:-4%;animation:frl-speed 2.4s 1.5s linear forwards}
-#frl-intro .frl-world img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#frl-intro .frl-blur{filter:blur(9px) brightness(.9);-webkit-mask-image:radial-gradient(ellipse 38% 34% at 50% 42%,transparent 40%,#000 100%);mask-image:radial-gradient(ellipse 38% 34% at 50% 42%,transparent 40%,#000 100%)}
-#frl-intro .frl-asphalt{position:absolute;inset:0;background:linear-gradient(#0e1116 0 42%,#1b1d21 42% 100%)}
-#frl-intro .frl-shake{position:absolute;inset:0;animation:frl-shake .09s linear infinite}
-#frl-intro .frl-led{opacity:.14;animation:frl-led .08s forwards}
-#frl-intro .frl-gear span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0}
-#frl-intro .frl-title{position:absolute;inset:0;opacity:0;animation:frl-fade .35s 3.55s forwards;background:linear-gradient(180deg,rgba(0,0,0,.1) 30%,rgba(0,0,0,.86) 78%)}
-#frl-intro .frl-title-in{transform:translateX(-24px);opacity:0;animation:frl-slide .45s 3.65s cubic-bezier(.2,.8,.2,1) forwards}
-#frl-intro .frl-bar{transform-origin:left;transform:scaleX(0);animation:frl-bar .4s 3.6s cubic-bezier(.7,0,.2,1) forwards}
-@keyframes frl-out{to{opacity:0}}
-@keyframes frl-flagin{from{opacity:0;transform:perspective(900px) rotateY(-30deg) rotateX(8deg) scale(.86)}}
-@keyframes frl-wave{to{background-position:-220% 0}}
-@keyframes frl-push{to{transform:scale(5);opacity:0;filter:blur(6px)}}
-@keyframes frl-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@keyframes frl-flyin{to{opacity:1;transform:scale(1)}}
-@keyframes frl-speed{from{transform:scale(1.04)}to{transform:scale(1.34) translateY(1.5%)}}
-@keyframes frl-shake{0%{transform:translate(0,0)}25%{transform:translate(.6px,.9px)}50%{transform:translate(-.5px,0)}75%{transform:translate(.3px,-.8px)}}
-@keyframes frl-led{to{opacity:1}}
-@keyframes frl-gear{0%{opacity:0}8%{opacity:1}92%{opacity:1}100%{opacity:0}}
-@keyframes frl-gearlast{0%{opacity:0}8%,100%{opacity:1}}
-@keyframes frl-fade{to{opacity:1}}
-@keyframes frl-slide{to{opacity:1;transform:none}}
-@keyframes frl-bar{to{transform:scaleX(1)}}
+[data-frl-intro][data-skip="1"]{display:none}
+[data-frl-intro]{position:fixed;inset:0;z-index:200;background:#000;overflow:hidden;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none;transition:opacity .5s ease-in}
+[data-frl-intro].frl-out{opacity:0}
+[data-frl-intro] .frl-globe{position:absolute;inset:0;opacity:0;transition:opacity .8s ease-out}
+[data-frl-intro] .frl-globe.on{opacity:1}
+[data-frl-intro] .frl-photo{position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out}
+[data-frl-intro] .frl-photo.on{opacity:1}
+[data-frl-intro] .frl-photo img{width:100%;height:100%;object-fit:cover;transform:scale(1.18);transition:transform 3s cubic-bezier(.2,.7,.3,1)}
+[data-frl-intro] .frl-photo.on img{transform:scale(1.02)}
+[data-frl-intro] .frl-card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .5s;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.85) 82%)}
+[data-frl-intro] .frl-card.on{opacity:1}
+[data-frl-intro] .frl-card-in{transform:translateX(-22px);opacity:0;transition:transform .55s cubic-bezier(.2,.8,.2,1) .1s,opacity .55s .1s}
+[data-frl-intro] .frl-card.on .frl-card-in{transform:none;opacity:1}
+[data-frl-intro] .frl-bar{transform-origin:left;transform:scaleX(0);transition:transform .45s cubic-bezier(.7,0,.2,1) .05s}
+[data-frl-intro] .frl-card.on .frl-bar{transform:scaleX(1)}
 `;
 
-/** 15 rev lights: 5 green, 5 red, 5 blue, lit one after another while accelerating. */
-const LEDS = Array.from({ length: 15 }, (_, index) => ({
-  color: index < 5 ? "#22e36b" : index < 10 ? "#ff2a2a" : "#3d7bff",
-  delay: 1.95 + index * 0.085,
-}));
+type Controls = { autoRotate: boolean; autoRotateSpeed: number; enableZoom: boolean; enableRotate: boolean; enablePan: boolean };
+/** The part of the globe.gl API used here (chainable setters). */
+type GlobeInstance = {
+  [method: string]: (...args: never[]) => GlobeInstance;
+} & {
+  controls(): Controls;
+  pointOfView(view: { lat: number; lng: number; altitude: number }, ms?: number): GlobeInstance;
+  _destructor?: () => void;
+};
+type GlobeFactory = () => (element: HTMLElement) => GlobeInstance;
 
-const GEARS = [
-  { gear: "5", from: 1.6, length: 0.55 },
-  { gear: "6", from: 2.15, length: 0.6 },
-  { gear: "7", from: 2.75, length: 2 },
-];
-
-function Flag({ url }: { url: string | null }) {
-  return (
-    <div className="frl-flag">
-      <div className="frl-cloth">
-        {/* eslint-disable-next-line @next/next/no-img-element -- local SVG flag */}
-        {url ? <img src={url} alt="" draggable={false} /> : <div className="frl-checker" />}
-        <div className="frl-shade" />
-        <div className="frl-gloss" />
-      </div>
-    </div>
-  );
+let globeLibrary: Promise<GlobeFactory> | null = null;
+function loadGlobe(): Promise<GlobeFactory> {
+  const existing = (window as unknown as { Globe?: GlobeFactory }).Globe;
+  if (existing) return Promise.resolve(existing);
+  globeLibrary ??= new Promise<GlobeFactory>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = GLOBE_SCRIPT;
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.onload = () => {
+      const library = (window as unknown as { Globe?: GlobeFactory }).Globe;
+      if (library) resolve(library);
+      else reject(new Error("GLOBE_MISSING"));
+    };
+    script.onerror = () => {
+      globeLibrary = null;
+      reject(new Error("GLOBE_LOAD_FAILED"));
+    };
+    document.head.appendChild(script);
+  });
+  return globeLibrary;
 }
 
-/** Driver's-eye view: halo with centre pillar, cockpit rim in the team colour, steering wheel with rev lights. */
-function Cockpit({ teamColor }: { teamColor: string }) {
-  return (
-    <>
-      <svg viewBox="0 0 1000 360" preserveAspectRatio="xMidYMin slice" className="absolute inset-x-0 top-0 h-[34%] w-full" aria-hidden="true">
-        <defs>
-          <linearGradient id="frl-halo" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#050506" />
-            <stop offset=".7" stopColor="#141518" />
-            <stop offset="1" stopColor="#222428" />
-          </linearGradient>
-        </defs>
-        <path d="M-40 360 C 40 120 220 44 500 40 C 780 44 960 120 1040 360 L 1040 0 L -40 0 Z" fill="url(#frl-halo)" />
-        <path d="M-40 360 C 40 120 220 44 500 40 C 780 44 960 120 1040 360" fill="none" stroke="rgba(255,255,255,.09)" strokeWidth="3" />
-      </svg>
-      <div className="absolute left-1/2 top-[8%] h-[54%] w-[clamp(22px,4.6vw,46px)] -translate-x-1/2" style={{ background: "linear-gradient(90deg,#050506,#1d1f23 45%,#0b0c0e)", clipPath: "polygon(30% 0,70% 0,100% 100%,0 100%)" }} />
-      <svg viewBox="0 0 1000 420" preserveAspectRatio="xMidYMax slice" className="absolute inset-x-0 bottom-0 h-[46%] w-full" aria-hidden="true">
-        <defs>
-          <linearGradient id="frl-body" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={teamColor} />
-            <stop offset="1" stopColor="#000" />
-          </linearGradient>
-          <linearGradient id="frl-carbon" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#1a1b1e" />
-            <stop offset=".5" stopColor="#0c0d0f" />
-            <stop offset="1" stopColor="#202226" />
-          </linearGradient>
-        </defs>
-        <path d="M-20 420 L-20 150 C 120 170 250 220 340 300 L 380 420 Z" fill="url(#frl-body)" />
-        <path d="M1020 420 L1020 150 C 880 170 750 220 660 300 L 620 420 Z" fill="url(#frl-body)" />
-        <path d="M440 420 L 470 96 Q 500 70 530 96 L 560 420 Z" fill="url(#frl-carbon)" />
-        <path d="M-20 150 C 120 170 250 220 340 300" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="3" />
-        <path d="M1020 150 C 880 170 750 220 660 300" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="3" />
-      </svg>
-      <svg viewBox="0 0 640 300" className="absolute bottom-[-2%] left-1/2 w-[min(96vw,600px)] -translate-x-1/2" aria-hidden="true">
-        <defs>
-          <linearGradient id="frl-wheel" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#2a2c31" />
-            <stop offset="1" stopColor="#0a0b0d" />
-          </linearGradient>
-          <linearGradient id="frl-grip" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#0d0e10" />
-            <stop offset=".5" stopColor="#25272b" />
-            <stop offset="1" stopColor="#0d0e10" />
-          </linearGradient>
-        </defs>
-        <path d="M70 120 Q 70 70 120 66 L 520 66 Q 570 70 570 120 L 580 300 L 60 300 Z" fill="url(#frl-wheel)" />
-        <path d="M18 150 Q 10 92 62 84 L 92 84 L 104 300 L 36 300 Q 22 230 18 150 Z" fill="url(#frl-grip)" />
-        <path d="M622 150 Q 630 92 578 84 L 548 84 L 536 300 L 604 300 Q 618 230 622 150 Z" fill="url(#frl-grip)" />
-        <path d="M120 67 L 520 67" stroke="rgba(255,255,255,.14)" strokeWidth="2" />
-        {LEDS.map((led, index) => (
-          <circle key={index} cx={152 + index * 24} cy="88" r="7" fill={led.color} className="frl-led" style={{ animationDelay: `${led.delay}s`, filter: `drop-shadow(0 0 6px ${led.color})` } as CSSProperties} />
-        ))}
-        <rect x="222" y="108" width="196" height="96" rx="8" fill="#050607" stroke="#2c2f34" strokeWidth="2" />
-        <foreignObject x="222" y="108" width="196" height="96">
-          <div className="frl-gear relative h-full w-full font-mono text-[56px] font-bold leading-none text-[#e8ff5a]">
-            {GEARS.map((gear, index) => (
-              <span key={gear.gear} style={{ animation: `${index === GEARS.length - 1 ? "frl-gearlast" : "frl-gear"} ${gear.length}s ${gear.from}s linear forwards` }}>{gear.gear}</span>
-            ))}
-          </div>
-        </foreignObject>
-        <circle cx="168" cy="140" r="15" fill="#c1121f" /><circle cx="168" cy="186" r="12" fill="#f2b705" />
-        <circle cx="472" cy="140" r="15" fill="#1d4ed8" /><circle cx="472" cy="186" r="12" fill="#e5e7eb" />
-        <rect x="140" y="222" width="60" height="18" rx="9" fill="#1f2125" /><rect x="440" y="222" width="60" height="18" rx="9" fill="#1f2125" />
-      </svg>
-    </>
-  );
-}
-
-export default function StartIntro({ data }: { data: StartIntroData }) {
+/**
+ * Start animation: the earth spins in space, turns to the country of the next
+ * race and zooms in on the circuit (NASA satellite tiles), then the track photo
+ * and the race card. Tap anywhere or "Überspringen" to close.
+ *
+ * preview: for the test page – no session check, calls onDone at the end.
+ */
+export default function StartIntro({ data, preview = false, onDone }: { data: StartIntroData; preview?: boolean; onDone?: () => void }) {
   const [state, setState] = useState<"play" | "out" | "done">("play");
+  const [phase, setPhase] = useState<"load" | "globe" | "photo">("load");
+  const [card, setCard] = useState(false);
+  const globeRef = useRef<HTMLDivElement>(null);
+  const finished = useRef(false);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useEffect(() => {
-    const element = document.getElementById("frl-intro");
-    let seen = false;
-    try { seen = Boolean(sessionStorage.getItem(SESSION_KEY)); } catch { /* private mode */ }
-    if (element?.getAttribute("data-skip") === "1" || seen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const finish = () => {
+      if (finished.current) return;
+      finished.current = true;
       setState("done");
-      return;
+      onDoneRef.current?.();
+    };
+    if (!preview) {
+      const element = document.getElementById("frl-intro");
+      let seen = false;
+      try { seen = Boolean(sessionStorage.getItem(SESSION_KEY)); } catch { /* private mode */ }
+      if (element?.getAttribute("data-skip") === "1" || seen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        finished.current = true;
+        setState("done");
+        return;
+      }
+      try { sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* private mode */ }
     }
-    try { sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* private mode */ }
+
+    const timers: number[] = [];
+    const at = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
+    let globe: GlobeInstance | null = null;
+    let cancelled = false;
     const overflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    const fade = window.setTimeout(() => setState("out"), DURATION_MS - 450);
-    const end = window.setTimeout(() => setState("done"), DURATION_MS);
+    const container = globeRef.current;
+
+    // Without the 3D library (offline, blocked) the intro just ends.
+    const giveUp = window.setTimeout(() => { if (!globe) finish(); }, 4000);
+
+    loadGlobe().then((Globe) => {
+      if (cancelled || !container) return;
+      window.clearTimeout(giveUp);
+      const target = data.location;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const instance = Globe()(container);
+      globe = instance;
+      instance
+        .width(width as never).height(height as never)
+        .backgroundColor("#000000" as never)
+        .backgroundImageUrl(STARS as never)
+        .globeTileEngineUrl(tileUrl as never)
+        .globeTileEngineMaxLevel(8 as never)
+        .showAtmosphere(true as never).atmosphereColor("#8fd3ff" as never).atmosphereAltitude(0.18 as never)
+        .enablePointerInteraction(false as never)
+        .ringColor((() => (t: number) => `rgba(255,40,30,${1 - t})`) as never)
+        .ringMaxRadius(1.6 as never).ringPropagationSpeed(1.2 as never).ringRepeatPeriod(900 as never);
+      const controls = instance.controls();
+      controls.enableZoom = false;
+      controls.enableRotate = false;
+      controls.enablePan = false;
+      instance.pointOfView({ lat: 12, lng: (target?.lng ?? 0) - 160, altitude: width < height ? 3.6 : 2.6 }, 0);
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 5;
+      setPhase("globe");
+
+      if (target) {
+        at(T.spin, () => {
+          controls.autoRotate = false;
+          instance.pointOfView({ lat: target.lat, lng: target.lng, altitude: 1.7 }, T.turn);
+        });
+        at(T.spin + T.turn, () => {
+          instance.ringsData([{ lat: target.lat, lng: target.lng }] as never);
+          instance.pointOfView({ lat: target.lat, lng: target.lng, altitude: 0.05 }, T.zoom);
+        });
+      }
+      at(T.photo, () => {
+        if (data.heroMobileUrl || data.heroDesktopUrl) setPhase("photo");
+        setCard(true);
+      });
+      at(T.out, () => setState("out"));
+      at(T.end, finish);
+    }).catch(() => finish());
+
     return () => {
-      window.clearTimeout(fade);
-      window.clearTimeout(end);
+      cancelled = true;
+      window.clearTimeout(giveUp);
+      timers.forEach((timer) => window.clearTimeout(timer));
       document.documentElement.style.overflow = overflow;
+      try { globe?._destructor?.(); } catch { /* already gone */ }
+      if (container) container.innerHTML = "";
     };
+    // Runs once per mount; the test page remounts with a new key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (state === "done") document.documentElement.style.overflow = "";
-  }, [state]);
-
   if (state === "done") return null;
-
-  const skip = () => setState("done");
-  const teamColor = data.teamColor ?? "#2b2d31";
+  const close = () => {
+    if (finished.current) return;
+    finished.current = true;
+    setState("done");
+    onDone?.();
+  };
+  const accent = data.teamColor ?? "#e10600";
+  const photo = data.heroMobileUrl ?? data.heroDesktopUrl;
 
   return (
-    <div id="frl-intro" role="dialog" aria-modal="true" aria-label={`Nächstes Rennen: ${data.name}`} className={state === "out" ? "frl-out" : undefined} onClick={skip} suppressHydrationWarning>
+    <div id={preview ? undefined : "frl-intro"} data-frl-intro="" role="dialog" aria-modal="true" aria-label={`Nächstes Rennen: ${data.name}`} className={state === "out" ? "frl-out" : undefined} onClick={close} suppressHydrationWarning>
       <style dangerouslySetInnerHTML={{ __html: css }} />
-      <script dangerouslySetInnerHTML={{ __html: guard }} />
-      <svg width="0" height="0" className="absolute" aria-hidden="true">
-        <filter id="frl-cloth-filter" x="-5%" y="-10%" width="110%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.006 0.018" numOctaves="2" seed="4" result="noise">
-            <animate attributeName="baseFrequency" dur="1.6s" values="0.006 0.018;0.008 0.024;0.006 0.018" repeatCount="indefinite" />
-          </feTurbulence>
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale="16" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </svg>
+      {preview ? null : <script dangerouslySetInnerHTML={{ __html: guard }} />}
 
-      <div className="frl-board">
-        <div className="frl-shake">
-          <div className="frl-world">
-            {data.heroMobileUrl || data.heroDesktopUrl ? (
-              <>
-                <picture>
-                  {data.heroDesktopUrl ? <source media="(min-aspect-ratio: 1/1)" srcSet={data.heroDesktopUrl} /> : null}
-                  {/* eslint-disable-next-line @next/next/no-img-element -- full-bleed photo, preloaded during the flag */}
-                  <img src={data.heroMobileUrl ?? data.heroDesktopUrl ?? ""} alt="" draggable={false} />
-                </picture>
-                <picture className="frl-blur absolute inset-0">
-                  {data.heroDesktopUrl ? <source media="(min-aspect-ratio: 1/1)" srcSet={data.heroDesktopUrl} /> : null}
-                  {/* eslint-disable-next-line @next/next/no-img-element -- blurred copy for the speed effect */}
-                  <img src={data.heroMobileUrl ?? data.heroDesktopUrl ?? ""} alt="" draggable={false} />
-                </picture>
-              </>
-            ) : (
-              <div className="frl-asphalt" />
-            )}
-          </div>
-          <Cockpit teamColor={teamColor} />
+      <div ref={globeRef} className={`frl-globe${phase !== "load" ? " on" : ""}`} />
+
+      {photo ? (
+        <div className={`frl-photo${phase === "photo" ? " on" : ""}`}>
+          <picture>
+            {data.heroDesktopUrl ? <source media="(min-aspect-ratio: 1/1)" srcSet={data.heroDesktopUrl} /> : null}
+            {/* eslint-disable-next-line @next/next/no-img-element -- full-bleed track photo, loads while the globe turns */}
+            <img src={photo} alt="" draggable={false} />
+          </picture>
         </div>
-      </div>
+      ) : null}
 
-      <div className="frl-flagscene">
-        <Flag url={data.flagUrl} />
-        <div className="frl-cap">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/60">Runde {data.round}</p>
-          <p className="mt-1 text-xl font-black uppercase italic tracking-tight">{data.name}</p>
-        </div>
-      </div>
-
-      <div className="frl-title flex flex-col justify-end px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] lg:px-16 lg:pb-16">
-        <div className="frl-title-in max-w-3xl">
-          <div className="frl-bar mb-3 h-1.5 w-16" style={{ background: data.teamColor ?? "#e10600" }} />
+      <div className={`frl-card px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] lg:px-16 lg:pb-16${card ? " on" : ""}`}>
+        <div className="frl-card-in max-w-3xl">
+          <div className="frl-bar mb-3 h-1.5 w-16" style={{ background: accent }} />
           <div className="flex items-center gap-3">
             {data.flagUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- local SVG flag
               <img src={data.flagUrl} alt="" className="h-5 w-[30px] object-cover ring-1 ring-white/30" draggable={false} />
             ) : null}
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/70">Runde {data.round}{data.leagueCode ? ` · ${data.leagueCode}` : ""}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/75">Runde {data.round}{data.leagueCode ? ` · ${data.leagueCode}` : ""}</p>
           </div>
           <h2 className="mt-2 text-[clamp(2rem,9vw,4.5rem)] font-black uppercase italic leading-[0.92] tracking-tight">{data.name}</h2>
           <p className="mt-2 text-sm text-white/80 lg:text-base">{[data.circuit, data.dateLabel].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
 
+      <p className="pointer-events-none absolute bottom-[calc(0.5rem+env(safe-area-inset-bottom))] right-3 text-[10px] text-white/40">Erdbild: NASA</p>
       <button
         type="button"
-        onClick={(event) => { event.stopPropagation(); skip(); }}
-        className="absolute right-3 top-[calc(0.5rem+env(safe-area-inset-top))] z-10 min-h-11 min-w-11 rounded-full px-4 text-sm font-semibold text-white/70 hover:text-white"
+        onClick={(event) => { event.stopPropagation(); close(); }}
+        className="absolute right-3 top-[calc(0.5rem+env(safe-area-inset-top))] z-10 min-h-11 min-w-11 rounded-full px-4 text-sm font-semibold text-white/75 hover:text-white"
       >
         Überspringen
       </button>
