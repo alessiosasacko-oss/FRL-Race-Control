@@ -11,6 +11,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { emailConfigured } from "@/lib/email/send-now";
 import { twitchSignInConfigured } from "@/lib/twitch/account-link";
 import PwaInstallPanel from "@/components/pwa/PwaInstallPanel";
+import GlobeStartPanel from "@/components/settings/GlobeStartPanel";
 import PushPanel from "@/components/push/PushPanel";
 import { roleLabels } from "@/domain";
 import { reconnectDiscordAccount } from "@/lib/auth/actions";
@@ -51,6 +52,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <PushPanel publicKey={process.env.VAPID_PUBLIC_KEY?.trim() || null} />
         <SettingsForms data={data} />
         <DesignSwitchPanel current={design} colorMode={colorMode} locked={look.lockDesign} special={(() => { const live = activeSpecial(look); return live ? appSpecialInfo[live].label : null; })()} />
+        <GlobeStartPanel />
         <PwaInstallPanel />
         <LoginSecurityPanel
           email={login?.email ?? null}
