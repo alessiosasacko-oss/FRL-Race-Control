@@ -15,6 +15,7 @@ import DeferredAppAutoRefresh from "@/components/live/DeferredAppAutoRefresh";
 import AppShell from "@/components/layout/AppShell";
 import StartIntro from "@/components/intro/StartIntro";
 import { getStartIntroData } from "@/lib/intro/start-intro";
+import { GLOBE_START_COOKIE, GLOBE_START_OFF } from "@/lib/intro/globe-start";
 import NavigationFeedback from "@/components/layout/NavigationFeedback";
 import PrivacyConsentScreen from "@/components/privacy/PrivacyConsentScreen";
 import PrivacyCookieSync from "@/components/privacy/PrivacyCookieSync";
@@ -94,7 +95,8 @@ export default async function ProtectedLayout({
     );
   }
 
-  const intro = await introData;
+  // Switched off in the settings (per device): no intro.
+  const intro = (await cookies()).get(GLOBE_START_COOKIE)?.value === GLOBE_START_OFF ? null : await introData;
   return (
     <AppShell user={user}>
       {intro ? <StartIntro data={intro} /> : null}

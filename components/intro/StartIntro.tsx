@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { StartIntroData } from "@/lib/intro/start-intro";
+import SpinningGlobe from "./SpinningGlobe";
+import { loadGlobe, type GlobeInstance } from "@/lib/intro/load-globe";
+import { NIGHT_SKY } from "@/lib/intro/globe-start";
 
 const SESSION_KEY = "frl-start-intro";
-const GLOBE_SCRIPT = "https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js";
-const STARS = "https://unpkg.com/three-globe@2.41.12/example/img/night-sky.png";
+const STARS = NIGHT_SKY;
 /** NASA Blue Marble (public domain) as map tiles: sharp down to ~500 m per pixel. */
 const tileUrl = (x: number, y: number, level: number) =>
   `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${level}/${y}/${x}.jpeg`;
@@ -25,6 +27,8 @@ const css = `
 [data-frl-intro].frl-out{opacity:0}
 [data-frl-intro] .frl-globe{position:absolute;inset:0;opacity:0;transition:opacity .8s ease-out}
 [data-frl-intro] .frl-globe.on{opacity:1}
+[data-frl-intro] .frl-standin{position:absolute;inset:0;display:grid;place-items:center;background-color:#000;background-size:cover;background-position:center;transition:opacity .8s ease-out}
+[data-frl-intro] .frl-standin.off{opacity:0}
 [data-frl-intro] .frl-photo{position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out}
 [data-frl-intro] .frl-photo.on{opacity:1}
 [data-frl-intro] .frl-photo img{width:100%;height:100%;object-fit:cover;transform:scale(1.18);transition:transform 3s cubic-bezier(.2,.7,.3,1)}
@@ -36,40 +40,6 @@ const css = `
 [data-frl-intro] .frl-bar{transform-origin:left;transform:scaleX(0);transition:transform .45s cubic-bezier(.7,0,.2,1) .05s}
 [data-frl-intro] .frl-card.on .frl-bar{transform:scaleX(1)}
 `;
-
-type Controls = { autoRotate: boolean; autoRotateSpeed: number; enableZoom: boolean; enableRotate: boolean; enablePan: boolean };
-/** The part of the globe.gl API used here (chainable setters). */
-type GlobeInstance = {
-  [method: string]: (...args: never[]) => GlobeInstance;
-} & {
-  controls(): Controls;
-  pointOfView(view: { lat: number; lng: number; altitude: number }, ms?: number): GlobeInstance;
-  _destructor?: () => void;
-};
-type GlobeFactory = () => (element: HTMLElement) => GlobeInstance;
-
-let globeLibrary: Promise<GlobeFactory> | null = null;
-function loadGlobe(): Promise<GlobeFactory> {
-  const existing = (window as unknown as { Globe?: GlobeFactory }).Globe;
-  if (existing) return Promise.resolve(existing);
-  globeLibrary ??= new Promise<GlobeFactory>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = GLOBE_SCRIPT;
-    script.async = true;
-    script.crossOrigin = "anonymous";
-    script.onload = () => {
-      const library = (window as unknown as { Globe?: GlobeFactory }).Globe;
-      if (library) resolve(library);
-      else reject(new Error("GLOBE_MISSING"));
-    };
-    script.onerror = () => {
-      globeLibrary = null;
-      reject(new Error("GLOBE_LOAD_FAILED"));
-    };
-    document.head.appendChild(script);
-  });
-  return globeLibrary;
-}
 
 /**
  * Start animation: the earth spins in space, turns to the country of the next
@@ -114,8 +84,8 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
     document.documentElement.style.overflow = "hidden";
     const container = globeRef.current;
 
-    // Without the 3D library (offline, blocked) the intro just ends.
-    const giveUp = window.setTimeout(() => { if (!globe) finish(); }, 4000);
+    // Without the 3D library (offline, blocked) the intro ends after a while; meanwhile the stand-in earth spins.
+    const giveUp = window.setTimeout(() => { if (!globe) finish(); }, 8000);
 
     loadGlobe().then((Globe) => {
       if (cancelled || !container) return;
@@ -189,6 +159,10 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
       <style dangerouslySetInnerHTML={{ __html: css }} />
       {preview ? null : <script dangerouslySetInnerHTML={{ __html: guard }} />}
 
+      {/* Until the 3D earth is ready: the same rotating earth as the loading screen, never black. */}
+      <div className={`frl-standin${phase === "load" ? "" : " off"}`} style={{ backgroundImage: `url(${NIGHT_SKY})` }}>
+        <SpinningGlobe className="size-[min(78vw,46vh)]" />
+      </div>
       <div ref={globeRef} className={`frl-globe${phase !== "load" ? " on" : ""}`} />
 
       {photo ? (
