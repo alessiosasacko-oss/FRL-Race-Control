@@ -50,6 +50,8 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
   const [card, setCard] = useState(false);
   const globeRef = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
+  /** Page scroll is locked while the intro plays; null = not locked by us. */
+  const savedOverflow = useRef<string | null>(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
@@ -76,7 +78,7 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
     const at = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
     let globe: GlobeInstance | null = null;
     let cancelled = false;
-    const overflow = document.documentElement.style.overflow;
+    savedOverflow.current = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     const container = globeRef.current;
 
@@ -129,13 +131,21 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
       cancelled = true;
       window.clearTimeout(giveUp);
       timers.forEach((timer) => window.clearTimeout(timer));
-      document.documentElement.style.overflow = overflow;
+      if (savedOverflow.current !== null) document.documentElement.style.overflow = savedOverflow.current;
+      savedOverflow.current = null;
       try { globe?._destructor?.(); } catch { /* already gone */ }
       if (container) container.innerHTML = "";
     };
     // Runs once per mount; the test page remounts with a new key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The intro ends while the component stays mounted: give the page its scrolling back right away.
+  useEffect(() => {
+    if (state !== "done" || savedOverflow.current === null) return;
+    document.documentElement.style.overflow = savedOverflow.current;
+    savedOverflow.current = null;
+  }, [state]);
 
   if (state === "done") return null;
   const close = () => {
