@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { StartIntroData } from "@/lib/intro/start-intro";
-import SpinningGlobe from "./SpinningGlobe";
+import StartLights from "./StartLights";
 import { loadGlobe, type GlobeInstance } from "@/lib/intro/load-globe";
 import { NIGHT_SKY } from "@/lib/intro/globe-start";
 
@@ -27,7 +27,7 @@ const css = `
 [data-frl-intro].frl-out{opacity:0}
 [data-frl-intro] .frl-globe{position:absolute;inset:0;opacity:0;transition:opacity .8s ease-out}
 [data-frl-intro] .frl-globe.on{opacity:1}
-[data-frl-intro] .frl-standin{position:absolute;inset:0;display:grid;place-items:center;background-color:#000;background-size:cover;background-position:center;transition:opacity .8s ease-out}
+[data-frl-intro] .frl-standin{position:absolute;inset:0;display:grid;place-items:center;background-color:#000;transition:opacity .6s ease-out}
 [data-frl-intro] .frl-standin.off{opacity:0}
 [data-frl-intro] .frl-card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .5s;background:linear-gradient(180deg,rgba(0,0,0,.15) 0%,rgba(0,0,0,.72) 45%,rgba(0,0,0,.9) 100%)}
 [data-frl-intro] .frl-card.on{opacity:1}
@@ -151,22 +151,31 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
       <style dangerouslySetInnerHTML={{ __html: css }} />
       {preview ? null : <script dangerouslySetInnerHTML={{ __html: guard }} />}
 
-      {/* Until the 3D earth is ready: the same rotating earth as the loading screen, never black. */}
-      <div className={`frl-standin${phase === "load" ? "" : " off"}`} style={{ backgroundImage: `url(${NIGHT_SKY})` }}>
-        <SpinningGlobe className="size-[min(78vw,46vh)]" />
+      {/* Until the 3D earth is ready: the start lights, never a black screen. */}
+      <div className={`frl-standin${phase === "load" ? "" : " off"}`}>
+        <StartLights />
       </div>
       <div ref={globeRef} className={`frl-globe${phase !== "load" ? " on" : ""}`} />
 
       <div className={`frl-card items-center px-6 pb-[calc(3rem+env(safe-area-inset-bottom))] text-center lg:pb-20${card ? " on" : ""}`}>
         <div className="frl-card-in flex w-full max-w-3xl flex-col items-center">
-          {data.flagUrl ? (
+          {data.layoutUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- uploaded circuit outline, drawn white with a glow
+            <img src={data.layoutUrl} alt="" className="aspect-[4/3] w-[min(72vw,380px)] object-contain" style={{ filter: "brightness(0) invert(1) drop-shadow(0 0 3px #fff) drop-shadow(0 0 14px rgba(255,255,255,.55))" }} draggable={false} />
+          ) : data.flagUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- local SVG flag
-            <img src={data.flagUrl} alt="" className="frl-flag-big aspect-[3/2] w-[min(62vw,340px)] object-cover shadow-[0_18px_50px_-12px_rgba(0,0,0,.9)] ring-1 ring-white/25" draggable={false} />
+            <img src={data.flagUrl} alt="" className="aspect-[3/2] w-[min(62vw,340px)] object-cover shadow-[0_18px_50px_-12px_rgba(0,0,0,.9)] ring-1 ring-white/25" draggable={false} />
           ) : (
             <span className="grid aspect-[3/2] w-[min(62vw,340px)] place-items-center bg-slate-900 text-7xl font-black text-white/80 ring-1 ring-white/25">?</span>
           )}
           <div className="frl-bar mt-6 h-1.5 w-16" style={{ background: accent }} />
-          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.28em] text-white/75 sm:text-sm">Runde {data.round}{data.leagueCode ? ` · FRL ${data.leagueCode}` : ""}</p>
+          <div className="mt-4 flex items-center justify-center gap-3">
+            {data.layoutUrl && data.flagUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- local SVG flag
+              <img src={data.flagUrl} alt="" className="h-6 w-9 object-cover ring-1 ring-white/30" draggable={false} />
+            ) : null}
+            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/75 sm:text-sm">Runde {data.round}{data.leagueCode ? ` · FRL ${data.leagueCode}` : ""}</p>
+          </div>
           <h2 className="mt-2 text-[clamp(2rem,9vw,4.5rem)] font-black uppercase italic leading-[0.92] tracking-tight">{data.name}</h2>
           {data.circuit ? <p className="mt-3 text-sm text-white/80 lg:text-base">{data.circuit}</p> : null}
           {data.dateLabel ? <p className="mt-1 text-base font-bold text-white lg:text-lg">Start: {data.dateLabel}</p> : null}

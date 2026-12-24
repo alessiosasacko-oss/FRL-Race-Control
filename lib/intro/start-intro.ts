@@ -19,19 +19,21 @@ export type StartIntroData = {
   leagueCode: string | null;
   /** Colour of the user's team, null = FRL red. */
   teamColor: string | null;
+  /** Circuit outline from the track management, null when none was uploaded. */
+  layoutUrl: string | null;
   /** Where the globe lands; null for a hidden mystery track (globe only spins). */
   location: { lat: number; lng: number } | null;
 };
 
 const raceSelect = {
   id: true, name: true, circuit: true, countryCode: true, round: true, scheduledAt: true, timezone: true, mystery: true,
-  track: { select: { name: true, visual: { select: { desktopHeroAsset: true, mobileHeroAsset: true, heroAltText: true } } } },
+  track: { select: { name: true, visual: { select: { desktopHeroAsset: true, mobileHeroAsset: true, heroAltText: true, layoutAsset: true } } } },
   visual: { select: { desktopHeroAsset: true, mobileHeroAsset: true, heroAltText: true } },
 } as const;
 
 type IntroRace = {
   id: number; name: string; circuit: string | null; countryCode: string | null; round: number; scheduledAt: Date; timezone: string; mystery: boolean;
-  track: { name: string; visual: { desktopHeroAsset: string | null; mobileHeroAsset: string | null; heroAltText: string | null } | null } | null;
+  track: { name: string; visual: { desktopHeroAsset: string | null; mobileHeroAsset: string | null; heroAltText: string | null; layoutAsset: string | null } | null } | null;
   visual: { desktopHeroAsset: string | null; mobileHeroAsset: string | null; heroAltText: string | null } | null;
 };
 
@@ -57,6 +59,7 @@ function toIntro(race: IntroRace, options: { scheduledAt: Date; timezone: string
     heroDesktopUrl: shown.hero?.desktopUrl ?? null,
     leagueCode: options.leagueCode,
     teamColor: options.teamColor && /^#[0-9a-fA-F]{6}$/.test(options.teamColor) ? options.teamColor : null,
+    layoutUrl: shown.revealed ? race.track?.visual?.layoutAsset ?? null : null,
     location: shown.revealed ? circuitLocation(`${race.circuit ?? ""} ${race.track?.name ?? ""}`, race.countryCode) : null,
   };
 }
