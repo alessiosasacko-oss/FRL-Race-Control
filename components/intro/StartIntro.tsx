@@ -54,11 +54,14 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
   const savedOverflow = useRef<string | null>(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  /** Stops everything the intro started (timers, 3D earth, scroll lock). */
+  const stopRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const finish = () => {
       if (finished.current) return;
       finished.current = true;
+      stopRef.current();
       setState("done");
       onDoneRef.current?.();
     };
@@ -75,7 +78,8 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
     }
 
     const timers: number[] = [];
-    const at = (ms: number, run: () => void) => { timers.push(window.setTimeout(run, ms)); };
+    // Nothing may run after the intro ended – a late timer would bring back an invisible overlay.
+    const at = (ms: number, run: () => void) => { timers.push(window.setTimeout(() => { if (!finished.current) run(); }, ms)); };
     let globe: GlobeInstance | null = null;
     let cancelled = false;
     savedOverflow.current = document.documentElement.style.overflow;
@@ -86,7 +90,7 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
     const giveUp = window.setTimeout(() => { if (!globe) finish(); }, 8000);
 
     loadGlobe().then((Globe) => {
-      if (cancelled || !container) return;
+      if (cancelled || finished.current || !container) return;
       window.clearTimeout(giveUp);
       const target = data.location;
       const width = window.innerWidth;
@@ -123,19 +127,23 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
         });
       }
       at(T.card, () => setCard(true));
-      at(T.out, () => setState("out"));
+      at(T.out, () => setState((current) => (current === "done" ? current : "out")));
       at(T.end, finish);
     }).catch(() => finish());
 
-    return () => {
+    const stop = () => {
       cancelled = true;
       window.clearTimeout(giveUp);
       timers.forEach((timer) => window.clearTimeout(timer));
+      timers.length = 0;
       if (savedOverflow.current !== null) document.documentElement.style.overflow = savedOverflow.current;
       savedOverflow.current = null;
       try { globe?._destructor?.(); } catch { /* already gone */ }
+      globe = null;
       if (container) container.innerHTML = "";
     };
+    stopRef.current = stop;
+    return stop;
     // Runs once per mount; the test page remounts with a new key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -151,6 +159,7 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
   const close = () => {
     if (finished.current) return;
     finished.current = true;
+    stopRef.current();
     setState("done");
     onDone?.();
   };
