@@ -13,7 +13,7 @@ const tileUrl = (x: number, y: number, level: number) =>
   `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${level}/${y}/${x}.jpeg`;
 
 /** Timeline in ms. */
-const T = { spin: 1400, turn: 1900, zoom: 2300, photo: 5600, out: 8100, end: 8600 };
+const T = { spin: 700, turn: 1200, zoom: 1500, card: 3200, out: 5600, end: 6000 };
 
 /**
  * Hides the intro before the first paint when it already ran in this app session
@@ -29,13 +29,9 @@ const css = `
 [data-frl-intro] .frl-globe.on{opacity:1}
 [data-frl-intro] .frl-standin{position:absolute;inset:0;display:grid;place-items:center;background-color:#000;background-size:cover;background-position:center;transition:opacity .8s ease-out}
 [data-frl-intro] .frl-standin.off{opacity:0}
-[data-frl-intro] .frl-photo{position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out}
-[data-frl-intro] .frl-photo.on{opacity:1}
-[data-frl-intro] .frl-photo img{width:100%;height:100%;object-fit:cover;transform:scale(1.18);transition:transform 3s cubic-bezier(.2,.7,.3,1)}
-[data-frl-intro] .frl-photo.on img{transform:scale(1.02)}
-[data-frl-intro] .frl-card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .5s;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.85) 82%)}
+[data-frl-intro] .frl-card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .5s;background:linear-gradient(180deg,rgba(0,0,0,.15) 0%,rgba(0,0,0,.72) 45%,rgba(0,0,0,.9) 100%)}
 [data-frl-intro] .frl-card.on{opacity:1}
-[data-frl-intro] .frl-card-in{transform:translateX(-22px);opacity:0;transition:transform .55s cubic-bezier(.2,.8,.2,1) .1s,opacity .55s .1s}
+[data-frl-intro] .frl-card-in{transform:translateY(18px) scale(.96);opacity:0;transition:transform .55s cubic-bezier(.2,.8,.2,1) .1s,opacity .55s .1s}
 [data-frl-intro] .frl-card.on .frl-card-in{transform:none;opacity:1}
 [data-frl-intro] .frl-bar{transform-origin:left;transform:scaleX(0);transition:transform .45s cubic-bezier(.7,0,.2,1) .05s}
 [data-frl-intro] .frl-card.on .frl-bar{transform:scaleX(1)}
@@ -43,14 +39,14 @@ const css = `
 
 /**
  * Start animation: the earth spins in space, turns to the country of the next
- * race and zooms in on the circuit (NASA satellite tiles), then the track photo
- * and the race card. Tap anywhere or "Überspringen" to close.
+ * race and zooms in on the circuit (NASA satellite tiles), then the big flag
+ * with the race card (GP, league, start time). Tap anywhere or "Überspringen" to close.
  *
  * preview: for the test page – no session check, calls onDone at the end.
  */
 export default function StartIntro({ data, preview = false, onDone }: { data: StartIntroData; preview?: boolean; onDone?: () => void }) {
   const [state, setState] = useState<"play" | "out" | "done">("play");
-  const [phase, setPhase] = useState<"load" | "globe" | "photo">("load");
+  const [phase, setPhase] = useState<"load" | "globe">("load");
   const [card, setCard] = useState(false);
   const globeRef = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
@@ -111,7 +107,7 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
       controls.enablePan = false;
       instance.pointOfView({ lat: 12, lng: (target?.lng ?? 0) - 160, altitude: width < height ? 3.6 : 2.6 }, 0);
       controls.autoRotate = true;
-      controls.autoRotateSpeed = 5;
+      controls.autoRotateSpeed = 14;
       setPhase("globe");
 
       if (target) {
@@ -124,10 +120,7 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
           instance.pointOfView({ lat: target.lat, lng: target.lng, altitude: 0.05 }, T.zoom);
         });
       }
-      at(T.photo, () => {
-        if (data.heroMobileUrl || data.heroDesktopUrl) setPhase("photo");
-        setCard(true);
-      });
+      at(T.card, () => setCard(true));
       at(T.out, () => setState("out"));
       at(T.end, finish);
     }).catch(() => finish());
@@ -152,7 +145,6 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
     onDone?.();
   };
   const accent = data.teamColor ?? "#e10600";
-  const photo = data.heroMobileUrl ?? data.heroDesktopUrl;
 
   return (
     <div id={preview ? undefined : "frl-intro"} data-frl-intro="" role="dialog" aria-modal="true" aria-label={`Nächstes Rennen: ${data.name}`} className={state === "out" ? "frl-out" : undefined} onClick={close} suppressHydrationWarning>
@@ -165,28 +157,19 @@ export default function StartIntro({ data, preview = false, onDone }: { data: St
       </div>
       <div ref={globeRef} className={`frl-globe${phase !== "load" ? " on" : ""}`} />
 
-      {photo ? (
-        <div className={`frl-photo${phase === "photo" ? " on" : ""}`}>
-          <picture>
-            {data.heroDesktopUrl ? <source media="(min-aspect-ratio: 1/1)" srcSet={data.heroDesktopUrl} /> : null}
-            {/* eslint-disable-next-line @next/next/no-img-element -- full-bleed track photo, loads while the globe turns */}
-            <img src={photo} alt="" draggable={false} />
-          </picture>
-        </div>
-      ) : null}
-
-      <div className={`frl-card px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] lg:px-16 lg:pb-16${card ? " on" : ""}`}>
-        <div className="frl-card-in max-w-3xl">
-          <div className="frl-bar mb-3 h-1.5 w-16" style={{ background: accent }} />
-          <div className="flex items-center gap-3">
-            {data.flagUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- local SVG flag
-              <img src={data.flagUrl} alt="" className="h-5 w-[30px] object-cover ring-1 ring-white/30" draggable={false} />
-            ) : null}
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/75">Runde {data.round}{data.leagueCode ? ` · ${data.leagueCode}` : ""}</p>
-          </div>
+      <div className={`frl-card items-center px-6 pb-[calc(3rem+env(safe-area-inset-bottom))] text-center lg:pb-20${card ? " on" : ""}`}>
+        <div className="frl-card-in flex w-full max-w-3xl flex-col items-center">
+          {data.flagUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- local SVG flag
+            <img src={data.flagUrl} alt="" className="frl-flag-big aspect-[3/2] w-[min(62vw,340px)] object-cover shadow-[0_18px_50px_-12px_rgba(0,0,0,.9)] ring-1 ring-white/25" draggable={false} />
+          ) : (
+            <span className="grid aspect-[3/2] w-[min(62vw,340px)] place-items-center bg-slate-900 text-7xl font-black text-white/80 ring-1 ring-white/25">?</span>
+          )}
+          <div className="frl-bar mt-6 h-1.5 w-16" style={{ background: accent }} />
+          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.28em] text-white/75 sm:text-sm">Runde {data.round}{data.leagueCode ? ` · FRL ${data.leagueCode}` : ""}</p>
           <h2 className="mt-2 text-[clamp(2rem,9vw,4.5rem)] font-black uppercase italic leading-[0.92] tracking-tight">{data.name}</h2>
-          <p className="mt-2 text-sm text-white/80 lg:text-base">{[data.circuit, data.dateLabel].filter(Boolean).join(" · ")}</p>
+          {data.circuit ? <p className="mt-3 text-sm text-white/80 lg:text-base">{data.circuit}</p> : null}
+          {data.dateLabel ? <p className="mt-1 text-base font-bold text-white lg:text-lg">Start: {data.dateLabel}</p> : null}
         </div>
       </div>
 
