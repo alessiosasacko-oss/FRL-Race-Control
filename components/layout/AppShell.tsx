@@ -8,8 +8,7 @@ import { getMaintenanceSettings } from "@/lib/maintenance/maintenance";
 import { Construction } from "lucide-react";
 import WelcomeTour from "@/components/onboarding/WelcomeTour";
 import { buildGuide } from "@/lib/onboarding/guide";
-import SignupPrompt from "@/components/attendance/SignupPrompt";
-import { getMemberTeams, getOpenSignupPrompt } from "@/lib/attendance/queries";
+import { getMemberTeams } from "@/lib/attendance/queries";
 import MobileNavigation from "./MobileNavigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -20,15 +19,13 @@ type AppShellProps = {
 };
 
 export default async function AppShell({ children, user }: AppShellProps) {
-  const [theme, maintenance, design, special, colorMode, teamChannels, signupPrompt] = await Promise.all([
+  const [theme, maintenance, design, special, colorMode, teamChannels] = await Promise.all([
     getResolvedThemeForPreference(user.themePreference),
     getMaintenanceSettings(),
     getAppDesign(),
     getActiveSpecial(),
     getColorMode(),
     getMemberTeams(user.id),
-    // From Wednesday 15:00 until answered: "bist du dabei?" pops up on every page.
-    getOpenSignupPrompt(user.id).catch(() => null),
   ]);
   const canManageAdministration = hasPermission(
     user.roles,
@@ -58,7 +55,6 @@ export default async function AppShell({ children, user }: AppShellProps) {
           settings={theme.config.navigationSettings}
           teamChannels={teamChannels}
         />
-        {signupPrompt ? <SignupPrompt key={signupPrompt.scheduleId} prompt={signupPrompt} /> : null}
         <WelcomeTour
           firstName={user.displayName.trim().split(/\s+/)[0] ?? ""}
           steps={buildGuide(user.roles)}
