@@ -24,8 +24,8 @@ export default function GlobeStartPanel() {
       <div className="flex items-start gap-3">
         <span className="rounded-xl bg-sky-500/15 p-3 text-sky-300"><Globe2 size={22} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-semibold text-white">Weltkugel-Start</h2>
-          <p className="mt-1 text-sm text-slate-400">Beim Öffnen dreht sich die Erde und fliegt zum Land deines nächsten Rennens. Ausgeschaltet kommt der normale Ladebildschirm. Gilt für dieses Gerät.</p>
+          <h2 className="text-xl font-semibold text-white">Start-Animation</h2>
+          <p className="mt-1 text-sm text-slate-400">Beim Öffnen läuft die Startampel, danach fliegt die Erde zum Land deines nächsten Rennens. Ausgeschaltet kommt der normale Ladebildschirm ohne Intro. Gilt für dieses Gerät.</p>
         </div>
       </div>
       <button type="button" role="switch" aria-checked={on} onClick={toggle} className="mt-4 flex min-h-11 w-full items-center justify-between gap-4 rounded-xl border border-slate-800 px-4 text-left sm:w-auto sm:min-w-[20rem]">

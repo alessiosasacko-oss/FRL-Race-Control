@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import SpinningGlobe from "@/components/intro/SpinningGlobe";
-import { GLOBE_START_COOKIE, GLOBE_START_OFF, globeStartOffScript, NIGHT_SKY } from "@/lib/intro/globe-start";
+import StartLights from "@/components/intro/StartLights";
+import { GLOBE_START_COOKIE, GLOBE_START_OFF, globeStartOffScript } from "@/lib/intro/globe-start";
 import { loadGlobe } from "@/lib/intro/load-globe";
 
 const css = `
@@ -15,8 +15,8 @@ const css = `
 /**
  * Shown right away when a signed-in user opens the app. Loads the dashboard in the background
  * and switches over as soon as it is ready – no blank screen while the server wakes up.
- * With the globe start (default) a rotating earth is shown; switched off in the settings,
- * the FRL logo with the loading bar.
+ * With the start animation (default) the F1 start lights are shown; switched off in the
+ * settings, the FRL logo with the loading bar.
  */
 export default function StartRedirect() {
   const router = useRouter();
@@ -34,8 +34,8 @@ export default function StartRedirect() {
     <main id="frl-start" className="relative grid min-h-svh place-items-center overflow-hidden bg-[#05080e] px-6 text-white" suppressHydrationWarning>
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <script dangerouslySetInnerHTML={{ __html: globeStartOffScript("frl-start") }} />
-      <div className="frl-start-globe absolute inset-0 grid place-items-center bg-black" style={{ backgroundImage: `url(${NIGHT_SKY})`, backgroundSize: "cover", backgroundPosition: "center" }}>
-        <SpinningGlobe className="size-[min(78vw,46vh)]" />
+      <div className="frl-start-globe absolute inset-0 grid place-items-center bg-black">
+        <StartLights />
         <p className="sr-only">FRL Race Control wird geladen …</p>
       </div>
       <div className="frl-start-logo flex flex-col items-center text-center">
