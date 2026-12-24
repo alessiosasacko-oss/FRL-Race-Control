@@ -13,6 +13,8 @@ import { maybeRunMemberSync } from "@/lib/discord/member-sync";
 import { bypassesMaintenance, getMaintenanceSettings } from "@/lib/maintenance/maintenance";
 import DeferredAppAutoRefresh from "@/components/live/DeferredAppAutoRefresh";
 import AppShell from "@/components/layout/AppShell";
+import StartIntro from "@/components/intro/StartIntro";
+import { getStartIntroData } from "@/lib/intro/start-intro";
 import NavigationFeedback from "@/components/layout/NavigationFeedback";
 import PrivacyConsentScreen from "@/components/privacy/PrivacyConsentScreen";
 import PrivacyCookieSync from "@/components/privacy/PrivacyCookieSync";
@@ -31,6 +33,9 @@ export default async function ProtectedLayout({
   after(maybeRunMemberSync);
   // Reminders, e-mails, pushes and Discord posts: due jobs run in the background while the app is used.
   after(maybeRunAutomationJobs);
+
+  // Start animation with the next race: loaded alongside the rest, shown once per app session.
+  const introData = getStartIntroData(user.id);
 
   const staff = bypassesMaintenance(user.roles);
   const inMaintenance = maintenance.enabled && !staff;
@@ -89,8 +94,10 @@ export default async function ProtectedLayout({
     );
   }
 
+  const intro = await introData;
   return (
     <AppShell user={user}>
+      {intro ? <StartIntro data={intro} /> : null}
       {cookieAccepted ? null : <PrivacyCookieSync name={PRIVACY_COOKIE} value={consentCookie} />}
       {children}
       <NavigationFeedback />
