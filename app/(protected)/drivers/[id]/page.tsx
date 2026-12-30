@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import AppLayout from "@/components/layout/AppLayout";
 import CountryFlag from "@/components/ui/CountryFlag";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
+import { PresenceDot } from "@/components/presence/PresenceDot";
+import { getPresenceForDriver, presenceLabel, type Presence } from "@/lib/presence/presence";
 import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
 import LicensePointsCard from "@/components/drivers/LicensePointsCard";
@@ -28,10 +30,11 @@ export default async function DriverDetailPage({
 
   if (!parsedId.success) notFound();
 
-  const [driver, license, design] = await Promise.all([
+  const [driver, license, design, presence] = await Promise.all([
     getDriverById(parsedId.data),
     getDriverLicenseAccount(parsedId.data),
     getAppDesign(),
+    getPresenceForDriver(parsedId.data).catch((): Presence => ({ registered: false, lastSeenAt: null, online: false })),
   ]);
 
   if (!driver) notFound();
@@ -74,12 +77,17 @@ export default async function DriverDetailPage({
             )}
             <Link href="/drivers" className="relative inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/80 hover:text-white"><ArrowLeft size={16} aria-hidden="true" /> Fahrer</Link>
             <div className="relative mt-2 flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:text-left">
-              <span className="flex shrink-0 rounded-full border-4 shadow-[0_18px_40px_rgb(0_0_0/0.45)]" style={{ borderColor: teamColor }}>
+              <span className="relative flex shrink-0 rounded-full border-4 shadow-[0_18px_40px_rgb(0_0_0/0.45)]" style={{ borderColor: teamColor }}>
                 <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="profile" priority className="!size-40 sm:!size-48 lg:!size-56" />
+                <PresenceDot online={presence.online} className="!bottom-3 !right-3 !size-6 [&>span]:!size-6 sm:!bottom-4 sm:!right-4" />
               </span>
               <div className="min-w-0 pb-1">
                 <p className="text-sm font-semibold text-white/80">{[driver.league?.code ?? "Ohne Liga", `#${driver.number}`].join(" · ")}</p>
                 <h1 className="mt-1 break-words text-[2.6rem] font-extrabold leading-[0.95] tracking-[-0.04em] sm:text-6xl">{driver.name}</h1>
+                <p className={`mt-2 inline-flex items-center gap-2 rounded-full bg-black/30 px-3 py-1 text-xs font-semibold ${presence.online ? "text-emerald-300" : "text-white/80"}`}>
+                  <span className={`size-2 rounded-full ${presence.online ? "bg-emerald-400" : presence.registered ? "bg-white/40" : "bg-amber-400/80"}`} aria-hidden="true" />
+                  {presenceLabel(presence)}
+                </p>
                 <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm text-white/85 sm:justify-start">
                   <CountryFlag countryCode={driver.countryCode} fallbackFlag={driver.flag} size="sm" />
                   {driver.team ? <Link href={`/teams/${driver.team.id}`} className="inline-flex min-h-11 items-center gap-2 font-semibold hover:text-white"><TeamLogo logoUrl={driver.team.logoUrl} teamName={driver.team.name} shortName={driver.team.shortName} primaryColor={driver.team.color} size="xs" />{driver.team.name}</Link> : <span>Ohne Team</span>}
@@ -175,6 +183,10 @@ export default async function DriverDetailPage({
                   <h1 className="mt-2 text-3xl font-bold text-white sm:text-4xl">
                     {driver.name}
                   </h1>
+                  <p className={`mt-2 inline-flex items-center gap-2 text-sm font-semibold ${presence.online ? "text-emerald-300" : "text-slate-400"}`}>
+                    <span className={`size-2.5 rounded-full ${presence.online ? "bg-emerald-400" : presence.registered ? "bg-slate-500" : "bg-amber-400/80"}`} aria-hidden="true" />
+                    {presenceLabel(presence)}
+                  </p>
                   <p className="mt-2 inline-flex items-center gap-2 text-slate-400">{driver.team ? <TeamLogo logoUrl={driver.team.logoUrl} teamName={driver.team.name} shortName={driver.team.shortName} primaryColor={driver.team.color} size="xs" /> : null}{driver.team?.name ?? "Aktuell keinem Team zugeordnet"}</p>
                 </div>
               </div>
