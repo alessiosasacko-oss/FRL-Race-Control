@@ -12,7 +12,7 @@ test("race week spans every league start, else the base time", () => {
 });
 
 test("poster round uses the slashed zero", () => {
-  assert.equal(posterRound(1), "RØ1");
-  assert.equal(posterRound(10), "R1Ø");
+  assert.equal(posterRound(1), "R01");
+  assert.equal(posterRound(10), "R10");
   assert.equal(posterRound(12), "R12");
 });

@@ -15,7 +15,7 @@ export function formatRaceWeek(week: RaceWeek): string {
   return from === to ? from : `${from}–${to}`;
 }
 
-/** Poster round label: R01, R10 … with the slashed zero of the season graphics. */
+/** Poster round label: R01, R10 … (plain zero). */
 export function posterRound(position: number): string {
-  return `R${String(position).padStart(2, "0").replaceAll("0", "Ø")}`;
+  return `R${String(position).padStart(2, "0")}`;
 }
