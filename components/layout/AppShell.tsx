@@ -6,6 +6,7 @@ import { getActiveSpecial, getAppDesign, getColorMode } from "@/lib/design/app-d
 import { colorModeToThemeMode } from "@/lib/design/app-design";
 import { getMaintenanceSettings } from "@/lib/maintenance/maintenance";
 import { Construction } from "lucide-react";
+import PresencePing from "@/components/presence/PresencePing";
 import WelcomeTour from "@/components/onboarding/WelcomeTour";
 import { buildGuide } from "@/lib/onboarding/guide";
 import { getMemberTeams } from "@/lib/attendance/queries";
@@ -55,6 +56,7 @@ export default async function AppShell({ children, user }: AppShellProps) {
           settings={theme.config.navigationSettings}
           teamChannels={teamChannels}
         />
+        <PresencePing />
         <WelcomeTour
           firstName={user.displayName.trim().split(/\s+/)[0] ?? ""}
           steps={buildGuide(user.roles)}
