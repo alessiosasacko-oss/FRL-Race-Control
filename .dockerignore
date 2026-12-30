@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.env*
+.frl26.tmp.ts
+tsconfig.tsbuildinfo
+recorder
+coverage
+*.log
