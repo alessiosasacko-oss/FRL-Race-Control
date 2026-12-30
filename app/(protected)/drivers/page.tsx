@@ -58,7 +58,7 @@ export default async function DriversPage({
           <div className="master-card !p-4">
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-400"><span className="size-2 rounded-full bg-emerald-400" aria-hidden="true" />Gerade online</p>
             <p className="mt-1 text-3xl font-black tabular-nums text-emerald-300">{presence.online}</p>
-            <p className="text-xs text-slate-400">in den letzten 2 Minuten</p>
+            <p className="text-xs text-slate-400">in den letzten 5 Minuten</p>
           </div>
           <div className="master-card col-span-2 !p-4 sm:col-span-1">
             <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">Noch nicht drin</p>

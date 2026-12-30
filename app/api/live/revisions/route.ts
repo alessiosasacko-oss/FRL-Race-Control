@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
+import { touchPresence } from "@/lib/presence/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,9 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
   }
+
+  // The open app polls this anyway: also mark the user as online (no extra request).
+  await touchPresence(user.id).catch(() => undefined);
 
   try {
     const revisions = await getPrismaClient().appDataRevision.findMany({

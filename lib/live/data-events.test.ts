@@ -67,7 +67,7 @@ test("polling pauses while the tab is hidden or offline", () => {
 
 test("there is no periodic full 15-second refresh", () => {
   assert.doesNotMatch(provider, /REFRESH_INTERVAL_MS = 15_000/);
-  assert.match(provider, /REVISION_POLL_MS = 45_000/);
+  assert.match(provider, /REVISION_POLL_MS = 120_000/);
   assert.match(provider, /fetch\("\/api\/live\/revisions"/);
   assert.doesNotMatch(provider, /setInterval\([^]*router\.refresh/);
 });
