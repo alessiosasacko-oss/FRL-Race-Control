@@ -19,9 +19,12 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM base AS run
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 AUTH_TRUST_HOST=true
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 AUTH_TRUST_HOST=true \
+    DOTENV_CONFIG_PATH=/secrets/env/app.env DOTENV_CONFIG_QUIET=true
 COPY --from=build /app ./
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s CMD node -e "fetch('http://127.0.0.1:3000/manifest.webmanifest').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["npm", "start"]
+# Settings come from normal environment variables or, if mounted, from one env file
+# (e.g. a Google Secret Manager secret at /secrets/env/app.env). Missing file = no-op.
+CMD ["node", "-r", "dotenv/config", "node_modules/next/dist/bin/next", "start"]

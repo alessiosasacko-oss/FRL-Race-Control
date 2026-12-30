@@ -36,6 +36,12 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "cdn.discordapp.com",
       },
+      // Supabase storage works even when SUPABASE_URL is only known at runtime (container builds).
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
       ...(supabaseHostname
         ? [{
             protocol: "https" as const,

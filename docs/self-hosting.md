@@ -21,3 +21,10 @@ Coolify → Anwendung → Scheduled Tasks, Zeitzone UTC:
 | `2 14 * * 3` | `node scripts/run-cron.mjs /api/cron/signups/late` |
 
 `vercel.json` bleibt für einen möglichen Rückweg zu Vercel erhalten.
+
+## Google Cloud Run
+- Dienst aus dem GitHub-Repo (`main`, Dockerfile), Region `europe-west3`, Port `3000`, min. Instanzen 0, max. 2.
+- Einstellungen: Secret Manager-Secret `frl-env` (Inhalt im `.env`-Format `KEY=wert`, eine Zeile pro Wert),
+  als Volume unter `/secrets/env` mit Dateiname `app.env` einbinden. Der Container lädt die Datei beim Start.
+- Zeitpläne: Cloud Scheduler, HTTP GET auf `https://<adresse>/api/cron/...`, Header
+  `Authorization: Bearer <CRON_SECRET>`, Zeitzone UTC (Zeiten wie in der Tabelle oben).
