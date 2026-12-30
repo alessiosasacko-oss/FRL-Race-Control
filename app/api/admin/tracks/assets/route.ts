@@ -6,6 +6,7 @@ import {
 } from "@/lib/storage/branding-storage";
 import { RaceHeroImageError, type RaceHeroVariant } from "@/lib/storage/race-hero-image";
 import { RaceHeroStorageError, uploadRaceHero } from "@/lib/storage/race-hero-storage";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,7 @@ const safeMessages: Record<string, string> = {
 
 export async function POST(request: Request) {
   const requestOrigin = request.headers.get("origin");
-  if (requestOrigin && requestOrigin !== new URL(request.url).origin) {
+  if (requestOrigin && requestOrigin !== selfOrigin(request)) {
     return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
   }
 

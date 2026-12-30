@@ -1,6 +1,7 @@
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { importSeasonLineup, type LineupEntry } from "@/lib/season-import/lineup";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -8,7 +9,7 @@ export const maxDuration = 300;
 /** Season line-up (team or EF per driver) for an imported season – silently, no notifications. */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
+  if (origin && origin !== selfOrigin(request)) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return Response.json({ message: "Anmeldung erforderlich." }, { status: 401 });
   if (!hasPermission(user.roles, Permission.ManageMasterData)) return Response.json({ message: "Keine Berechtigung." }, { status: 403 });

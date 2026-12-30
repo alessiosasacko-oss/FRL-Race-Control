@@ -5,6 +5,7 @@ import {
   TeamSetupStorageError,
   uploadTeamSetupImage,
 } from "@/lib/teams/setup-storage";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const requestOrigin = request.headers.get("origin");
-  if (requestOrigin && requestOrigin !== new URL(request.url).origin) {
+  if (requestOrigin && requestOrigin !== selfOrigin(request)) {
     return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
   }
   const user = await getCurrentUser();

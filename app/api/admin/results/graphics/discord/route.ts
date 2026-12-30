@@ -9,6 +9,7 @@ import { mediaCaption, mediaFileName, mediaItem } from "@/lib/graphics/media-pac
 import { renderResultGraphicPng } from "@/lib/graphics/result-graphic-renderer";
 import { getResultGraphicRenderData } from "@/lib/graphics/result-graphic-service";
 import { renderRltResultGraphic } from "@/lib/rlt/frl/result-media";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   if (!user) return Response.json({ message: "Anmeldung erforderlich." }, { status: 401 });
   if (!hasPermission(user.roles, Permission.ManageResults)) return Response.json({ message: "Keine Berechtigung." }, { status: 403 });
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
+  if (origin && origin !== selfOrigin(request)) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
   const body = await request.json().catch(() => null) as { raceId?: unknown; leagueId?: unknown; type?: unknown } | null;
   const raceId = Number(body?.raceId);
   const global = body?.type === "GLOBAL_TCWM";

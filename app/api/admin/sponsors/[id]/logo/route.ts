@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { setSponsorLogo } from "@/lib/finance/sponsor-server";
 import { hasSponsorLogo, removeSponsorLogo, SponsorLogoError, uploadSponsorLogo } from "@/lib/storage/sponsor-logo-storage";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 
@@ -18,7 +19,7 @@ type RouteParams = { params: Promise<{ id: string }> };
 
 async function context(request: Request, params: RouteParams) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return { response: Response.json({ message: "Ungültige Anfrage." }, { status: 403 }) } as const;
+  if (origin && origin !== selfOrigin(request)) return { response: Response.json({ message: "Ungültige Anfrage." }, { status: 403 }) } as const;
   const user = await getCurrentUser();
   if (!user) return { response: Response.json({ message: "Anmeldung erforderlich." }, { status: 401 }) } as const;
   if (!hasPermission(user.roles, Permission.ManageSponsors)) return { response: Response.json({ message: "Du darfst Sponsoren nicht ändern." }, { status: 403 }) } as const;

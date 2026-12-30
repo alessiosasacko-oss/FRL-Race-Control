@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { leagueShortLabel } from "@/lib/championship/league-colors";
 import { getResultAdminData } from "@/lib/championship/queries";
 import { parseScreenshotReading, screenshotGeminiSchema, screenshotPrompt, screenshotToolSchema } from "@/lib/championship/screenshot-format";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -12,7 +13,7 @@ export const maxDuration = 120;
 /** Ergebnis-Center: reads one game result screenshot of a league (nothing is saved here). */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
+  if (origin && origin !== selfOrigin(request)) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return Response.json({ message: "Anmeldung erforderlich." }, { status: 401 });
   if (!hasPermission(user.roles, Permission.ManageResults)) return Response.json({ message: "Keine Berechtigung." }, { status: 403 });

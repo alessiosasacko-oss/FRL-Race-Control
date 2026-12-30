@@ -4,10 +4,11 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export async function teamRenderAdminContext(request: Request, id: string) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return { response: Response.json({ message: "Ungültige Anfrage." }, { status: 403 }) } as const;
+  if (origin && origin !== selfOrigin(request)) return { response: Response.json({ message: "Ungültige Anfrage." }, { status: 403 }) } as const;
   const user = await getCurrentUser();
   if (!user) return { response: Response.json({ message: "Anmeldung erforderlich." }, { status: 401 }) } as const;
   if (!hasPermission(user.roles, Permission.ManageMasterData)) return { response: Response.json({ message: "Keine Berechtigung." }, { status: 403 }) } as const;
