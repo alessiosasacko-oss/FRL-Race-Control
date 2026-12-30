@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-/** Re-checks who is live every minute while the tab is visible. Open players keep running. */
-export default function LiveAutoRefresh({ intervalMs = 60_000 }: { intervalMs?: number }) {
+/** Re-checks who is live every 2 minutes while the tab is visible. Open players keep running. */
+export default function LiveAutoRefresh({ intervalMs = 120_000 }: { intervalMs?: number }) {
   const router = useRouter();
   useEffect(() => {
     const timer = window.setInterval(() => {

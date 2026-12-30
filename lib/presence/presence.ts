@@ -2,10 +2,10 @@ import "server-only";
 
 import { getPrismaClient } from "@/lib/db/prisma";
 
-/** Seen within this time = online (the app pings once a minute while it is open). */
-export const ONLINE_WINDOW_MS = 150_000;
-/** Do not write more than once per 45 s per user. */
-const TOUCH_EVERY_MS = 45_000;
+/** Seen within this time = online (the open app checks for new data every 2 minutes). */
+export const ONLINE_WINDOW_MS = 5 * 60_000;
+/** Do not write more than once per 90 s per user. */
+const TOUCH_EVERY_MS = 90_000;
 
 export type Presence = {
   /** Has signed in to the app (a user account is linked to the driver). */
@@ -15,8 +15,9 @@ export type Presence = {
 };
 
 /**
- * Marks the user as active. The last activity is kept on the login session
- * (its updatedAt moves on every ping), so no extra column is needed.
+ * Marks the user as active (called from the data check the open app already makes).
+ * The last activity is kept on the login session (its updatedAt moves on every
+ * touch), so no extra column is needed.
  */
 export async function touchPresence(userId: number): Promise<void> {
   const now = Date.now();

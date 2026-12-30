@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 
 export type LiveSummary = { liveCount: number; leagues: { code: string; count: number }[]; names: string[] };
 
-const POLL_MS = 60_000;
+const POLL_MS = 180_000;
 let current: LiveSummary | null = null;
 let lastFetch = 0;
 let timer: number | null = null;
 const listeners = new Set<(value: LiveSummary | null) => void>();
 
 async function load() {
-  if (document.visibilityState !== "visible" || Date.now() - lastFetch < 15_000) return;
+  if (document.visibilityState !== "visible" || Date.now() - lastFetch < 60_000) return;
   lastFetch = Date.now();
   try {
     const response = await fetch("/api/twitch/live", { cache: "no-store" });

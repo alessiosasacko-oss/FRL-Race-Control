@@ -25,7 +25,7 @@ import {
   type RevisionSnapshot,
 } from "@/lib/live/revision-client";
 
-const REVISION_POLL_MS = 45_000;
+const REVISION_POLL_MS = 120_000;
 const LEADER_LEASE_MS = 70_000;
 const LEADER_HEARTBEAT_MS = 20_000;
 const LEADER_STORAGE_KEY = "frl-live-poll-leader";
