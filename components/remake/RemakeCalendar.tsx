@@ -54,7 +54,7 @@ function PosterRow({ race, position, week, isNext }: { race: RemakeRace; positio
             </span>
           ) : null}
         </span>
-        <span className="grid h-16 w-20 shrink-0 place-items-center min-[400px]:w-24 sm:h-20 sm:w-32">
+        <span className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden min-[400px]:w-24 sm:h-20 sm:w-32">
           {race.layoutUrl ? (
             <TrackLayout url={race.layoutUrl} className="h-full w-full" />
           ) : (
