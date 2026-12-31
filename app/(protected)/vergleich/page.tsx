@@ -47,6 +47,8 @@ export default async function VergleichPage({ searchParams }: Props) {
             <span aria-hidden="true" className="absolute inset-0 -z-10 [clip-path:polygon(0_0,58%_0,42%_100%,0_100%)]" style={{ background: `linear-gradient(150deg, ${colors.a} 0%, color-mix(in srgb, ${colors.a} 45%, #07070c) 70%, #07070c 100%)` }} />
             <span aria-hidden="true" className="absolute inset-0 -z-10 [clip-path:polygon(58%_0,100%_0,100%_100%,42%_100%)]" style={{ background: `linear-gradient(210deg, ${colors.b} 0%, color-mix(in srgb, ${colors.b} 45%, #07070c) 70%, #07070c 100%)` }} />
             <span aria-hidden="true" className="absolute inset-0 -z-10 opacity-[0.07] [background:repeating-linear-gradient(115deg,#fff_0_2px,transparent_2px_14px)]" />
+            {/* Bright team colours (silver, white, yellow) still carry white text. */}
+            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgb(7_7_12/0.82)_0%,rgb(7_7_12/0.35)_45%,transparent_70%)]" />
             <svg aria-hidden="true" className="absolute inset-0 -z-10 size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
               <line x1="58" y1="0" x2="42" y2="100" stroke="#fff" strokeWidth="6" vectorEffect="non-scaling-stroke" opacity="0.18" />
               <line x1="58" y1="0" x2="42" y2="100" stroke="#fff" strokeWidth="2" vectorEffect="non-scaling-stroke" />
@@ -131,7 +133,7 @@ function DriverSide({ driver, color }: { driver: H2HDriver; color: string }) {
         <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-md px-2 py-0.5 text-xs font-black italic text-white shadow-[0_4px_12px_rgb(0_0_0/0.4)] sm:text-sm" style={{ background: color }}>#{driver.number}</span>
       </span>
       <span className="mt-3 w-full truncate text-base font-extrabold drop-shadow-[0_2px_8px_rgb(0_0_0/0.5)] sm:text-2xl">{driver.name}</span>
-      <span className="w-full truncate text-[13px] font-semibold text-white/85 sm:text-sm">{driver.team?.name ?? "Ohne Team"}{driver.standing ? ` · P${driver.standing.position} · ${driver.standing.points.toLocaleString("de-DE")} Pkt.` : ""}</span>
+      <span className="w-full truncate text-[13px] font-semibold text-white/85 sm:text-sm">{driver.team?.name ?? "Ohne Team"}{driver.standing ? ` · P${driver.standing.position}` : ""}</span>
     </Link>
   );
 }
