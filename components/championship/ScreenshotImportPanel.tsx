@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ChevronDown, Gauge, ImagePlus, Loader2, RefreshCw, ScanText, TriangleAlert, UserX, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Film, Gauge, ImagePlus, Loader2, RefreshCw, ScanText, TriangleAlert, UserX, X } from "lucide-react";
 import { ResultSession, resultSessionLabels } from "@/domain";
 import { shrinkImage } from "@/lib/archive/shrink-image";
 import { applyScreenshotResultsAction, type ScreenshotApplyResult } from "@/lib/championship/screenshot-actions";
 import type { ScreenshotKind, ScreenshotReading } from "@/lib/championship/screenshot-format";
+import { extractResultFrames, formatVideoTime, isVideoFile, VideoFrameError } from "@/lib/championship/video-frames";
 import { resultWorkspaceStorageKey } from "@/lib/championship/result-workspace";
 import { applyRecordingAction } from "@/lib/recorder/import-actions";
 import type { RaceRecording } from "@/lib/recorder/queries";
@@ -63,6 +64,9 @@ export default function ScreenshotImportPanel({
   const [importing, setImporting] = useState<number | null>(null);
   const [result, setResult] = useState<ScreenshotApplyResult | null>(null);
   const [changedKinds, setChangedKinds] = useState(false);
+  /** Video being searched for result screens (all in the browser, nothing is uploaded). */
+  const [scanning, setScanning] = useState<{ name: string; share: number } | null>(null);
+  const [videoNote, setVideoNote] = useState<string | null>(null);
   // Folded into a thin bar until opened; it opens by itself when images are dropped, pasted or read.
   const [open, setOpen] = useState<boolean | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -91,8 +95,8 @@ export default function ScreenshotImportPanel({
   const waiting = shots.filter((shot) => shot.state === "waiting" || shot.state === "error").length;
   const busyRef = useRef(false);
   useEffect(() => {
-    busyRef.current = reading || creating;
-  }, [reading, creating]);
+    busyRef.current = reading || creating || Boolean(scanning);
+  }, [reading, creating, scanning]);
 
   // Screenshot in the clipboard (Win+Shift+S, PrtScn …): Ctrl+V anywhere on the page reads it.
   const readFilesRef = useRef<(files: File[]) => void>(() => undefined);
@@ -118,21 +122,58 @@ export default function ScreenshotImportPanel({
   const filesRef = useRef(new Map<string, File>());
   const MAX_SHOTS = 12;
 
-  /** Images are only collected here – one after another, by picking, dropping or pasting. */
-  const readFiles = (files: File[]) => {
+  /** Adds still pictures to the list; they are read only after "Lesen". */
+  const addImages = (images: File[], note: (index: number) => string = () => "Bereit zum Lesen") => {
     const room = MAX_SHOTS - shotsRef.current.length;
-    const images = files.filter((file) => /^image\/(jpeg|png|webp)$/.test(file.type)).slice(0, Math.max(0, room));
-    if (fileInput.current) fileInput.current.value = "";
-    if (!images.length) return;
-    setOpen(true);
-    setResult(null);
+    const take = images.slice(0, Math.max(0, room));
+    if (!take.length) return 0;
     const stamp = Date.now();
-    const added = images.map((file, index) => {
+    const added = take.map((file, index) => {
       const id = `${stamp}-${index}-${Math.random().toString(36).slice(2, 7)}`;
       filesRef.current.set(id, file);
-      return { id, name: file.name, preview: URL.createObjectURL(file), state: "waiting" as const, kind: "other" as ScreenshotKind, reading: null, note: "Bereit zum Lesen" };
+      return { id, name: file.name, preview: URL.createObjectURL(file), state: "waiting" as const, kind: "other" as ScreenshotKind, reading: null, note: note(index) };
     });
+    shotsRef.current = [...shotsRef.current, ...added];
     setShots((current) => [...current, ...added]);
+    return added.length;
+  };
+
+  /** Videos: the result screens are found in the recording and added as pictures. */
+  const scanVideos = async (videos: File[]) => {
+    for (const video of videos) {
+      const room = MAX_SHOTS - shotsRef.current.length;
+      if (room <= 0) {
+        setVideoNote(`Höchstens ${MAX_SHOTS} Bilder – ${video.name} wurde nicht durchsucht.`);
+        break;
+      }
+      setScanning({ name: video.name, share: 0 });
+      try {
+        const frames = await extractResultFrames(video, { limit: Math.min(8, room), onProgress: (share) => setScanning({ name: video.name, share }) });
+        if (!frames.length) {
+          setVideoNote(`In ${video.name} wurde kein stehender Ergebnisbildschirm gefunden. Den Ergebnisbildschirm im Video ein paar Sekunden stehen lassen oder Screenshots nutzen.`);
+          continue;
+        }
+        const added = addImages(frames.map((frame) => frame.file), (index) => `Aus Video bei ${formatVideoTime(frames[index].time)} – bereit zum Lesen`);
+        setVideoNote(`${added} ${added === 1 ? "Ergebnisbildschirm" : "Ergebnisbildschirme"} aus ${video.name} gefunden. Unpassende Bilder einfach entfernen, dann „Lesen“.`);
+      } catch (error: unknown) {
+        setVideoNote(error instanceof VideoFrameError ? error.message : `${video.name} konnte nicht durchsucht werden.`);
+      } finally {
+        setScanning(null);
+      }
+    }
+  };
+
+  /** Images and videos are only collected here – by picking, dropping or pasting. */
+  const readFiles = (files: File[]) => {
+    const images = files.filter((file) => /^image\/(jpeg|png|webp)$/.test(file.type));
+    const videos = files.filter((file) => isVideoFile(file));
+    if (fileInput.current) fileInput.current.value = "";
+    if (!images.length && !videos.length) return;
+    setOpen(true);
+    setResult(null);
+    setVideoNote(null);
+    addImages(images);
+    if (videos.length) void scanVideos(videos);
   };
 
   /** "Lesen": all collected images are read (two at a time), then entered below in one go. */
@@ -243,7 +284,7 @@ export default function ScreenshotImportPanel({
   });
 
   // A thin bar until tapped (or images are dropped / pasted); stays open while images are read here.
-  const expanded = dragging || creating || (open ?? shots.length > 0);
+  const expanded = dragging || creating || Boolean(scanning) || (open ?? shots.length > 0);
   const wanted = session === ResultSession.Qualifying ? "qualifying" : "race";
   const fitting = recordings.filter((recording) => recording.group === wanted);
   const others = recordings.filter((recording) => recording.group !== wanted);
@@ -251,7 +292,7 @@ export default function ScreenshotImportPanel({
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragging(false);
-    if (visionReady && !reading && !creating) readFiles([...event.dataTransfer.files]);
+    if (visionReady && !reading && !creating && !scanning) readFiles([...event.dataTransfer.files]);
   };
 
   return (
@@ -265,7 +306,7 @@ export default function ScreenshotImportPanel({
     >
       {dragging ? (
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-slate-950/80 text-center">
-          <p className="flex items-center gap-2 text-lg font-black uppercase tracking-[0.04em] text-white"><ImagePlus size={22} className="text-[var(--league-color)]" />Bilder hier loslassen</p>
+          <p className="flex items-center gap-2 text-lg font-black uppercase tracking-[0.04em] text-white"><ImagePlus size={22} className="text-[var(--league-color)]" />Bilder oder Video hier loslassen</p>
         </div>
       ) : null}
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-[var(--league-color)]" />
@@ -278,11 +319,11 @@ export default function ScreenshotImportPanel({
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--league-color)_18%,transparent)] text-[var(--league-color)]"><ScanText size={18} /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-black uppercase tracking-[0.04em] text-white">Ergebnis einlesen · {leagueLabel}</span>
-          {expanded ? null : <span className="block truncate text-xs text-slate-400">{result ? `${result.message} · ` : ""}{fitting.length ? `${fitting.length} ${fitting.length === 1 ? "Aufnahme" : "Aufnahmen"} vom FRL Recorder · ` : ""}Antippen oder Bilder hierher ziehen</span>}
+          {expanded ? null : <span className="block truncate text-xs text-slate-400">{result ? `${result.message} · ` : ""}{fitting.length ? `${fitting.length} ${fitting.length === 1 ? "Aufnahme" : "Aufnahmen"} vom FRL Recorder · ` : ""}Antippen oder Bilder / Video hierher ziehen</span>}
         </span>
         <ChevronDown size={18} className={`shrink-0 text-slate-400 transition ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
-      {expanded ? <p className="mt-2 pl-1 text-sm text-slate-400">Aufnahme vom FRL Recorder übernehmen oder Ergebnisbildschirme aus dem Spiel hochladen – die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und trägt alles direkt unten ein. Danach prüfen, anpassen und wie gewohnt veröffentlichen.</p> : null}
+      {expanded ? <p className="mt-2 pl-1 text-sm text-slate-400">Aufnahme vom FRL Recorder übernehmen oder Ergebnisbildschirme aus dem Spiel hochladen (Screenshots oder ein Video) – die App erkennt Qualifying{hasSprint ? ", Sprint" : ""} und Rennen und trägt alles direkt unten ein. Danach prüfen, anpassen und wie gewohnt veröffentlichen.</p> : null}
 
       {expanded && recordings.length ? (
         <div className="mt-4 space-y-2">
@@ -317,22 +358,31 @@ export default function ScreenshotImportPanel({
 
       {expanded && recordings.length ? <p className="mt-4 pl-1 text-xs font-black uppercase tracking-[0.08em] text-slate-300">Oder Screenshots</p> : null}
       {!expanded ? null : !visionReady ? (
-        <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"><TriangleAlert size={18} className="mt-0.5 shrink-0" />Die Bilderkennung ist nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).</p>
+        <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"><TriangleAlert size={18} className="mt-0.5 shrink-0" />Die Bilderkennung ist nicht eingerichtet (GEMINI_API_KEY fehlt in den Server-Einstellungen).</p>
       ) : (
         <div className="mt-4 rounded-xl border-2 border-dashed border-slate-700 p-4 text-center">
-          <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => readFiles([...(event.target.files ?? [])])} />
+          <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp,video/*,.mp4,.mov,.m4v,.webm,.mkv" className="hidden" onChange={(event) => readFiles([...(event.target.files ?? [])])} />
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <button type="button" disabled={reading || creating || shots.length >= MAX_SHOTS} onClick={() => fileInput.current?.click()} className="wizard-secondary-button min-h-12">
+            <button type="button" disabled={reading || creating || Boolean(scanning) || shots.length >= MAX_SHOTS} onClick={() => fileInput.current?.click()} className="wizard-secondary-button min-h-12">
               <ImagePlus size={18} />
-              Bilder hinzufügen
+              Bilder oder Video hinzufügen
             </button>
-            <button type="button" disabled={reading || creating || !waiting} onClick={() => void readQueued()} className="wizard-primary-button min-h-12">
+            <button type="button" disabled={reading || creating || Boolean(scanning) || !waiting} onClick={() => void readQueued()} className="wizard-primary-button min-h-12">
               {reading ? <Loader2 size={18} className="animate-spin" /> : <ScanText size={18} />}
               {reading ? "Liest Bilder …" : waiting ? `Lesen (${waiting} ${waiting === 1 ? "Bild" : "Bilder"})` : "Lesen"}
             </button>
           </div>
           <p className="mt-2 text-xs text-slate-500">Alle Bilder nacheinander hinzufügen – auswählen, hierher ziehen oder mit <kbd className="rounded border border-slate-600 px-1">Strg</kbd>+<kbd className="rounded border border-slate-600 px-1">V</kbd> einfügen. Gelesen wird erst, wenn du auf „Lesen“ drückst.</p>
           <p className="mt-1 text-xs text-slate-500">Reihenfolge = Reihenfolge der Bilder: erst Platz 1–14, dann Platz 15–22. Höchstens {MAX_SHOTS} Bilder.</p>
+          <p className="mt-1 text-xs text-slate-500">Video: Die Ergebnisbildschirme werden direkt im Browser herausgesucht, das Video wird nicht hochgeladen. Jeden Ergebnisbildschirm im Video ein paar Sekunden stehen lassen.</p>
+          {scanning ? (
+            <div role="status" className="mt-3 text-left">
+              <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-200"><Film size={16} className="shrink-0 text-[var(--league-color)]" /><span className="truncate">Durchsucht {scanning.name} …</span><span className="ml-auto shrink-0 tabular-nums text-slate-400">{Math.round(scanning.share * 100)} %</span></p>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-[var(--league-color)] transition-[width]" style={{ width: `${Math.round(scanning.share * 100)}%` }} /></div>
+            </div>
+          ) : videoNote ? (
+            <p role="status" className="mt-3 flex items-start gap-2 text-left text-xs text-slate-300"><Film size={15} className="mt-0.5 shrink-0 text-[var(--league-color)]" />{videoNote}</p>
+          ) : null}
         </div>
       )}
 

@@ -147,7 +147,7 @@ export async function requestVisionJson(input: {
   geminiSchema?: object;
 }): Promise<unknown> {
   const all = await providers();
-  if (!all.length) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).");
+  if (!all.length) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in den Server-Einstellungen).");
   const started = Date.now();
   const rejectedKeys = new Set<Provider["kind"]>();
   let billing = 0;
