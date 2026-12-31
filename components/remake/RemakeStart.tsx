@@ -4,6 +4,7 @@ import DriverAvatar from "@/components/drivers/DriverAvatar";
 import H2HBars, { h2hRows } from "@/components/h2h/H2HBars";
 import RaceHeroCard from "./RaceHeroCard";
 import type { DashboardData } from "@/lib/dashboard/types";
+import { duelColors } from "@/lib/h2h/duel-colors";
 import type { H2HData } from "@/lib/h2h/queries";
 import type { RemakeRace } from "@/lib/remake/races";
 import type { RemakeStandingRow } from "@/lib/remake/standings";
@@ -30,6 +31,8 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
   const firstName = data.identity.displayName.split(/\s+/)[0] || data.identity.displayName;
   const myLast = h2h?.a.lastRace ?? null;
   const poster = next ?? last;
+  const duel = duelColors(h2h?.a.team?.color, h2h?.b.team?.color);
+  const ownColor = color(driver?.team?.color, "#1460FF");
 
   return (
     <div className="remake-page space-y-4 sm:space-y-5">
@@ -75,10 +78,17 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
             <ol className="mt-2 space-y-1.5">
               {top.map((row) => (
                 <li key={row.driver.id}>
-                  <Link href={`/drivers/${row.driver.id}`} className={`flex min-h-14 items-center gap-3 rounded-r-2xl px-2 py-1.5 ${row.driver.id === driver?.id ? "bg-gradient-to-r from-white/15 to-white/[0.03]" : ""}`}>
-                    <span aria-hidden="true" className="h-8 w-[3px] -skew-x-12" style={{ background: color(row.driver.teamColor) }} />
-                    <span className="w-5 text-lg font-extrabold">{row.position}</span>
-                    <DriverAvatar imageUrl={row.driver.imageUrl} name={row.driver.name} size="sm" />
+                  <Link
+                    href={`/drivers/${row.driver.id}`}
+                    className={`relative flex min-h-14 items-center gap-3 overflow-hidden rounded-2xl px-2 py-1.5 ${row.driver.id === driver?.id ? "ring-1 ring-white/25" : ""}`}
+                    // Each row is washed in its team colour from the left.
+                    style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${color(row.driver.teamColor)} ${row.driver.id === driver?.id ? 42 : 28}%, transparent) 0%, color-mix(in srgb, ${color(row.driver.teamColor)} 8%, transparent) 55%, transparent 100%)` }}
+                  >
+                    <span aria-hidden="true" className="h-9 w-[5px] -skew-x-12 rounded-sm" style={{ background: color(row.driver.teamColor) }} />
+                    <span className="w-5 text-lg font-extrabold italic">{row.position}</span>
+                    <span className="flex shrink-0 rounded-full p-[2px]" style={{ background: color(row.driver.teamColor) }}>
+                      <DriverAvatar imageUrl={row.driver.imageUrl} name={row.driver.name} size="sm" className="!border-[var(--color-card)]" />
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-bold">{row.driver.name}</span>
                       <span className="block truncate text-xs text-[var(--color-text-muted)]">{row.driver.teamName ?? "Ohne Team"}</span>
@@ -92,23 +102,36 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
         ) : null}
 
         <div className="grid min-w-0 grid-cols-2 gap-4">
-          <Link href={last ? `/calendar/${last.id}` : "/calendar"} className="relative block min-h-[9rem] overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+          <Link href={last ? `/calendar/${last.id}` : "/calendar"} className="relative isolate block min-h-[9rem] overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+            <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: `radial-gradient(130% 120% at 100% 100%, color-mix(in srgb, ${ownColor} 55%, transparent) 0%, color-mix(in srgb, ${ownColor} 18%, transparent) 45%, transparent 75%)` }} />
             <span className="block truncate text-xs text-[var(--color-text-muted)]">Dein letztes Rennen{myLast ? ` · ${myLast.raceName}` : ""}</span>
             <span className="mt-2 block text-[2.6rem] font-extrabold leading-none tracking-[-0.04em]">{myLast ? (myLast.status === "FINISHED" && myLast.position ? `P${myLast.position}` : myLast.status) : "–"}</span>
             <span className="mt-2 block text-sm font-bold">{myLast ? `+${pts(myLast.points)} Punkte` : "Noch kein Ergebnis"}</span>
             {last?.winner ? <span className="mt-1 block truncate text-xs text-[var(--color-text-muted)]">Sieger: {last.winner.name}</span> : null}
           </Link>
-          <Link href={h2h ? `/vergleich?a=${h2h.a.id}&b=${h2h.b.id}` : "/vergleich"} className="block min-h-[9rem] rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+          <Link href={h2h ? `/vergleich?a=${h2h.a.id}&b=${h2h.b.id}` : "/vergleich"} className="relative isolate block min-h-[9rem] overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+            {h2h ? (
+              <>
+                {/* Mini duel poster: both team colours meet in a slanted seam. */}
+                <span aria-hidden="true" className="absolute inset-0 -z-10 opacity-70 [clip-path:polygon(0_0,62%_0,38%_100%,0_100%)]" style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${duel.a} 70%, transparent), transparent 85%)` }} />
+                <span aria-hidden="true" className="absolute inset-0 -z-10 opacity-70 [clip-path:polygon(62%_0,100%_0,100%_100%,38%_100%)]" style={{ background: `linear-gradient(200deg, color-mix(in srgb, ${duel.b} 70%, transparent), transparent 85%)` }} />
+                <svg aria-hidden="true" className="absolute inset-0 -z-10 size-full" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="62" y1="0" x2="38" y2="100" stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" opacity="0.7" /></svg>
+              </>
+            ) : null}
             <span className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]"><Swords size={13} aria-hidden="true" /> Head-to-Head</span>
             {h2h ? (
               <>
                 <span className="mt-2 flex items-center gap-1.5">
-                  <DriverAvatar imageUrl={h2h.a.imageUrl} name={h2h.a.name} size="xs" />
-                  <span className="text-[11px] font-extrabold text-[var(--color-text-muted)]">VS</span>
-                  <DriverAvatar imageUrl={h2h.b.imageUrl} name={h2h.b.name} size="xs" />
+                  <span className="flex rounded-full p-[2px]" style={{ background: duel.a }}><DriverAvatar imageUrl={h2h.a.imageUrl} name={h2h.a.name} size="sm" className="!size-9 !border-[var(--color-card)]" /></span>
+                  <span className="text-[11px] font-black italic">VS</span>
+                  <span className="flex rounded-full p-[2px]" style={{ background: duel.b }}><DriverAvatar imageUrl={h2h.b.imageUrl} name={h2h.b.name} size="sm" className="!size-9 !border-[var(--color-card)]" /></span>
                 </span>
                 <span className="mt-2 block truncate text-sm font-semibold">{h2h.b.name}</span>
-                <span className="block text-2xl font-extrabold tracking-[-0.02em]">{h2h.race.a} : {h2h.race.b}</span>
+                <span className="block text-2xl font-extrabold tracking-[-0.02em]">
+                  <span className={h2h.race.a >= h2h.race.b ? "" : "opacity-60"}>{h2h.race.a}</span>
+                  <span className="px-1 opacity-50">:</span>
+                  <span className={h2h.race.b >= h2h.race.a ? "" : "opacity-60"}>{h2h.race.b}</span>
+                </span>
               </>
             ) : (
               <span className="mt-3 block text-sm font-semibold">Fahrer zum Vergleichen wählen</span>
@@ -116,7 +139,7 @@ export default function RemakeStart({ data, next, last, totalRounds, top, h2h, l
           </Link>
           {h2h ? (
             <div className="col-span-2 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] p-4">
-              <H2HBars rows={h2hRows(h2h.a.stats, h2h.b.stats, h2h.race, h2h.quali, true)} colorB={color(h2h.b.team?.color, "#FFFFFF")} />
+              <H2HBars rows={h2hRows(h2h.a.stats, h2h.b.stats, h2h.race, h2h.quali, true)} colorA={duel.a} colorB={duel.b} />
             </div>
           ) : null}
         </div>

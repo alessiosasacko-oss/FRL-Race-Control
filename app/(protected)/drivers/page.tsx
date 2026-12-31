@@ -23,6 +23,9 @@ type DriversPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+/** Team colour of a row; drivers without a team get a neutral grey. */
+const teamColor = (value: string | null | undefined) => (value && /^#[0-9a-f]{6}$/i.test(value) ? value : "#4B5563");
+
 export default async function DriversPage({
   searchParams,
 }: DriversPageProps) {
@@ -80,11 +83,13 @@ export default async function DriversPage({
             <Link
               key={driver.id}
               href={`/drivers/${driver.id}`}
-              className="group grid min-h-24 grid-cols-[3rem_3.5rem_minmax(0,1fr)_2.75rem] items-center gap-3 border-b border-slate-800/80 px-4 py-4 transition last:border-b-0 hover:bg-blue-500/[0.06] lg:grid-cols-[4rem_5rem_minmax(12rem,1.4fr)_minmax(10rem,1fr)_10rem_3rem] lg:gap-4 lg:px-5"
+              className="group relative isolate grid min-h-24 grid-cols-[3rem_3.5rem_minmax(0,1fr)_2.75rem] items-center gap-3 border-b border-slate-800/80 px-4 py-4 transition last:border-b-0 hover:bg-white/[0.04] lg:grid-cols-[4rem_5rem_minmax(12rem,1.4fr)_minmax(10rem,1fr)_10rem_3rem] lg:gap-4 lg:px-5"
             >
-              <span className="font-mono text-2xl font-black text-white">{String(driver.number).padStart(2, "0")}</span>
-              <span className="relative inline-flex w-fit">
-                <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="lg" />
+              {/* Team colour: stripe on the left edge and a soft wash behind the row. */}
+              <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${teamColor(driver.team?.color)} 22%, transparent) 0%, color-mix(in srgb, ${teamColor(driver.team?.color)} 6%, transparent) 45%, transparent 75%)`, boxShadow: `inset 4px 0 0 ${teamColor(driver.team?.color)}` }} />
+              <span className="font-mono text-2xl font-black italic text-white">{String(driver.number).padStart(2, "0")}</span>
+              <span className="relative inline-flex w-fit rounded-full p-[2px]" style={{ background: teamColor(driver.team?.color) }}>
+                <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="lg" className="!border-[var(--color-card)]" />
                 <PresenceDot online={presence.byDriver.get(driver.id)?.online ?? false} />
               </span>
               <span className="min-w-0"><span className="flex items-center gap-2"><CountryFlag countryCode={driver.countryCode} fallbackFlag={driver.flag} size="sm" /><span className="truncate font-bold text-white">{driver.name}</span></span><span className="mt-1 block text-xs font-bold uppercase tracking-[0.12em] text-blue-300">{driver.league ? `FRL ${driver.league.code}` : "Ohne aktuelle Liga"}</span></span>
