@@ -120,7 +120,21 @@ export async function extractResultFrames(
       video.onloadeddata = () => resolve();
       video.onerror = () => reject(new VideoFrameError("Das Video kann dieser Browser nicht öffnen. Bitte als MP4 (H.264) speichern oder Screenshots nutzen."));
     });
-    const duration = video.duration;
+    let duration = video.duration;
+    // Recordings without a length in the header (WebM from screen recorders, OBS …): jump to
+    // the end once, then the browser knows how long the video is.
+    if (duration === Number.POSITIVE_INFINITY || Number.isNaN(duration)) {
+      duration = await new Promise<number>((resolve) => {
+        const timer = window.setTimeout(() => resolve(video.duration), 15_000);
+        video.ondurationchange = () => {
+          if (!Number.isFinite(video.duration)) return;
+          window.clearTimeout(timer);
+          resolve(video.duration);
+        };
+        video.currentTime = 1e7;
+      });
+      video.ondurationchange = null;
+    }
     if (!Number.isFinite(duration) || duration <= 0 || !video.videoWidth) {
       throw new VideoFrameError("Das Video ist leer oder beschädigt.");
     }
