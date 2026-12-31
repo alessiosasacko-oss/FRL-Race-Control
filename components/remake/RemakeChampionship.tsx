@@ -4,6 +4,7 @@ import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
 import TeamCarStage, { safeTeamColor } from "./TeamCarStage";
 import { leagueChipStyle } from "./LeagueBadge";
+import { paintColor, podiumColor, teamGlow, teamWash } from "@/lib/design/team-paint";
 
 type Team = { id: number; name: string; shortName: string; color: string | null; logoUrl: string | null; carImageUrl?: string | null };
 type DriverRow = { position: number; points: number; wins: number; podiums: number; driver: { id: number; name: string; number: number; imageUrl: string | null; team: Team | null } };
@@ -18,15 +19,22 @@ function Pkt() {
 
 function PodiumCard({ row, leader }: { row: DriverRow; leader: boolean }) {
   const color = safeTeamColor(row.driver.team?.color, "#1460FF");
+  const medal = podiumColor(row.position) ?? "#FFFFFF";
   return (
     <Link
       href={`/drivers/${row.driver.id}`}
-      className={`relative flex h-full min-h-[11.5rem] flex-col overflow-hidden rounded-[1.5rem] border p-4 transition hover:border-slate-400 ${leader ? "remake-hero min-h-[13rem] border-transparent sm:min-h-[15rem]" : "border-[var(--color-border)] bg-[var(--color-card)]"}`}
+      className={`relative flex h-full min-h-[11.5rem] flex-col overflow-hidden rounded-[1.5rem] border p-4 transition hover:-translate-y-0.5 hover:border-slate-400 motion-reduce:hover:translate-y-0 ${leader ? "remake-hero min-h-[13rem] border-transparent sm:min-h-[15rem]" : "border-[var(--color-border)] bg-[var(--color-card)]"}`}
+      style={{ borderBottom: `4px solid ${medal}` }}
     >
-      {!leader ? <span aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(110% 95% at 100% 0%, ${color} 0%, ${color}b3 26%, ${color}40 55%, transparent 80%)` }} /> : null}
+      {leader ? (
+        // The champion's card: FRL blue on the left, their team colour flooding in from the right.
+        <span aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(85% 120% at 100% 30%, ${color} 0%, color-mix(in srgb, ${color} 55%, transparent) 35%, transparent 75%)` }} />
+      ) : (
+        <span aria-hidden="true" className="absolute inset-0" style={{ background: `radial-gradient(110% 95% at 100% 0%, ${color} 0%, ${color}b3 26%, ${color}40 55%, transparent 80%)` }} />
+      )}
       <span className="relative flex items-start justify-between gap-2">
-        <span className="rounded-full bg-black/40 px-2.5 py-1 text-xs font-extrabold text-white">P{row.position}</span>
-        <span className={`flex rounded-full border-[3px] border-white/90 shadow-[0_10px_30px_rgb(0_0_0/0.5)] ${leader ? "" : "mr-1"}`}>
+        <span className="rounded-full px-2.5 py-1 text-xs font-black text-[#0B0B0C] shadow-[0_4px_14px_rgb(0_0_0/0.35)]" style={{ background: medal }}>P{row.position}</span>
+        <span className={`flex rounded-full border-[3px] shadow-[0_10px_30px_rgb(0_0_0/0.5)] ${leader ? "" : "mr-1"}`} style={{ borderColor: medal }}>
           <DriverAvatar imageUrl={row.driver.imageUrl} name={row.driver.name} size="lg" className={leader ? "!size-24 sm:!size-28" : "!size-[4.5rem] sm:!size-20"} priority={leader} />
         </span>
       </span>
@@ -46,10 +54,16 @@ function DriverList({ rows, leaderPoints }: { rows: DriverRow[]; leaderPoints: n
         const gap = leaderPoints === null ? 0 : leaderPoints - row.points;
         return (
           <li key={row.driver.id}>
-            <Link href={`/drivers/${row.driver.id}`} className="flex min-h-[4.25rem] items-center gap-3 rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-card)] py-2 pl-2 pr-4 transition hover:border-slate-500">
-              <span className={`w-8 shrink-0 text-center text-xl font-extrabold tabular-nums ${row.position <= 3 ? "text-[#FFB020]" : ""}`}>{row.position}</span>
-              <span aria-hidden="true" className="h-10 w-1 shrink-0 -skew-x-12 rounded-sm" style={{ background: safeTeamColor(row.driver.team?.color) }} />
-              <DriverAvatar imageUrl={row.driver.imageUrl} name={row.driver.name} size="md" />
+            <Link
+              href={`/drivers/${row.driver.id}`}
+              className="relative isolate flex min-h-[4.25rem] items-center gap-3 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-card)] py-2 pl-2 pr-4 transition hover:-translate-y-0.5 hover:border-slate-500 motion-reduce:hover:translate-y-0"
+            >
+              <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: teamWash(paintColor(row.driver.team?.color)) }} />
+              <span className="w-8 shrink-0 text-center text-xl font-extrabold italic tabular-nums" style={podiumColor(row.position) ? { color: podiumColor(row.position) ?? undefined } : undefined}>{row.position}</span>
+              <span aria-hidden="true" className="h-10 w-[5px] shrink-0 -skew-x-12 rounded-sm" style={{ background: safeTeamColor(row.driver.team?.color) }} />
+              <span className="flex shrink-0 rounded-full p-[2px]" style={{ background: paintColor(row.driver.team?.color) }}>
+                <DriverAvatar imageUrl={row.driver.imageUrl} name={row.driver.name} size="md" className="!border-[var(--color-card)]" />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{row.driver.name}</span>
                 <span className="block truncate text-xs text-[var(--color-text-muted)]">#{row.driver.number} · {row.driver.team?.name ?? "Ohne Team"}</span>
@@ -73,8 +87,13 @@ function TeamCards({ rows, drivers }: { rows: TeamRow[]; drivers: DriverRow[] })
         const lineup = drivers.filter((item) => item.driver.team?.id === row.team.id).slice(0, 3);
         return (
           <li key={row.team.id}>
-            <Link href={`/teams/${row.team.id}`} className="block overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] transition hover:border-slate-500">
-              <TeamCarStage team={row.team} className="h-44 sm:h-48" badge={<span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${row.position === 1 ? "bg-[#1460FF] text-white" : "bg-black/60 text-white"}`}>P{row.position}</span>} />
+            <Link
+              href={`/teams/${row.team.id}`}
+              className="relative isolate block overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)] transition hover:-translate-y-0.5 hover:border-slate-500 motion-reduce:hover:translate-y-0"
+              style={{ borderTop: `4px solid ${paintColor(row.team.color)}` }}
+            >
+              <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: teamGlow(paintColor(row.team.color), "bottom-right", 34) }} />
+              <TeamCarStage team={row.team} className="h-44 sm:h-48" badge={<span className={`rounded-full px-2.5 py-1 text-xs font-black ${podiumColor(row.position) ? "text-[#0B0B0C]" : "bg-black/60 text-white"}`} style={podiumColor(row.position) ? { background: podiumColor(row.position) ?? undefined } : undefined}>P{row.position}</span>} />
               <span className="flex items-center gap-3 px-4 pb-3 pt-1">
                 <TeamLogo logoUrl={row.team.logoUrl} teamName={row.team.name} shortName={row.team.shortName} primaryColor={safeTeamColor(row.team.color)} size="md" />
                 <span className="min-w-0 flex-1">
@@ -87,7 +106,9 @@ function TeamCards({ rows, drivers }: { rows: TeamRow[]; drivers: DriverRow[] })
                 <span className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 border-t border-[var(--color-border)] px-4 py-3">
                   {lineup.map((item) => (
                     <span key={item.driver.id} className="flex min-w-0 max-w-full items-center gap-2 text-sm">
-                      <DriverAvatar imageUrl={item.driver.imageUrl} name={item.driver.name} size="xs" />
+                      <span className="flex shrink-0 rounded-full p-[2px]" style={{ background: paintColor(row.team.color) }}>
+                        <DriverAvatar imageUrl={item.driver.imageUrl} name={item.driver.name} size="xs" className="!border-[var(--color-card)]" />
+                      </span>
                       <span className="min-w-0 truncate font-semibold">{item.driver.name}</span>
                       <span className="shrink-0 text-xs text-[var(--color-text-muted)]">{pts(item.points)}</span>
                     </span>

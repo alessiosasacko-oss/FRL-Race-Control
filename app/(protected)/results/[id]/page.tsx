@@ -23,6 +23,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { entityIdSchema } from "@/lib/master-data/schemas";
 import { getAppDesign } from "@/lib/design/app-design-server";
 import { leagueChipStyle } from "@/components/remake/LeagueBadge";
+import { paintColor, podiumColor, teamWash } from "@/lib/design/team-paint";
 
 type ResultPageProps = {
   params: Promise<{ id: string }>;
@@ -287,7 +288,7 @@ function RemakePodium({ result, place, lapMs }: { result: SessionResult; place: 
     <li>
       <Link href={`/drivers/${result.driver.id}`} className={`relative flex flex-col items-center overflow-hidden rounded-[1.25rem] border px-2 pb-3 text-center transition hover:border-slate-400 ${place === 1 ? "remake-hero border-transparent pt-5 text-white" : "border-[var(--color-border)] bg-[var(--color-card)] pt-4"}`}>
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
-        <span className="text-xs font-extrabold opacity-80">P{place}</span>
+        <span className="rounded-full px-2 py-0.5 text-xs font-black text-[#0B0B0C] shadow-[0_4px_12px_rgb(0_0_0/0.3)]" style={{ background: podiumColor(place) ?? "#fff" }}>P{place}</span>
         <span className="mt-2 flex rounded-full border-[3px]" style={{ borderColor: color }}>
           <DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="lg" className={place === 1 ? "!size-20 sm:!size-24" : "!size-14 sm:!size-20"} />
         </span>
@@ -356,9 +357,10 @@ function PodiumResult({
 }
 
 function ResultRow({ result }: { result: SessionResult }) {
+  const color = paintColor(result.representedTeam.color);
   return (
-    <tr>
-      <td>
+    <tr style={{ background: teamWash(color, 16) }}>
+      <td style={{ boxShadow: `inset 4px 0 0 ${color}` }}>
         <span className="pos-badge" data-pos={result.finalPosition ?? result.position ?? undefined}>
           {result.finalPosition ?? result.position ?? "–"}
         </span>
@@ -368,7 +370,7 @@ function ResultRow({ result }: { result: SessionResult }) {
           href={`/drivers/${result.driver.id}`}
           className="font-bold uppercase text-white hover:text-blue-300"
         >
-          <span className="inline-flex items-center gap-2"><DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="sm" /><CountryFlag countryCode={null} fallbackFlag={result.driver.flag} size="sm" />#{result.driver.number} {result.driver.name}</span>
+          <span className="inline-flex items-center gap-2"><span className="flex shrink-0 rounded-full p-[2px]" style={{ background: color }}><DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="sm" className="!border-[var(--color-card)]" /></span><CountryFlag countryCode={null} fallbackFlag={result.driver.flag} size="sm" />#{result.driver.number} {result.driver.name}</span>
         </Link>
         {result.substitute ? (
           <p className="mt-1 text-xs text-amber-300">
@@ -400,13 +402,16 @@ function ResultRow({ result }: { result: SessionResult }) {
 }
 
 function MobileResult({ result }: { result: SessionResult }) {
+  const color = paintColor(result.representedTeam.color);
   return (
-    <article className="surface-panel p-3.5">
+    <article className="surface-panel p-3.5" style={{ backgroundImage: teamWash(color, 18), borderLeft: `4px solid ${color}` }}>
       <div className="grid grid-cols-[2.75rem_2.75rem_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
         <span className="pos-badge" data-pos={result.finalPosition ?? result.position ?? undefined}>
           {result.finalPosition ?? result.position ?? "–"}
         </span>
-        <DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="sm" />
+        <span className="flex w-fit rounded-full p-[2px]" style={{ background: color }}>
+          <DriverAvatar imageUrl={result.driver.imageUrl} name={result.driver.name} size="sm" className="!border-[var(--color-card)]" />
+        </span>
         <div className="min-w-0">
           <Link
             href={`/drivers/${result.driver.id}`}

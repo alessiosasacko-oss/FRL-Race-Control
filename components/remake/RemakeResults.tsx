@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { getImageProps } from "next/image";
+import { Trophy } from "lucide-react";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import type { RemakeResultEvent } from "@/lib/remake/results";
 import TrackLayout from "./TrackLayout";
 import LeagueBadge from "./LeagueBadge";
+import { paintColor, podiumColor, teamWash } from "@/lib/design/team-paint";
 
 function Cover({ event }: { event: RemakeResultEvent }) {
   if (event.hero) {
@@ -40,16 +42,21 @@ export default function RemakeResults({ events }: { events: RemakeResultEvent[] 
             <ul className="divide-y divide-[var(--color-border)]">
               {event.leagues.map((league) => (
                 <li key={league.id}>
-                  <Link href={`/results/${event.raceId}?leagueId=${league.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2 transition hover:bg-white/[0.04]">
+                  <Link
+                    href={`/results/${event.raceId}?leagueId=${league.id}`}
+                    className="flex min-h-14 items-center gap-3 px-4 py-2 transition hover:brightness-125"
+                    // The winner's team colour runs in from the left.
+                    style={league.winner ? { background: teamWash(paintColor(league.winner.teamColor), 22) } : undefined}
+                  >
                     <LeagueBadge code={league.code} />
                     {league.winner ? (
                       <>
-                        <span className="flex rounded-full border-2" style={{ borderColor: league.winner.teamColor ?? "#fff" }}>
-                          <DriverAvatar imageUrl={league.winner.imageUrl} name={league.winner.name} size="xs" />
+                        <span className="flex shrink-0 rounded-full p-[2px]" style={{ background: paintColor(league.winner.teamColor, "#FFFFFF") }}>
+                          <DriverAvatar imageUrl={league.winner.imageUrl} name={league.winner.name} size="xs" className="!border-[var(--color-card)]" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-bold">{league.winner.name}</span>
-                          <span className="block text-xs text-[var(--color-text-muted)]">Sieger</span>
+                          <span className="mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-black text-[#0B0B0C]" style={{ background: podiumColor(1) ?? undefined }}><Trophy size={10} aria-hidden="true" />Sieger</span>
                         </span>
                       </>
                     ) : (
