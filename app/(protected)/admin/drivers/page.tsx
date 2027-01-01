@@ -64,7 +64,7 @@ export default async function DriverAdminPage({ searchParams }: DriverAdminPageP
         <div className="grid gap-3 sm:grid-cols-2">
           <Link href="/admin/drivers/doppelte" className={`flex min-h-14 items-center justify-between gap-3 rounded-2xl border px-4 font-bold transition ${pairs.length ? "border-amber-500/40 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20" : "border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white"}`}>
             <span className="flex items-center gap-2"><GitMerge size={18} aria-hidden="true" /> Doppelte Fahrer zusammenführen</span>
-            <span className={`rounded-full px-2.5 py-0.5 text-sm font-black ${pairs.length ? "bg-amber-400 text-black" : "bg-slate-800 text-slate-300"}`}>{pairs.length}</span>
+            <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-black tabular-nums ${pairs.length ? "bg-amber-400 text-black" : "bg-slate-800 text-slate-300"}`}>{pairs.length}</span>
           </Link>
           <details className="group rounded-2xl border border-slate-800 bg-slate-900/40 open:sm:col-span-2">
             <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 font-bold text-white [&::-webkit-details-marker]:hidden">
