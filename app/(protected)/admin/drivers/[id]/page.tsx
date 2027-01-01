@@ -5,6 +5,8 @@ import AppLayout from "@/components/layout/AppLayout";
 import DriverForm from "@/components/master-data/DriverForm";
 import PageHeader from "@/components/ui/PageHeader";
 import DriverDangerZone from "@/components/users/DriverDangerZone";
+import DriverMergeForm from "@/components/drivers/DriverMergeForm";
+import { looksLikeSameDriver } from "@/lib/drivers/name-similarity";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import DriverCareerStatsEditor from "@/components/drivers/DriverCareerStatsEditor";
 import DriverImageUploader from "@/components/drivers/DriverImageUploader";
@@ -17,20 +19,28 @@ import { getDriverDeletionSnapshotByDriverId } from "@/lib/users/driver-dependen
 
 type DriverAdminDetailPageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ notice?: string }>;
 };
 
 export default async function DriverAdminDetailPage({
   params,
+  searchParams,
 }: DriverAdminDetailPageProps) {
+  const { notice } = await searchParams;
   const actor = await requirePermission(Permission.ManageMasterData);
   const driverId = Number((await params).id);
   if (!Number.isInteger(driverId) || driverId <= 0) notFound();
 
-  const [driver, options, deletionSnapshot, twitch] = await Promise.all([
+  const [driver, options, deletionSnapshot, twitch, allDrivers] = await Promise.all([
     getDriverById(driverId),
     getDriverFormOptions(),
     getDriverDeletionSnapshotByDriverId(getPrismaClient(), driverId),
     getPrismaClient().driver.findUnique({ where: { id: driverId }, select: { twitchLogin: true, twitchVerifiedAt: true } }),
+    getPrismaClient().driver.findMany({
+      where: { id: { not: driverId } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, number: true, active: true, league: { select: { code: true } } },
+    }),
   ]);
   const twitchLogin = twitch?.twitchLogin ?? null;
   if (!driver || !deletionSnapshot) notFound();
@@ -38,6 +48,11 @@ export default async function DriverAdminDetailPage({
   return (
     <AppLayout>
       <div className="page-stack page-accent-admin min-w-0">
+        {notice === "merged" ? (
+          <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-200">
+            Der doppelte Eintrag wurde zusammengeführt und gelöscht. Ergebnisse, Punkte und Zuordnungen gehören jetzt zu diesem Fahrer, die Tabellen sind neu berechnet.
+          </p>
+        ) : null}
         <PageHeader
           title={driver.name}
           eyebrow="Fahrerverwaltung"
@@ -97,6 +112,22 @@ export default async function DriverAdminDetailPage({
           <p className="eyebrow">Fahrerprofil</p>
           <h2 className="mt-2 text-xl font-black text-white">Bild und Karrierestatistik</h2>
           <div className="mt-5 space-y-4"><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.imageUrl} /><DriverImageUploader driverId={driver.id} driverName={driver.name} initialImageUrl={driver.resultGraphicImageUrl} purpose="result" /><TwitchChannelForm driverId={driver.id} initialLogin={twitchLogin} own={false} verified={Boolean(twitch?.twitchVerifiedAt)} /><DriverCareerStatsEditor driverId={driver.id} stats={driver.careerStats} admin /></div>
+        </section>
+
+        <section id="merge" className="surface-panel scroll-mt-24 p-5 sm:p-6">
+          <p className="eyebrow">Doppelter Eintrag</p>
+          <h2 className="mt-2 text-xl font-black text-white">Mit anderem Fahrer zusammenführen</h2>
+          <div className="mt-4">
+            <DriverMergeForm
+              driverId={driver.id}
+              driverLabel={`#${driver.number} ${driver.name}`}
+              options={allDrivers.map((other) => ({
+                id: other.id,
+                label: `#${other.number} ${other.name}${other.league ? ` · ${other.league.code}` : ""}${other.active ? "" : " · inaktiv"}`,
+                suggested: looksLikeSameDriver(other.name, driver.name),
+              }))}
+            />
+          </div>
         </section>
 
         <DriverDangerZone mode="driver" snapshot={deletionSnapshot} actorRoles={actor.roles} />

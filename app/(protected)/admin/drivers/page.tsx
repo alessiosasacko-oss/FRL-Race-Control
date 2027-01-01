@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Pencil, Power, Trash2 } from "lucide-react";
+import { GitMerge, Pencil, Power, Trash2 } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import LiveMutationSignal from "@/components/live/LiveMutationSignal";
 import DriverForm from "@/components/master-data/DriverForm";
 import DriverAvatar from "@/components/drivers/DriverAvatar";
 import CountryFlag from "@/components/ui/CountryFlag";
+import { looksLikeSameDriver } from "@/lib/drivers/name-similarity";
 import { Permission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
 import {
@@ -25,6 +26,15 @@ export default async function DriverAdminPage({ searchParams }: DriverAdminPageP
     getDriverItems(allDriversQuery),
     getDriverFormOptions(),
   ]);
+  // Likely duplicates (e.g. "Finn Sinnclair" next to "Finn Sinclair"): shown on both entries.
+  const twins = new Map<number, { id: number; label: string }[]>();
+  drivers.forEach((driver, index) => {
+    for (const other of drivers.slice(index + 1)) {
+      if (!looksLikeSameDriver(driver.name, other.name)) continue;
+      twins.set(driver.id, [...(twins.get(driver.id) ?? []), { id: other.id, label: `#${other.number} ${other.name}` }]);
+      twins.set(other.id, [...(twins.get(other.id) ?? []), { id: driver.id, label: `#${driver.number} ${driver.name}` }]);
+    }
+  });
 
   return (
     <AppLayout>
@@ -62,6 +72,9 @@ export default async function DriverAdminPage({ searchParams }: DriverAdminPageP
                     <h2 className="font-semibold text-white">
                       <span className="inline-flex items-center gap-2"><CountryFlag countryCode={driver.countryCode} fallbackFlag={driver.flag} size="sm" />#{driver.number} {driver.name}</span>
                     </h2>
+                    {twins.get(driver.id)?.length ? (
+                      <p className="mt-1 text-xs font-semibold text-amber-200">Mögliches Doppel: {twins.get(driver.id)!.map((twin) => twin.label).join(", ")}</p>
+                    ) : null}
                     <p className="mt-1 text-sm text-slate-400">
                       {driver.league?.code ?? "Ohne aktuelle Liga"} · {driver.team?.name ?? "Ohne Team"}
                       {driver.assignment ? ` · ${driver.assignment.season.name} · ${driver.assignment.lineupStatus === "PRIMARY" ? "Stammfahrer" : "Ersatzfahrer"}` : ""}
@@ -73,7 +86,8 @@ export default async function DriverAdminPage({ searchParams }: DriverAdminPageP
                   </span>
                 </div>
               </summary>
-              <nav aria-label={`Aktionen für ${driver.name}`} className="mt-4 grid gap-2 border-t border-slate-800 pt-4 sm:grid-cols-3">
+              <nav aria-label={`Aktionen für ${driver.name}`} className={`mt-4 grid gap-2 border-t border-slate-800 pt-4 ${twins.get(driver.id)?.length ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+                {twins.get(driver.id)?.length ? <Link href={`/admin/drivers/${driver.id}#merge`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 font-bold text-amber-100 hover:bg-amber-500/20"><GitMerge size={17} />Zusammenführen</Link> : null}
                 <Link href={`/admin/drivers/${driver.id}#edit`} className="wizard-secondary-button min-h-11 w-full"><Pencil size={17} />Bearbeiten</Link>
                 <Link href={`/admin/drivers/${driver.id}#danger-zone`} className="wizard-secondary-button min-h-11 w-full"><Power size={17} />{driver.active ? "Deaktivieren" : "Reaktivieren"}</Link>
                 <Link href={`/admin/drivers/${driver.id}#danger-zone`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 font-bold text-red-200 hover:bg-red-500/20"><Trash2 size={17} />Fahrer löschen</Link>
