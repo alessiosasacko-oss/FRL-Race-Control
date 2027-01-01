@@ -13,5 +13,8 @@ test("spots typo duplicates", () => {
   assert.ok(looksLikeSameDriver("Luca Rohling", "Luca Rohling F1"));
   assert.ok(!looksLikeSameDriver("Luca Rohling", "Luca Kleinwächter F1"));
   assert.ok(!looksLikeSameDriver("Alessio Losacco F2", "Elias Hamley F2"));
+  assert.ok(!looksLikeSameDriver("Toni Meyer F6", "Toni Weber"));
+  assert.ok(!looksLikeSameDriver("Dome Schneiders", "Timo Schneiders"));
+  assert.ok(looksLikeSameDriver("Lois Kaiser", "Louis Kaiser F6"));
   assert.equal(driverNameSimilarity("", "x"), 0);
 });

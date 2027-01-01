@@ -32,5 +32,5 @@ export function driverNameSimilarity(left: string, right: string): number {
 
 /** Likely the same person typed twice (e.g. "Finn Sinnclair" / "Finn Sinclair F2"). */
 export function looksLikeSameDriver(left: string, right: string): boolean {
-  return driverNameSimilarity(left, right) >= 0.8;
+  return driverNameSimilarity(left, right) >= 0.85;
 }
