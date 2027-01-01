@@ -14,8 +14,25 @@ export type DriverMergeState = { status: "idle" | "error"; message: string };
  * driver picked in the form; afterwards the duplicate no longer exists.
  */
 export async function mergeDriverAction(sourceId: number, _previous: DriverMergeState, formData: FormData): Promise<DriverMergeState> {
-  const actor = await requirePermission(Permission.ManageUsers);
   const targetId = Number(formData.get("targetId"));
+  const failure = await runMerge(sourceId, targetId, formData);
+  if (failure) return failure;
+  redirect(`/admin/drivers/${targetId}?notice=merged`);
+}
+
+/** Duplicates page: one pair, the admin picks which entry stays. */
+export async function mergeDriverPairAction(_previous: DriverMergeState, formData: FormData): Promise<DriverMergeState> {
+  const ids = [Number(formData.get("a")), Number(formData.get("b"))];
+  const keepId = Number(formData.get("keep"));
+  if (!ids.includes(keepId)) return { status: "error", message: "Bitte auswählen, welcher Eintrag bleibt." };
+  const removeId = ids.find((id) => id !== keepId) ?? 0;
+  const failure = await runMerge(removeId, keepId, formData);
+  if (failure) return failure;
+  redirect(`/admin/drivers/doppelte?notice=merged`);
+}
+
+async function runMerge(sourceId: number, targetId: number, formData: FormData): Promise<DriverMergeState | null> {
+  const actor = await requirePermission(Permission.ManageUsers);
   if (!Number.isInteger(sourceId) || sourceId <= 0 || !Number.isInteger(targetId) || targetId <= 0) {
     return { status: "error", message: "Bitte den richtigen Fahrer auswählen." };
   }
@@ -33,5 +50,6 @@ export async function mergeDriverAction(sourceId: number, _previous: DriverMerge
   revalidatePath("/drivers/[id]", "page");
   revalidatePath("/results/[id]", "page");
   revalidatePath("/admin/drivers/[id]", "page");
-  redirect(`/admin/drivers/${targetId}?notice=merged`);
+  revalidatePath("/admin/drivers/doppelte");
+  return null;
 }
