@@ -11,6 +11,7 @@ import {
   TeamLogoStorageError,
   uploadTeamLogo,
 } from "@/lib/storage/team-logo-storage";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,7 @@ type RouteParams = { params: Promise<{ id: string }> };
 
 function validOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
+  return !origin || origin === selfOrigin(request);
 }
 
 async function authorizedUser() {

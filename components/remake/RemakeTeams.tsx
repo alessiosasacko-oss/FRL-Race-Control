@@ -4,6 +4,7 @@ import DriverAvatar from "@/components/drivers/DriverAvatar";
 import TeamLogo from "@/components/teams/TeamLogo";
 import TeamCarStage, { safeTeamColor } from "./TeamCarStage";
 import LeagueBadge from "./LeagueBadge";
+import { teamGlow, teamWash } from "@/lib/design/team-paint";
 
 type Driver = { id: number; name: string; number: number; imageUrl: string | null };
 type TeamLeague = { id: number; code: string; primaryDrivers: Driver[]; substitutes: Driver[] };
@@ -68,9 +69,10 @@ export default function RemakeTeams({
           const href = team.representativeTeamId ? `/teams/${team.representativeTeamId}` : null;
           const leagues = team.leagues.filter((league) => league.primaryDrivers.length || league.substitutes.length);
           return (
-            <li key={team.id} className="overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)]">
+            <li key={team.id} className="relative isolate overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)]" style={{ borderTop: `4px solid ${color}` }}>
+              <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: teamGlow(color, "top-left", 30) }} />
               <TeamCarStage team={team} className="h-48 sm:h-56" />
-              <div className="flex items-center gap-3 px-4 pb-3 pt-1 sm:px-5">
+              <div className="flex items-center gap-3 px-4 pb-3 pt-1 sm:px-5" style={{ background: teamWash(color, 22) }}>
                 <TeamLogo logoUrl={team.logoUrl} teamName={team.name} shortName={team.shortName} primaryColor={color} size="md" />
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-xl font-extrabold leading-tight">{team.name}</h2>
@@ -94,7 +96,9 @@ export default function RemakeTeams({
                             const driver = league.primaryDrivers[slot];
                             return driver ? (
                               <Link key={driver.id} href={`/drivers/${driver.id}`} className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-1.5 transition hover:bg-white/5">
-                                <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="xs" />
+                                <span className="flex shrink-0 rounded-full p-[2px]" style={{ background: color }}>
+                                  <DriverAvatar imageUrl={driver.imageUrl} name={driver.name} size="xs" className="!border-[var(--color-card)]" />
+                                </span>
                                 <span className="min-w-0 truncate text-sm font-semibold">{driver.name}</span>
                               </Link>
                             ) : (

@@ -48,7 +48,6 @@ import { saveResultsWithFinanceAction } from "@/lib/finance/result-actions";
 import {
   isPopulatedResultRow,
   moveResultRow,
-  orderRegisteredResultDrivers,
   removeResultRow,
   restoreResultRow,
   withDefaultResultRows,
@@ -335,57 +334,22 @@ function initialRows(
     });
   }
 
+  // A new session starts empty: drivers are picked (or read from screenshots) one by one.
+  return withDefaultResultRows([], emptyRow);
+}
+
+/** Race grid = qualifying order with grid penalties applied (empty for qualifying). */
+function qualifyingGrid(data: ResultAdminData, session: ResultSession): Map<number, number> {
+  if (session === ResultSession.Qualifying) return new Map();
   const startingGrid =
-    session === ResultSession.Qualifying
-      ? []
-      : (data.selected?.sessions.find(
-          (item) => item.session === ResultSession.Qualifying,
-        )?.results ?? []);
-  // Race grid = qualifying order with grid penalties applied.
-  const gridPositionByDriver = applyGridPenalties(
+    data.selected?.sessions.find((item) => item.session === ResultSession.Qualifying)?.results ?? [];
+  return applyGridPenalties(
     startingGrid.map((result, index) => ({
       driverId: result.driverId,
       position: result.finalPosition ?? result.position ?? index + 1,
       gridPenalty: result.gridPenalty,
     })),
   );
-  const registered = orderRegisteredResultDrivers(
-    data.drivers,
-    startingGrid,
-  );
-  const registeredRows = registered.map((driver, index) => {
-    const row = emptyRow(index + 1);
-    const expectedDriver = driver.expectedDriverId
-      ? data.drivers.find(
-          (candidate) => candidate.id === driver.expectedDriverId,
-        )
-      : null;
-    return {
-      ...row,
-      key: `driver-${driver.id}`,
-      driverId: String(driver.id),
-      driverQuery: `${driver.name} · #${driver.number}`,
-      representedTeamId: String(
-        driver.replacement
-          ? expectedDriver?.teamId ?? ""
-          : driver.teamId ?? "",
-      ),
-      expectedDriverId: driver.expectedDriverId
-        ? String(driver.expectedDriverId)
-        : "",
-      startingPosition: gridPositionByDriver.has(
-        driver.expectedDriverId ?? driver.id,
-      )
-        ? String(
-            gridPositionByDriver.get(
-              driver.expectedDriverId ?? driver.id,
-            ),
-          )
-        : "",
-      substitute: driver.replacement,
-    };
-  });
-  return withDefaultResultRows(registeredRows, emptyRow);
 }
 
 export default function ResultsEditor({
@@ -751,7 +715,10 @@ export default function ResultsEditor({
     if (from && from.driverId !== driver.id) {
       setIdentityChanges((current) => [...current, { from, to: { driverId: driver.id, teamId: teamId ?? null, expectedDriverId: driver.expectedDriverId ?? null, substitute: driver.replacement } }]);
     }
+    // Race: the start position comes from the qualifying grid, unless one is already entered.
+    const gridPosition = qualifyingGrid(data, session).get(driver.expectedDriverId ?? driver.id);
     updateRow(rowKey, {
+      ...(gridPosition !== undefined && !previousRow?.startingPosition ? { startingPosition: String(gridPosition) } : {}),
       driverId: String(driver.id),
       driverQuery: `${driver.name} · #${driver.number}`,
       representedTeamId: String(
@@ -766,7 +733,7 @@ export default function ResultsEditor({
     });
     // The driver is chosen now: drop the "Screenshot: … bitte Fahrer wählen" reminder.
     setRows((current) => current.map((row) => (row.key === rowKey && screenshotGamertag(row.notes) ? { ...row, notes: "" } : row)));
-  }, [data.drivers, updateRow]);
+  }, [data, session, updateRow]);
 
   const moveRow = useCallback((rowKey: string, direction: -1 | 1): void => {
     setDirty(true);

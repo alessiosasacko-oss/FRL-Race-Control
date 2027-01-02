@@ -2,6 +2,7 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { BackgroundImageError } from "@/lib/storage/background-image";
 import { uploadBackgroundImage } from "@/lib/storage/background-storage";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ const safeMessages: Record<string, string> = {
 /** Upload of the maintenance page background (Inhaber, Co-Inhaber, Race-Control Staff). */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
+  if (origin && origin !== selfOrigin(request)) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return Response.json({ message: "Anmeldung erforderlich." }, { status: 401 });
   if (!hasPermission(user.roles, Permission.ManageMaintenance)) return Response.json({ message: "Keine Berechtigung." }, { status: 403 });

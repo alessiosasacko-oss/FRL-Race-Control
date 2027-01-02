@@ -130,7 +130,14 @@ async function callProvider(provider: Provider, input: { mediaType: VisionMediaT
   return value === null ? { ok: false, status: 502, detail: "no json" } : { ok: true, value };
 }
 
-const invalidKey = (status: number, detail: string) => status === 401 || status === 403 || /API_KEY_INVALID|API key not valid|invalid.*api.?key/i.test(detail);
+// 401 / an invalid-key message: the whole key is refused. A 403 can be one model only
+// (e.g. a paid model on the free tier): then the next model is tried.
+const invalidKey = (status: number, detail: string) => status === 401 || /API_KEY_INVALID|API key not valid|invalid.*api.?key|ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(detail);
+/** Short reason from Google's / the provider's error answer, for the admin (never the key). */
+const rejectionReason = (status: number, detail: string) => {
+  const reason = /"reason":\s*"([A-Z_]+)"/.exec(detail)?.[1] ?? /"status":\s*"([A-Z_]+)"/.exec(detail)?.[1] ?? "";
+  return `HTTP ${status}${reason ? ` ${reason}` : ""}`;
+};
 
 /**
  * Sends one image with a prompt to the AI and returns the structured answer
@@ -147,11 +154,13 @@ export async function requestVisionJson(input: {
   geminiSchema?: object;
 }): Promise<unknown> {
   const all = await providers();
-  if (!all.length) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in Vercel).");
+  if (!all.length) throw new VisionError("NOT_CONFIGURED", "Die Bilderkennung ist noch nicht eingerichtet (GEMINI_API_KEY fehlt in den Server-Einstellungen).");
   const started = Date.now();
   const rejectedKeys = new Set<Provider["kind"]>();
   let billing = 0;
   let tried = 0;
+  let forbidden = 0;
+  let lastRejection = "";
   for (const provider of all) {
     const id = `${provider.kind}:${provider.model}`;
     if ((cooldowns.get(id) ?? 0) > Date.now() || rejectedKeys.has(provider.kind)) continue;
@@ -161,15 +170,20 @@ export async function requestVisionJson(input: {
     if (attempt.ok) return attempt.value;
     if (invalidKey(attempt.status, attempt.detail)) {
       rejectedKeys.add(provider.kind);
-      console.error("[archive-vision] Key rejected.", { provider: provider.kind, status: attempt.status });
+      lastRejection = rejectionReason(attempt.status, attempt.detail);
+      console.error("[archive-vision] Key rejected.", { provider: provider.kind, model: provider.model, reason: lastRejection });
       continue;
+    }
+    if (attempt.status === 403) {
+      forbidden += 1;
+      lastRejection = rejectionReason(attempt.status, attempt.detail);
     }
     if (/credit|billing|balance/i.test(attempt.detail)) billing += 1;
     cooldowns.set(id, Date.now() + cooldownMs(attempt.status, attempt.detail));
     if (attempt.status !== 429 && attempt.status < 500) console.error("[archive-vision] Request rejected.", { model: id, status: attempt.status, detail: attempt.detail.slice(0, 200) });
   }
-  if (rejectedKeys.size && rejectedKeys.size === new Set(all.map((provider) => provider.kind)).size) {
-    throw new VisionError("INVALID_KEY", "Der API-Schlüssel wurde abgelehnt. Bitte in Vercel prüfen.");
+  if ((rejectedKeys.size && rejectedKeys.size === new Set(all.map((provider) => provider.kind)).size) || (forbidden && forbidden === tried)) {
+    throw new VisionError("INVALID_KEY", `Der API-Schlüssel wurde abgelehnt (${lastRejection}). Bitte GEMINI_API_KEY in den Server-Einstellungen prüfen.`);
   }
   if (billing && billing === tried) throw new VisionError("FAILED", "Beim API-Konto ist kein Guthaben/keine Zahlungsmethode hinterlegt.");
   throw new VisionError("BUSY", "Alle kostenlosen KI-Modelle haben gerade ihr Limit erreicht. Kurz warten – es geht automatisch weiter, sobald eins wieder frei ist.");

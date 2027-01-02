@@ -4,6 +4,7 @@ import { hasPermission, Permission } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPrismaClient } from "@/lib/db/prisma";
 import { parseRltReading, rltGeminiSchema, rltPrompt, rltToolSchema } from "@/lib/season-import/rlt-reading";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -13,7 +14,7 @@ const ALLOWED_HOSTS = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
 /** Season import: reads one RLT result graphic from Discord (nothing is saved here). */
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
+  if (origin && origin !== selfOrigin(request)) return Response.json({ message: "Ungültige Anfrage." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return Response.json({ message: "Anmeldung erforderlich." }, { status: 401 });
   if (!hasPermission(user.roles, Permission.ManageMasterData)) return Response.json({ message: "Keine Berechtigung." }, { status: 403 });

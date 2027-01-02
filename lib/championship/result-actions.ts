@@ -2,7 +2,7 @@
 
 import { refreshStatsCache } from "@/lib/stats/cache";
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
+import { afterResponse } from "@/lib/server/after-response";
 import {
   ChampionshipAuditAction,
   PenaltyType as PrismaPenaltyType,
@@ -942,7 +942,7 @@ export async function saveResultsAction(
   if (publish && publishedRevision !== null) {
     const revision = publishedRevision;
     const track = publicRaceTrack(race);
-    after(async () => {
+    await afterResponse(async () => {
       try {
         const recipientIds = await leagueUserIds(prisma, parsed.data.leagueId);
         await createNotifications(
@@ -986,7 +986,7 @@ export async function saveResultsAction(
   }
 
   if (publish && renderJobIds.length > 0) {
-    after(async () => {
+    await afterResponse(async () => {
       const outcomes = await processResultGraphics(renderJobIds);
       const failed = outcomes.filter((outcome) => outcome.status === "rejected").length;
       if (failed > 0) console.error("[result-graphics] Rendering jobs failed.", { raceId: race.id, leagueId: parsed.data.leagueId, failed });

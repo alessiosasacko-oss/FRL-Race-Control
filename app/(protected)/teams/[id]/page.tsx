@@ -17,6 +17,7 @@ import { getAppDesign } from "@/lib/design/app-design-server";
 import TeamCarStage from "@/components/remake/TeamCarStage";
 import TeamSponsors from "@/components/teams/TeamSponsors";
 import { getTeamSponsorContracts } from "@/lib/finance/sponsor-server";
+import { paintColor, teamGlow } from "@/lib/design/team-paint";
 
 type TeamDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -51,7 +52,8 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
     <AppLayout>
       <div className="page-stack page-accent-teams">
         {remake ? (
-          <section className="remake-page overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)]">
+          <section className="remake-page relative isolate overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-card)]" style={{ borderTop: `5px solid ${paintColor(team.color)}` }}>
+            <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: teamGlow(paintColor(team.color), "top-right", 38) }} />
             <div className="flex items-center justify-between gap-2 px-3 pt-2">
               <Link href="/teams" className="inline-flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-[var(--color-text-muted)] hover:text-white"><ArrowLeft size={16} aria-hidden="true" /> Teams</Link>
               {canManage ? <Link href="/admin/teams" className="wizard-secondary-button min-h-11">Team verwalten</Link> : null}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Inter_Tight } from "next/font/google";
 import PwaLifecycle from "@/components/pwa/PwaLifecycle";
+import StaleBuildRecovery from "@/components/pwa/StaleBuildRecovery";
 import "./globals.css";
 
 // App typeface (self-hosted by next/font at build time).
@@ -62,6 +63,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         {children}
         <PwaLifecycle />
+        <StaleBuildRecovery />
       </body>
     </html>
   );

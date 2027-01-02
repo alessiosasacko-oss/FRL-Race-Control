@@ -68,6 +68,13 @@ export default async function DriverDetailPage({
       <AppLayout>
         <div className="remake-page mx-auto max-w-5xl space-y-4">
           <section className="remake-bleed remake-hero relative overflow-hidden px-5 pb-6 pt-4 text-white sm:rounded-[1.75rem] sm:px-8 sm:pb-8 sm:pt-6">
+            {driver.team ? (
+              // The team colour floods in from the right over the FRL blue, with a team stripe at the bottom.
+              <>
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(90% 120% at 100% 40%, ${teamColor} 0%, color-mix(in srgb, ${teamColor} 50%, transparent) 38%, transparent 78%)` }} />
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5" style={{ background: teamColor }} />
+              </>
+            ) : null}
             {driver.team?.logoUrl ? (
               // Team logo as a large watermark behind the poster.
               // eslint-disable-next-line @next/next/no-img-element -- decorative, already optimised logo upload

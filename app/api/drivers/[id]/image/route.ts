@@ -6,6 +6,7 @@ import { getPrismaClient } from "@/lib/db/prisma";
 import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
 import { DriverImageError } from "@/lib/storage/driver-image";
 import { DriverImageStorageError, ownedDriverImagePaths, removeDriverImageFiles, uploadDriverImage } from "@/lib/storage/driver-image-storage";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 
@@ -26,7 +27,7 @@ type RouteParams = { params: Promise<{ id: string }> };
 
 function validOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
+  return !origin || origin === selfOrigin(request);
 }
 
 async function contextFor(request: Request, context: RouteParams) {

@@ -7,6 +7,7 @@ import { touchAppDataRevisionSafely } from "@/lib/live/revisions";
 import { uploadSourceId } from "@/lib/discord/car-images-parse";
 import { TeamLogoImageError } from "@/lib/storage/team-logo-image";
 import { ownedTeamLogoPaths, removeTeamLogoFiles, TeamLogoStorageError, uploadTeamCarImage } from "@/lib/storage/team-logo-storage";
+import { selfOrigin } from "@/lib/http/self-origin";
 
 export const runtime = "nodejs";
 
@@ -25,7 +26,7 @@ type RouteParams = { params: Promise<{ id: string }> };
 
 async function guard(request: Request, context: RouteParams) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return { response: Response.json({ message: "Ungültige Anfrage." }, { status: 403 }) } as const;
+  if (origin && origin !== selfOrigin(request)) return { response: Response.json({ message: "Ungültige Anfrage." }, { status: 403 }) } as const;
   const user = await getCurrentUser();
   if (!user) return { response: Response.json({ message: "Anmeldung erforderlich." }, { status: 401 }) } as const;
   if (!hasPermission(user.roles, Permission.ManageMasterData)) return { response: Response.json({ message: "Du hast keine Berechtigung, Teams zu ändern." }, { status: 403 }) } as const;
