@@ -118,7 +118,8 @@ export default async function DriverAdminPage({ searchParams }: DriverAdminPageP
                 <Link href={`/admin/drivers/${driver.id}#danger-zone`} className="wizard-secondary-button min-h-11 w-full"><Power size={17} />{driver.active ? "Deaktivieren" : "Reaktivieren"}</Link>
                 <Link href={`/admin/drivers/${driver.id}#danger-zone`} className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 font-bold text-red-200 hover:bg-red-500/20"><Trash2 size={17} />Fahrer löschen</Link>
               </nav>
-              <div className="mt-5 border-t border-slate-800 pt-5">
+              {/* Editing happens on the driver's own page: one form per driver here made the list several MB heavy. */}
+              <div className="mt-4">
                 {driver.diagnostics.length > 0 ? (
                   <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
                     <strong>Zuordnungsdiagnose</strong>
@@ -132,7 +133,6 @@ export default async function DriverAdminPage({ searchParams }: DriverAdminPageP
                     </p>
                   </div>
                 ) : null}
-                <DriverForm options={options} driver={driver} />
               </div>
             </details>
           ))}
